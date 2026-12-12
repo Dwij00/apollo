@@ -2813,8 +2813,9 @@
           const loop = () => {
             micRaf = requestAnimationFrame(loop);
             const st = ApolloStore.get();
-            if (!micAnalyser || st.isMuted || st.mode === 'AMBIENT_IDLE' || st.mode === 'DEEP_SLEEP' || st.mode === 'YOUTUBE_MODE') return;
-            if (st.mode === 'LISTENING' || st.mode === 'FOLLOW_UP' || st.mode === 'MUSIC_MODE') {
+            if (!micAnalyser || st.isMuted || st.mode === 'YOUTUBE_MODE') return;
+            const wantVad = useRecorderFallback && (st.mode === 'AMBIENT_IDLE' || st.mode === 'DEEP_SLEEP');
+            if (wantVad || st.mode === 'LISTENING' || st.mode === 'FOLLOW_UP' || st.mode === 'MUSIC_MODE') {
               micAnalyser.getByteTimeDomainData(buf);
               let sum = 0;
               for (let i = 0; i < buf.length; i++) {
@@ -2822,6 +2823,9 @@
                 sum += v * v;
               }
               st.audioLevel = Math.min(1, Math.sqrt(sum / buf.length) * 3.8);
+              if (wantVad && st.audioLevel > 0.11 && !vadWakeBusy && !activeRecorder && (st.config.groqKey || st.config.geminiKey)) {
+                triggerVadWakeCheck();
+              }
             }
           };
           micRaf = requestAnimationFrame(loop);
@@ -2880,10 +2884,73 @@
               const j = await res.json();
               const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text || '';
               if (txt.trim()) return txt.trim();
+            } else {
+              ApolloStore.setMicDiag('Transcribe Error', `Mic: Gemini transcribe HTTP ${res.status}`);
             }
-          } catch (_) {}
+          } catch (e) {
+            ApolloStore.setMicDiag('Transcribe Error', `Mic: Transcribe failed (${e.message || e})`);
+          }
         }
         return '';
+      }
+
+      let vadWakeBusy = false;
+      let lastVadAt = 0;
+
+      async function triggerVadWakeCheck() {
+        const now = Date.now();
+        if (vadWakeBusy || activeRecorder || now - lastVadAt < 2800) return;
+        const st = ApolloStore.get();
+        if (st.isMuted || !micStream || typeof MediaRecorder === 'undefined') return;
+        if (st.mode !== 'AMBIENT_IDLE' && st.mode !== 'DEEP_SLEEP') return;
+
+        vadWakeBusy = true;
+        lastVadAt = now;
+        try {
+          const chunks = [];
+          const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+          const mime = candidates.find((c) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(c)) || '';
+          const rec = mime ? new MediaRecorder(micStream, { mimeType: mime }) : new MediaRecorder(micStream);
+          rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+          rec.onstop = async () => {
+            try {
+              const curMode = ApolloStore.get().mode;
+              if (curMode !== 'AMBIENT_IDLE' && curMode !== 'DEEP_SLEEP') { vadWakeBusy = false; return; }
+              const blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' });
+              if (blob.size < 1400) { vadWakeBusy = false; return; }
+              const text = await transcribeAudioBlob(blob);
+              const lower = (text || '').toLowerCase();
+              if (!lower) { vadWakeBusy = false; return; }
+
+              if (curMode === 'DEEP_SLEEP') {
+                if (/\b(apollo|wake up|wake|good morning|rise and shine|turn on)\b/i.test(lower)) {
+                  await wakeFromDeepSleep(false);
+                }
+              } else if (lower.includes('apollo')) {
+                const after = text.slice(lower.indexOf('apollo') + 6).replace(/^[,.\s]+/, '').trim();
+                if (after.length > 2) {
+                  playWakeChime();
+                  ApolloStore.setMode('LISTENING');
+                  UIMotion.syncTargets();
+                  $('transcript-line').classList.remove('muted-hint');
+                  $('transcript-line').textContent = after;
+                  await processUserCommand(after);
+                } else {
+                  await summonApollo(true);
+                }
+              }
+            } catch (_) {}
+            vadWakeBusy = false;
+          };
+          rec.start(250);
+          setTimeout(() => {
+            if (rec.state === 'recording') {
+              try { rec.stop(); } catch (_) { vadWakeBusy = false; }
+            }
+          }, 2100);
+        } catch (_) {
+          vadWakeBusy = false;
+        }
       }
 
       async function startFallbackVoiceCapture() {
@@ -2958,7 +3025,7 @@
         clearTimeout(restartRecTimer);
         if (!recognition) {
           recognition = new SpeechRec();
-          recognition.continuous = true;
+          recognition.continuous = !isAndroidDevice;
           recognition.interimResults = true;
           recognition.lang = 'en-US';
 
@@ -2967,23 +3034,37 @@
             recognitionRunning = true;
             ApolloStore.setMicDiag('Web Speech API', 'Mic: Active (Continuous "Apollo" wake-word listening)');
           };
+          let androidSilentEnds = 0;
           recognition.onend = () => {
             recognitionRunning = false;
+            if (isAndroidDevice && ApolloStore.get().mode === 'LISTENING' && !useRecorderFallback) {
+              androidSilentEnds += 1;
+              if (androidSilentEnds >= 2) {
+                androidSilentEnds = 0;
+                useRecorderFallback = true;
+                ApolloStore.setMicDiag('Tap Recorder (Auto)', 'Mic: Android WebSpeech returned no text — switched to Tap Recorder');
+                startFallbackVoiceCapture();
+                return;
+              }
+            } else {
+              androidSilentEnds = 0;
+            }
             if (!ApolloStore.get().isMuted && !recognitionBlocked && !useRecorderFallback) {
               clearTimeout(restartRecTimer);
-              restartRecTimer = setTimeout(() => safeStartRecognition(), 420);
+              restartRecTimer = setTimeout(() => safeStartRecognition(), isAndroidDevice ? 500 : 420);
             }
           };
           recognition.onerror = (ev) => {
             recognitionRunning = false;
-            if (ev.error === 'network' || ev.error === 'service-not-allowed') {
-              // Brave / non-Google browsers block Web Speech API -> switch seamlessly to MediaRecorder fallback!
+            if (ev.error === 'network' || ev.error === 'service-not-allowed' || ev.error === 'language-not-supported') {
               useRecorderFallback = true;
-              ApolloStore.setMicDiag('MediaRecorder (Brave-Safe)', `Mic: WebSpeech blocked (${ev.error}) — switched to Brave-safe Recorder (tap Clock or press Space)`);
+              ApolloStore.setMicDiag('Tap Recorder (Auto)', `Mic: WebSpeech unavailable (${ev.error}) — switched to Tap Recorder`);
               if (ApolloStore.get().mode === 'LISTENING') startFallbackVoiceCapture();
             } else if (ev.error === 'not-allowed' || ev.error === 'audio-capture') {
               recognitionBlocked = true;
-              ApolloStore.setMicDiag('Permission Denied', `Mic: Blocked (${ev.error}) — allow mic in browser site settings`);
+              ApolloStore.setMicDiag('Permission Denied', `Mic: Blocked (${ev.error}) — allow Microphone in Android/FreeKiosk settings`);
+            } else if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
+              ApolloStore.setMicDiag('WebSpeech Error', `Mic: WebSpeech error (${ev.error})`);
             }
           };
           recognition.onresult = (ev) => handleSpeechResult(ev);
@@ -3419,6 +3500,10 @@
           await speak('I am Apollo, your desk assistant, master.');
           return;
         }
+        if (/^(can you hear me|do you hear me|are you listening|hello apollo)[?.!]*$/.test(lower)) {
+          await speak('Loud and clear, master. How can I help?');
+          return;
+        }
         if (/^(what('?s| is) the time|what time is it|tell me the time|current time)[?.!]*$/.test(lower)) {
           const tStr = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
           await speak(`It is ${tStr}, master.`);
@@ -3806,29 +3891,42 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
           }
         }
 
+        let lastCloudErr = '';
         if (st.config.geminiKey) {
-          for (const model of ['gemini-2.5-flash-lite', 'gemini-2.5-flash']) {
+          const gAttempts = [
+            { model: 'gemini-2.5-flash-lite', noThink: false },
+            { model: 'gemini-2.5-flash', noThink: true },
+            { model: 'gemini-2.5-flash', noThink: false },
+            { model: 'gemini-2.0-flash', noThink: false }
+          ];
+          for (const att of gAttempts) {
             try {
-              const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+              const genCfg = {
+                maxOutputTokens: 200,
+                temperature: 0.4,
+                responseMimeType: 'application/json'
+              };
+              if (att.noThink) genCfg.thinkingConfig = { thinkingBudget: 0 };
+              const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${att.model}:generateContent`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.config.geminiKey },
                 body: JSON.stringify({
                   systemInstruction: { parts: [{ text: sys }] },
                   contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                  generationConfig: {
-                    maxOutputTokens: 180,
-                    temperature: 0.4,
-                    responseMimeType: 'application/json',
-                    thinkingConfig: { thinkingBudget: 0 }
-                  }
+                  generationConfig: genCfg
                 })
-              }, 5500);
+              }, 8000);
               if (res.ok) {
                 const j = await res.json();
                 const out = j?.candidates?.[0]?.content?.parts?.[0]?.text;
                 if (out) return parseStructuredAI(out);
+              } else {
+                lastCloudErr = `${att.model} HTTP ${res.status}`;
+                if (res.status === 401 || res.status === 403) break;
               }
-            } catch (_) {}
+            } catch (e) {
+              lastCloudErr = `${att.model} ${e?.name === 'AbortError' ? 'timeout' : (e?.message || 'error')}`;
+            }
           }
         }
 
@@ -3836,6 +3934,13 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
         if (st.config.brainMode !== 'ollama') {
           const backupAns = await tryOllama();
           if (backupAns) return backupAns;
+        }
+
+        if (st.config.geminiKey || st.config.groqKey) {
+          return {
+            speak: `My cloud brain hit a temporary snag (${lastCloudErr || 'network error'}), master. Please try again in a moment.`,
+            action: { type: 'none' }
+          };
         }
 
         return {
@@ -3860,7 +3965,12 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
 
       function init() {
         preloadLocalWakeClip();
-        safeStartRecognition();
+        if (useRecorderFallback) {
+          ensureMicAmplitude(true);
+          ApolloStore.setMicDiag('Hands-Free Recorder', 'Mic: Hands-Free Recorder active (say "Apollo" or tap Clock)');
+        } else {
+          safeStartRecognition();
+        }
       }
 
       async function testMicNow() {
@@ -3893,7 +4003,8 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
           try { localStorage.setItem('apollo_mic_mode', useRecorderFallback ? 'recorder' : 'webspeech'); } catch (_) {}
           if (useRecorderFallback) {
             safeStopRecognition();
-            ApolloStore.setMicDiag('Tap Recorder', 'Mic: Switched to Tap Recorder (tap Clock to talk)');
+            ensureMicAmplitude(true);
+            ApolloStore.setMicDiag('Hands-Free Recorder', 'Mic: Hands-Free Recorder active (say "Apollo" or tap Clock)');
           } else {
             stopMicStream();
             recognitionBlocked = false;
