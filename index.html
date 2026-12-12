@@ -120,7 +120,7 @@
     }
 
     #studio-backdrop {
-      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none;
       background: radial-gradient(ellipse 76% 70% at 50% 48%, var(--bg-vignette-center) 0%, var(--bg-base) 58%, var(--bg-vignette-edge) 100%);
     }
     #tod-ambient-glow {
@@ -139,7 +139,7 @@
       transition: stroke-dashoffset 0.35s linear;
     }
     .ring-center {
-      position: absolute; inset: 0; display: flex; flex-direction: column;
+      position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; font-size: 12px; color: var(--ink-secondary);
     }
     .lap-list {
@@ -177,28 +177,29 @@
     .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 
     #singularity-canvas {
-      position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5;
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100vw; height: 100vh; z-index: 5;
       pointer-events: none; opacity: 0; will-change: transform, opacity;
     }
 
     /* =========================================================================
        2. STANDBY STAGE — 14% TOP / 68% FLIP CLOCK / 18% WHISPER RAIL
        ========================================================================= */
-    #ambient-layer { position: fixed; inset: 0; z-index: 10; will-change: transform, opacity; }
+    #ambient-layer { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100vw; height: 100vh; z-index: 10; will-change: transform, opacity; }
     #ambient-drift {
-      width: 100%; height: 100%;
-      display: grid; grid-template-rows: 14% 68% 18%;
-      padding: 0 clamp(22px, 2.8vw, 38px);
+      width: 100vw; height: 100vh;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 18px 34px 20px 34px;
       will-change: transform, opacity;
       transition: opacity 2.2s ease;
     }
     body[data-idle-dimmed="true"] #ambient-drift { opacity: 0.76; }
     body[data-tod="night"][data-idle-dimmed="true"] #ambient-drift { opacity: 0.58; }
 
-    .top-strip { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-top: 8px; }
-    .top-left-meta { display: flex; flex-direction: column; justify-content: center; gap: 6px; cursor: pointer; padding: 6px 10px 6px 0; }
+    .top-strip { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto; padding-top: 2px; }
+    .top-left-meta { display: flex; flex-direction: column; justify-content: center; cursor: pointer; padding: 4px 10px 4px 0; }
+    .top-left-meta > * + * { margin-top: 6px; }
     .clock-date-strip {
-      font-size: clamp(13px, 1.35vw, 16px); font-weight: 500;
+      font-size: 15px; font-weight: 500;
       letter-spacing: 0.24em; text-transform: uppercase;
       color: var(--ink-primary); opacity: 0.88; white-space: nowrap;
       transition: color var(--theme-xfade);
@@ -248,7 +249,7 @@
       transition: transform 0.18s ease, background-color var(--theme-xfade), border-color var(--theme-xfade);
     }
     .weather-widget:active { transform: scale(0.975); }
-    #weather-sky-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.9; }
+    #weather-sky-canvas { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.9; }
     body[data-tod="night"] #weather-sky-canvas { opacity: 0.22; filter: sepia(0.95) hue-rotate(-34deg) saturate(1.15); }
     .wx-widget-inner { position: relative; z-index: 1; height: 100%; padding: 9px 13px 8px 12px; display: flex; flex-direction: column; justify-content: space-between; }
     .wx-widget-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -290,11 +291,14 @@
     /* =========================================================================
        3. MONUMENTAL FLIQLO MECHANICAL SPLIT-FLAP CLOCK (68% HEIGHT)
        ========================================================================= */
-    .clock-stage { display: flex; align-items: center; justify-content: center; cursor: pointer; }
-    .clock-digits-row { display: flex; align-items: center; justify-content: center; gap: clamp(18px, 2.6vw, 36px); }
-    .flip-pair { display: flex; gap: clamp(10px, 1.35vw, 18px); }
+    .clock-stage { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; cursor: pointer; min-height: 0; }
+    .clock-digits-row { display: flex; align-items: center; justify-content: center; }
+    .clock-digits-row > * + * { margin-left: 26px; }
+    .flip-pair { display: flex; }
+    .flip-pair > * + * { margin-left: 14px; }
     .flip-card {
-      position: relative; width: clamp(128px, 19.8vw, 254px); height: clamp(210px, 50vh, 404px);
+      position: relative; width: 19.5vw; min-width: 132px; max-width: 248px;
+      height: 52vh; min-height: 220px; max-height: 410px;
       border-radius: 20px; background: var(--flap-bot-b);
       border: 1px solid var(--hairline); box-shadow: inset 0 1px 0 var(--highlight-top);
       perspective: 1200px; font-variant-numeric: tabular-nums;
@@ -312,16 +316,16 @@
       position: absolute; left: 0; width: 100%; height: 50%; overflow: hidden;
       display: flex; justify-content: center;
       font-family: 'Barlow Condensed', 'Inter', sans-serif;
-      font-size: clamp(172px, 39.5vh, 326px); font-weight: 600;
-      line-height: clamp(210px, 50vh, 404px); color: var(--ink-primary);
+      font-size: 40vh; font-weight: 600;
+      line-height: 52vh; color: var(--ink-primary);
       letter-spacing: -0.015em; backface-visibility: hidden;
       font-variant-numeric: tabular-nums; will-change: transform;
       transition: color var(--theme-xfade);
     }
     .flip-upper-static, .flip-leaf-upper { top: 0; align-items: flex-start; background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-top-b) 100%); border-radius: 19px 19px 0 0; }
     .flip-lower-static, .flip-leaf-lower { bottom: 0; align-items: flex-end; background: linear-gradient(180deg, var(--flap-bot-a) 0%, var(--flap-bot-b) 100%); border-radius: 0 0 19px 19px; }
-    .flip-half span { display: block; height: 200%; line-height: clamp(210px, 50vh, 404px); }
-    .flip-shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+    .flip-half span { display: block; height: 200%; line-height: 52vh; }
+    .flip-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; opacity: 0; }
     .flip-leaf-upper .flip-shade { background: linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.86) 100%); }
     .flip-leaf-lower .flip-shade { background: linear-gradient(180deg, rgba(0, 0, 0, 0.68) 0%, rgba(255, 255, 255, 0.08) 100%); }
     .flip-leaf-upper { z-index: 3; transform-origin: bottom center; transform: rotateX(0deg); }
@@ -337,14 +341,15 @@
 
     .flip-slit { position: absolute; top: 50%; left: 0; right: 0; height: 1.5px; margin-top: -0.75px; background: var(--flap-slit); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04); z-index: 7; pointer-events: none; }
     .ampm-badge { position: absolute; bottom: 16px; left: 18px; z-index: 7; font-size: 13px; font-weight: 500; letter-spacing: 0.14em; color: var(--ink-whisper); pointer-events: none; }
-    .clock-colon { display: flex; flex-direction: column; gap: 28px; align-items: center; justify-content: center; }
+    .clock-colon { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .clock-colon span + span { margin-top: 28px; }
     .clock-colon span { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-secondary); animation: colonBreathe 2s ease-in-out infinite; }
     @keyframes colonBreathe { 0%, 100% { opacity: 0.54; transform: scale(1); } 50% { opacity: 0.16; transform: scale(0.86); } }
 
     /* =========================================================================
        4. BOTTOM WHISPER RAIL (18% HEIGHT, AUTO-HIDING WHEN EMPTY)
        ========================================================================= */
-    .whisper-rail { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 22px; opacity: 1; transition: opacity 0.45s ease; }
+    .whisper-rail { flex: 0 0 auto; min-height: 54px; display: flex; align-items: flex-end; justify-content: space-between; padding-bottom: 4px; opacity: 1; transition: opacity 0.45s ease; }
     .whisper-rail.empty { opacity: 0; visibility: hidden; pointer-events: none; }
     .whisper-slot { display: flex; flex-direction: column; gap: 5px; max-width: 44%; cursor: pointer; }
     .whisper-slot.hidden-slot { opacity: 0; pointer-events: none; }
@@ -360,7 +365,7 @@
        5. ACTIVE OVERLAY (SINGULARITY + ONE GLANCEABLE CARD + TRANSCRIPT)
        ========================================================================= */
     #active-overlay {
-      position: fixed; inset: 0; z-index: 20;
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20;
       display: flex; flex-direction: column; align-items: center; justify-content: space-between;
       padding: 24px 40px 28px; pointer-events: none; opacity: 0; transition: opacity 0.34s ease;
     }
@@ -446,7 +451,7 @@
        6. MUSIC MODE (100% VOICE-DRIVEN, ZERO TYPING, LRCLIB + ROOM BEAT SYNC)
        ========================================================================= */
     #music-layer {
-      position: fixed; inset: 0; z-index: 22;
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 22;
       display: flex; flex-direction: column; justify-content: space-between;
       padding: 28px 46px 32px; pointer-events: none; opacity: 0;
       transform: translate3d(0, 16px, 0);
@@ -468,7 +473,7 @@
        6B. DEEP SLEEP BLACKOUT CURTAIN (IGNORES MOTION, TAPS & NORMAL WAKE)
        ========================================================================= */
     #sleep-curtain {
-      position: fixed; inset: 0; z-index: 50;
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50;
       background: #000000;
       display: flex; align-items: flex-end; justify-content: center;
       padding-bottom: 34px;
@@ -487,7 +492,7 @@
        6C. YOUTUBE STREAMING LAYER (VOICE-LAUNCHED, CLEAN CLOSE TO STANDBY)
        ========================================================================= */
     #youtube-layer {
-      position: fixed; inset: 0; z-index: 26;
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 26;
       background: #08090B;
       display: flex; flex-direction: column; gap: 14px;
       padding: 18px 26px 22px;
@@ -523,7 +528,7 @@
       width: 100%; height: 100%; border: 0; display: block; background: #000;
     }
     .yt-status-msg {
-      position: absolute; inset: 0; display: flex; flex-direction: column;
+      position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 10px;
       color: var(--ink-secondary); font-size: 15px; pointer-events: none;
     }
@@ -542,7 +547,7 @@
        ZERO TEXT INPUTS — 100% TAP-ONLY CONTROLS + LIVE TTS DIAGNOSTIC LINE
        ========================================================================= */
     #diag-backdrop {
-      position: fixed; inset: 0; z-index: 80;
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 80;
       background: rgba(4, 5, 7, 0.72);
       opacity: 0; pointer-events: none; transition: opacity 0.24s ease;
     }
@@ -2744,10 +2749,20 @@
 
       // Live microphone amplitude monitor for Listening & Room Beat Sync (fixed cleanly)
       async function ensureMicAmplitude() {
-        if (micStream || !navigator.mediaDevices?.getUserMedia) return;
+        if (micStream) {
+          try { const ctx = getAudioContext(); if (ctx.state === 'suspended') await ctx.resume(); } catch (_) {}
+          return;
+        }
+        if (!navigator.mediaDevices?.getUserMedia) {
+          ApolloStore.setMicDiag('Unavailable', 'Mic: WebView has no getUserMedia — enable Microphone in FreeKiosk Settings');
+          return;
+        }
         try {
-          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          });
           const ctx = getAudioContext();
+          if (ctx.state === 'suspended') await ctx.resume();
           const src = ctx.createMediaStreamSource(micStream);
           micAnalyser = ctx.createAnalyser();
           micAnalyser.fftSize = 256;
@@ -2773,10 +2788,12 @@
         } catch (_) {}
       }
 
-      // Brave-safe Universal MediaRecorder fallback (transcribes via Groq Whisper or Gemini Flash audio)
-      let useRecorderFallback = !SpeechRec;
+      // Universal MediaRecorder fallback for Brave & Android System WebView (FreeKiosk)
+      const isAndroidWebView = /\bwv\b/i.test(navigator.userAgent) || (/android/i.test(navigator.userAgent) && !SpeechRec);
+      let useRecorderFallback = !SpeechRec || isAndroidWebView;
       let activeRecorder = null;
       let recorderStopTimer = null;
+      let speechStartWatchdog = null;
 
       async function transcribeAudioBlob(blob) {
         const st = ApolloStore.get();
@@ -2838,7 +2855,8 @@
         }
         try {
           const chunks = [];
-          const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+          const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+          const mime = candidates.find((c) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(c)) || '';
           activeRecorder = mime ? new MediaRecorder(micStream, { mimeType: mime }) : new MediaRecorder(micStream);
           let heardSpeech = false;
           let silentTicks = 0;
@@ -2846,9 +2864,10 @@
           activeRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
           activeRecorder.onstop = async () => {
             clearInterval(recorderStopTimer);
-            const blob = new Blob(chunks, { type: activeRecorder.mimeType || 'audio/webm' });
+            const recMime = (activeRecorder && activeRecorder.mimeType) || mime || 'audio/webm';
+            const blob = new Blob(chunks, { type: recMime });
             activeRecorder = null;
-            if (blob.size < 1800 || ApolloStore.get().mode === 'AMBIENT_IDLE') return;
+            if (blob.size < 1200 || ApolloStore.get().mode === 'AMBIENT_IDLE') return;
             showThinking('Transcribing…');
             const text = await transcribeAudioBlob(blob);
             hideThinking();
@@ -2867,19 +2886,22 @@
             }
           };
 
-          activeRecorder.start();
-          ApolloStore.setMicDiag('MediaRecorder (Brave-Safe)', 'Mic: Recording via MediaRecorder (auto-stops on silence)');
+          activeRecorder.start(250);
+          ApolloStore.setMicDiag(
+            isAndroidWebView ? 'Android WebView Recorder' : 'MediaRecorder (Brave-Safe)',
+            'Mic: Recording now (tap Listen to send, or pause speaking)'
+          );
           $('transcript-line').classList.add('muted-hint');
-          $('transcript-line').textContent = 'Listening… (speak now)';
+          $('transcript-line').textContent = 'Listening… Speak now (tap Listen when done)';
 
           let elapsed = 0;
           clearInterval(recorderStopTimer);
           recorderStopTimer = setInterval(() => {
             elapsed += 200;
             const lvl = ApolloStore.get().audioLevel || 0;
-            if (lvl > 0.08) { heardSpeech = true; silentTicks = 0; }
+            if (lvl > 0.03) { heardSpeech = true; silentTicks = 0; }
             else if (heardSpeech) { silentTicks += 200; }
-            if ((heardSpeech && silentTicks >= 1100) || elapsed >= 6000) {
+            if ((heardSpeech && silentTicks >= 1100) || elapsed >= 5500) {
               if (activeRecorder && activeRecorder.state === 'recording') activeRecorder.stop();
             }
           }, 200);
@@ -2898,6 +2920,7 @@
           recognition.lang = 'en-US';
 
           recognition.onstart = () => {
+            clearTimeout(speechStartWatchdog);
             recognitionRunning = true;
             ApolloStore.setMicDiag('Web Speech API', 'Mic: Active (Continuous "Apollo" wake-word listening)');
           };
@@ -2923,6 +2946,14 @@
           recognition.onresult = (ev) => handleSpeechResult(ev);
         }
         try {
+          clearTimeout(speechStartWatchdog);
+          speechStartWatchdog = setTimeout(() => {
+            if (!recognitionRunning && !useRecorderFallback) {
+              useRecorderFallback = true;
+              ApolloStore.setMicDiag('Recorder Fallback', 'Mic: WebSpeech stalled — auto-switched to Universal Recorder (tap Clock to talk)');
+              if (ApolloStore.get().mode === 'LISTENING') startFallbackVoiceCapture();
+            }
+          }, 1500);
           const maybePromise = recognition.start();
           if (maybePromise && typeof maybePromise.catch === 'function') {
             maybePromise.catch(() => { recognitionRunning = false; });
@@ -3800,6 +3831,13 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
       return {
         init, speak, summonApollo, returnToIdle, enterDeepSleep, wakeFromDeepSleep, toggleMute,
         stopAudioPlayback, enterFollowUpWindow, ensureMicAmplitude, playHarmonicChime, testMicNow,
+        finishRecordingNow() {
+          if (activeRecorder && activeRecorder.state === 'recording') {
+            activeRecorder.stop();
+            return true;
+          }
+          return false;
+        },
         runExternalAction: executeAction,
         runExternalCommand: processUserCommand,
         invalidateWakeCache() {
@@ -5035,7 +5073,10 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
       };
 
       $('btn-mute-mic').onclick = () => VoiceEngine.toggleMute();
-      $('btn-barge-listen').onclick = () => VoiceEngine.summonApollo(true);
+      $('btn-barge-listen').onclick = () => {
+        if (ApolloStore.get().mode === 'LISTENING' && VoiceEngine.finishRecordingNow()) return;
+        VoiceEngine.summonApollo(true);
+      };
       $('btn-return-idle').onclick = () => VoiceEngine.returnToIdle();
 
       $('btn-yt-pause').onclick = () => YouTubeStreamer.setPaused(!ApolloStore.get().youtube.paused);
