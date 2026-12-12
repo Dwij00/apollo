@@ -124,7 +124,7 @@
       background: radial-gradient(ellipse 76% 70% at 50% 48%, var(--bg-vignette-center) 0%, var(--bg-base) 58%, var(--bg-vignette-edge) 100%);
     }
     #tod-ambient-glow {
-      position: fixed; inset: -10%; z-index: 1; pointer-events: none;
+      position: fixed; top: -10%; right: -10%; bottom: -10%; left: -10%; z-index: 1; pointer-events: none;
       background: radial-gradient(ellipse 68% 46% at 50% 0%, var(--tod-glow, rgba(100,210,255,0.09)) 0%, transparent 72%);
       transition: opacity 1.8s ease;
     }
@@ -378,6 +378,7 @@
       letter-spacing: -0.01em; overflow: hidden;
       transition: width 0.56s cubic-bezier(0.22, 1, 0.36, 1), height 0.56s cubic-bezier(0.22, 1, 0.36, 1), font-size 0.56s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    #digit-ms-val { display: inline-block; transform: scaleY(1.20); transform-origin: center center; }
     .ms-readout-card::after {
       content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 1.5px; margin-top: -0.75px;
       background: var(--flap-slit); pointer-events: none;
@@ -406,7 +407,10 @@
     }
     .flip-upper-static, .flip-leaf-upper { top: 0; align-items: flex-start; background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-top-b) 100%); border-radius: 19px 19px 0 0; }
     .flip-lower-static, .flip-leaf-lower { bottom: 0; align-items: flex-end; background: linear-gradient(180deg, var(--flap-bot-a) 0%, var(--flap-bot-b) 100%); border-radius: 0 0 19px 19px; }
-    .flip-half span { display: block; height: 200%; line-height: var(--clock-card-h, 420px); }
+    .flip-half span {
+      display: block; height: 200%; line-height: var(--clock-card-h, 420px);
+      transform: scaleY(1.20); transform-origin: center center;
+    }
     .flip-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; opacity: 0; }
     .flip-leaf-upper .flip-shade { background: linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.86) 100%); }
     .flip-leaf-lower .flip-shade { background: linear-gradient(180deg, rgba(0, 0, 0, 0.68) 0%, rgba(255, 255, 255, 0.08) 100%); }
@@ -1486,9 +1490,11 @@
         if (msRafId) cancelAnimationFrame(msRafId);
         if (precisionMode !== 'hmsms') return;
         const msEl = $('digit-ms-val');
-        const tick = () => {
+        let lastMsDraw = 0;
+        const tick = (now) => {
           if (precisionMode !== 'hmsms') { msRafId = null; return; }
-          if (msEl && ApolloStore.get().mode === 'AMBIENT_IDLE') {
+          if (msEl && !document.hidden && ApolloStore.get().mode === 'AMBIENT_IDLE' && now - lastMsDraw >= 33) {
+            lastMsDraw = now;
             const cs = Math.floor(new Date().getMilliseconds() / 10);
             msEl.textContent = String(cs).padStart(2, '0');
           }
@@ -1653,8 +1659,8 @@
         const ctx = canvas.getContext('2d');
         function resize() {
           const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-          canvas.width = Math.round(248 * dpr);
-          canvas.height = Math.round(86 * dpr);
+          canvas.width = Math.round(286 * dpr);
+          canvas.height = Math.round(99 * dpr);
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
         resize();
@@ -1662,11 +1668,11 @@
         let lastFrame = 0;
         function draw(now) {
           skyRaf = requestAnimationFrame(draw);
-          if (skyPaused || now - lastFrame < 50) return; // Paused in Deep Sleep; 20fps otherwise
+          if (skyPaused || document.hidden || ApolloStore.get().mode !== 'AMBIENT_IDLE' || now - lastFrame < 50) return;
           lastFrame = now;
           const t = now * 0.001;
           const mode = resolveSkyType();
-          const W = 248, H = 86;
+          const W = 286, H = 99;
 
           const grad = ctx.createLinearGradient(0, 0, W, H);
           if (mode === 'clear-day') { grad.addColorStop(0, '#1C2636'); grad.addColorStop(1, '#121822'); }
@@ -2560,23 +2566,12 @@
 
         const isCustomId = /^voice(key)?_/i.test(voiceTarget);
         const gcVoice = isCustomId ? 'Zubenelgenubi' : voiceTarget;
-        // Always use /v1beta/interactions (Lite first for 2x faster Zubenelgenubi speech with identical APOLLO_STYLE!)
+        // Lock 100% identically to gemini-3.8-flash-tts (/v1beta/interactions) with APOLLO_STYLE
+        // so every answer sounds IDENTICAL to "Yes, master." (retry once on transient snag before ever falling back)
         const routes = [
-          { kind: 'inter', model: 'gemini-3.8-flash-lite-tts', voice: voiceTarget },
+          { kind: 'inter', model: 'gemini-3.8-flash-tts', voice: voiceTarget },
           { kind: 'inter', model: 'gemini-3.8-flash-tts', voice: voiceTarget }
         ];
-
-        // Only reuse cached 'inter:*' routes so voice NEVER drifts to a different endpoint
-        try {
-          const savedRoute = localStorage.getItem(LS.TTS_ROUTE);
-          if (savedRoute && savedRoute.startsWith('inter:')) {
-            const idx = routes.findIndex((r) => `${r.kind}:${r.model}` === savedRoute);
-            if (idx > 0) {
-              const [hit] = routes.splice(idx, 1);
-              routes.unshift(hit);
-            }
-          }
-        } catch (_) {}
 
         const attempts = [];
         const t0 = performance.now();
@@ -2830,7 +2825,7 @@
             }
             if (buffer) {
               await playAudioBuffer(buffer, mySeq);
-            } else {
+            } else if (!ApolloStore.get().config.geminiKey) {
               await speakBrowserFallback(sentences[i], mySeq);
             }
             if (mySeq !== speakingSeq) return;
@@ -2851,7 +2846,7 @@
               }
             }
             await playAudioBuffer(buffer, mySeq);
-          } else {
+          } else if (!ApolloStore.get().config.geminiKey) {
             await speakBrowserFallback(clean, mySeq);
           }
         }
@@ -2898,6 +2893,13 @@
         clearTimeout(thinkingPillTimer);
         stopAudioPlayback();
         commandCaptureActive = false;
+        vadWakeBusy = false;
+        lastVadAt = 0;
+        clearInterval(recorderStopTimer);
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          try { activeRecorder.onstop = null; activeRecorder.stop(); } catch (_) {}
+        }
+        activeRecorder = null;
         conversationHistory = [];
         ApolloStore.get().activeCard = null;
         $('status-pill').classList.remove('visible');
@@ -2967,10 +2969,12 @@
           stopMicStream();
           return;
         }
-        if (micStream) {
+        const hasLiveTrack = micStream && micStream.getAudioTracks && micStream.getAudioTracks().some((t) => t.readyState === 'live');
+        if (hasLiveTrack) {
           try { const ctx = getAudioContext(); if (ctx.state === 'suspended') await ctx.resume(); } catch (_) {}
           return;
         }
+        if (micStream) stopMicStream();
         if (!navigator.mediaDevices?.getUserMedia) {
           ApolloStore.setMicDiag('Unavailable', 'Mic: WebView has no getUserMedia — enable Microphone in FreeKiosk Settings');
           return;
@@ -2988,7 +2992,8 @@
           src.connect(micAnalyser);
 
           const buf = new Uint8Array(micAnalyser.frequencyBinCount);
-          const loop = () => {
+          let lastMicSample = 0;
+          const loop = (now) => {
             micRaf = requestAnimationFrame(loop);
             const st = ApolloStore.get();
             if (!micAnalyser || st.isMuted) return;
@@ -2996,6 +3001,8 @@
               st.mode === 'AMBIENT_IDLE' || st.mode === 'DEEP_SLEEP' ||
               st.mode === 'YOUTUBE_MODE' || st.mode === 'MUSIC_MODE' || st.mode === 'ALERT'
             );
+            if (wantVad && now - lastMicSample < 50) return; // 20Hz low-power VAD in background
+            lastMicSample = now;
             if (wantVad || st.mode === 'LISTENING' || st.mode === 'FOLLOW_UP') {
               micAnalyser.getByteTimeDomainData(buf);
               let sum = 0;
@@ -3004,7 +3011,7 @@
                 sum += v * v;
               }
               st.audioLevel = Math.min(1, Math.sqrt(sum / buf.length) * 3.8);
-              if (wantVad && st.audioLevel > 0.11 && !vadWakeBusy && !activeRecorder && (st.config.groqKey || st.config.geminiKey)) {
+              if (wantVad && st.audioLevel > 0.065 && !vadWakeBusy && !activeRecorder && (st.config.groqKey || st.config.geminiKey)) {
                 triggerVadWakeCheck();
               }
             }
@@ -3092,6 +3099,7 @@
 
         vadWakeBusy = true;
         lastVadAt = now;
+        const vadSafety = setTimeout(() => { vadWakeBusy = false; }, 6500);
         try {
           const chunks = [];
           const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
@@ -3127,6 +3135,7 @@
                 }
               }
             } catch (_) {}
+            clearTimeout(vadSafety);
             vadWakeBusy = false;
           };
           rec.start(250);
@@ -3299,6 +3308,12 @@
       async function summonApollo(manual = false) {
         clearFollowUpTimer();
         stopAudioPlayback();
+        vadWakeBusy = false;
+        clearInterval(recorderStopTimer);
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          try { activeRecorder.onstop = null; activeRecorder.stop(); } catch (_) {}
+        }
+        activeRecorder = null;
         recognitionBlocked = false;
         playWakeChime();
         await ensureMicAmplitude();
@@ -3661,6 +3676,16 @@
           await speak(spokenReply || (resolved ? `Location updated to ${resolved}, master.` : 'I could not locate that city, master.'));
           return true;
         }
+        if (type === 'set_clock_precision' && action.mode) {
+          FlipClockRenderer.setPrecision(action.mode);
+          const msg = spokenReply || (action.mode === 'hmsms'
+            ? 'Showing seconds and milliseconds on the clock, master.'
+            : (action.mode === 'hms' ? 'Showing seconds on the clock, master.' : 'Back to hours and minutes, master.'));
+          await speak(msg, { enterFollowUp: false });
+          returnToIdle();
+          return true;
+        }
+
         if (type === 'set_theme' && action.tod) {
           TimeThemeEngine.setOverride(action.tod);
           await speak(spokenReply || `Applied ${action.tod} theme, master.`);
@@ -4069,6 +4094,7 @@ You can autonomously control the desk hardware by choosing one of these action o
 - {"type":"show_weather"}
 - {"type":"set_city","city":"City Name"}
 - {"type":"set_theme","tod":"auto|dawn|morning|afternoon|evening|night"}
+- {"type":"set_clock_precision","mode":"hm|hms|hmsms"}
 - {"type":"deep_sleep"}
 - {"type":"standby"}
 - {"type":"none"}
@@ -4638,23 +4664,29 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
         // 3. Free Gemini Google Search Grounding (if Gemini API key is saved)
         const apiKey = ApolloStore.get().config.geminiKey;
         if (apiKey) {
-          try {
-            const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-              body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text: `Find the official YouTube video URL for: "${query}". Reply ONLY with the single YouTube watch URL (https://www.youtube.com/watch?v=...).` }] }],
-                tools: [{ google_search: {} }],
-                generationConfig: { maxOutputTokens: 120, temperature: 0.1 }
-              })
-            });
-            if (res.ok) {
-              const j = await res.json();
-              const rawText = JSON.stringify(j);
-              const m = rawText.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-              if (m) return { id: m[1], title: query };
-            }
-          } catch (_) {}
+          for (const ytModel of ['gemini-flash-lite-latest', 'gemini-flash-latest']) {
+            try {
+              const ctrl = new AbortController();
+              const tid = setTimeout(() => ctrl.abort(), 5500);
+              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${ytModel}:generateContent`, {
+                method: 'POST',
+                signal: ctrl.signal,
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+                body: JSON.stringify({
+                  contents: [{ role: 'user', parts: [{ text: `Find the official YouTube video URL for: "${query}". Reply ONLY with the single YouTube watch URL (https://www.youtube.com/watch?v=...).` }] }],
+                  tools: [{ google_search: {} }],
+                  generationConfig: { maxOutputTokens: 120 }
+                })
+              });
+              clearTimeout(tid);
+              if (res.ok) {
+                const j = await res.json();
+                const rawText = JSON.stringify(j);
+                const m = rawText.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+                if (m) return { id: m[1], title: query };
+              }
+            } catch (_) {}
+          }
         }
 
         // 4. Keyless public Piped YouTube search fallback
