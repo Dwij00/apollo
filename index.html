@@ -2413,20 +2413,12 @@
 
         const isCustomId = /^voice(key)?_/i.test(voiceTarget);
         const gcVoice = isCustomId ? 'Zubenelgenubi' : voiceTarget;
-        let routes = [
-          { kind: 'gc', model: 'gemini-3.8-flash-tts', voice: gcVoice },
-          { kind: 'gc', model: 'gemini-2.5-flash-preview-tts', voice: gcVoice },
+        // Always prioritize /v1beta/interactions (Gemini 3.8 TTS + APOLLO_STYLE) so answers match "Yes, master." 100%!
+        const routes = [
           { kind: 'inter', model: 'gemini-3.8-flash-tts', voice: voiceTarget },
-          { kind: 'inter', model: 'gemini-3.8-flash-lite-tts', voice: voiceTarget }
+          { kind: 'inter', model: 'gemini-3.8-flash-lite-tts', voice: voiceTarget },
+          { kind: 'gc', model: 'gemini-3.8-flash-tts', voice: gcVoice }
         ];
-        if (isCustomId) {
-          routes = [
-            { kind: 'inter', model: 'gemini-3.8-flash-tts', voice: voiceTarget },
-            { kind: 'inter', model: 'gemini-3.8-flash-lite-tts', voice: voiceTarget },
-            { kind: 'gc', model: 'gemini-3.8-flash-tts', voice: gcVoice },
-            { kind: 'gc', model: 'gemini-2.5-flash-preview-tts', voice: gcVoice }
-          ];
-        }
 
         // Prioritize the last known working route immediately!
         try {
@@ -2476,7 +2468,7 @@
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
               body: JSON.stringify(body)
-            }, 4500);
+            }, 10500);
 
             if (!res.ok) {
               const errMsg = await parseErrorBody(res);
@@ -2508,7 +2500,7 @@
             );
             return { buffer: decoded, rawWavBuf: decodeBuf, error: null };
           } catch (netErr) {
-            const msg = netErr?.name === 'AbortError' ? 'Timeout (4.5s)' : (netErr?.message || String(netErr));
+            const msg = netErr?.name === 'AbortError' ? 'Timeout (10.5s)' : (netErr?.message || String(netErr));
             attempts.push(`${r.model} (${r.kind}) → ${msg}`);
           }
         }
@@ -2866,20 +2858,25 @@
             const ab = await blob.arrayBuffer();
             const b64 = arrayBufferToB64(ab);
             const mime = (blob.type || 'audio/webm').split(';')[0];
-            const res = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.config.geminiKey },
-              body: JSON.stringify({
-                contents: [{
-                  role: 'user',
-                  parts: [
-                    { inline_data: { mime_type: mime, data: b64 } },
-                    { text: 'Transcribe the spoken English command verbatim. Output ONLY the plain words spoken, nothing else. If silent, output empty string.' }
-                  ]
-                }],
-                generationConfig: { maxOutputTokens: 80, temperature: 0, thinkingConfig: { thinkingBudget: 0 } }
-              })
-            }, 9000);
+            let res = null;
+            for (const tModel of ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.8-flash']) {
+              const tryRes = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${tModel}:generateContent`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.config.geminiKey },
+                body: JSON.stringify({
+                  contents: [{
+                    role: 'user',
+                    parts: [
+                      { inline_data: { mime_type: mime, data: b64 } },
+                      { text: 'Transcribe the spoken English command verbatim. Output ONLY the plain words spoken, nothing else. If silent, output empty string.' }
+                    ]
+                  }],
+                  generationConfig: { maxOutputTokens: 80 }
+                })
+              }, 8000);
+              res = tryRes;
+              if (tryRes.ok || tryRes.status === 401 || tryRes.status === 403) break;
+            }
             if (res.ok) {
               const j = await res.json();
               const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -3893,39 +3890,41 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
 
         let lastCloudErr = '';
         if (st.config.geminiKey) {
-          const gAttempts = [
-            { model: 'gemini-2.5-flash-lite', noThink: false },
-            { model: 'gemini-2.5-flash', noThink: true },
-            { model: 'gemini-2.5-flash', noThink: false },
-            { model: 'gemini-2.0-flash', noThink: false }
-          ];
-          for (const att of gAttempts) {
+          const gModels = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.8-flash'];
+          try {
+            const cachedBrain = localStorage.getItem('apollo_brain_model');
+            if (cachedBrain) {
+              const idx = gModels.indexOf(cachedBrain);
+              if (idx > 0) { gModels.splice(idx, 1); gModels.unshift(cachedBrain); }
+            }
+          } catch (_) {}
+          for (const model of gModels) {
             try {
-              const genCfg = {
-                maxOutputTokens: 200,
-                temperature: 0.4,
-                responseMimeType: 'application/json'
-              };
-              if (att.noThink) genCfg.thinkingConfig = { thinkingBudget: 0 };
-              const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${att.model}:generateContent`, {
+              const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.config.geminiKey },
                 body: JSON.stringify({
                   systemInstruction: { parts: [{ text: sys }] },
                   contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                  generationConfig: genCfg
+                  generationConfig: {
+                    maxOutputTokens: 200,
+                    responseMimeType: 'application/json'
+                  }
                 })
               }, 8000);
               if (res.ok) {
                 const j = await res.json();
                 const out = j?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (out) return parseStructuredAI(out);
+                if (out) {
+                  try { localStorage.setItem('apollo_brain_model', model); } catch (_) {}
+                  return parseStructuredAI(out);
+                }
               } else {
-                lastCloudErr = `${att.model} HTTP ${res.status}`;
+                lastCloudErr = `${model} HTTP ${res.status}`;
                 if (res.status === 401 || res.status === 403) break;
               }
             } catch (e) {
-              lastCloudErr = `${att.model} ${e?.name === 'AbortError' ? 'timeout' : (e?.message || 'error')}`;
+              lastCloudErr = `${model} ${e?.name === 'AbortError' ? 'timeout' : (e?.message || 'error')}`;
             }
           }
         }
@@ -4048,6 +4047,13 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
       const url = query
         ? `https://music.youtube.com/search?q=${encodeURIComponent(query)}`
         : 'https://music.youtube.com';
+      if (/android/i.test(navigator.userAgent)) {
+        // Launches the official signed-in YouTube Music app on Android (safe YouTube Premium, zero WebView sign-in!)
+        const path = query ? `music.youtube.com/search?q=${encodeURIComponent(query)}` : 'music.youtube.com';
+        showToast(query ? `Opening YouTube Music app: ${query}` : 'Opening YouTube Music app…');
+        location.href = `intent://${path}#Intent;scheme=https;package=com.google.android.apps.youtube.music;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+        return;
+      }
       const win = window.open(url, '_blank', 'noopener');
       if (!win) {
         showToast('Opening YouTube Music…');
