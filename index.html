@@ -2718,7 +2718,14 @@
         ApolloStore.setMode('DEEP_SLEEP');
         UIMotion.syncTargets();
         FreeKioskBridge.sleepScreen();
-        if (!ApolloStore.get().isMuted) safeStartRecognition();
+        if (!ApolloStore.get().isMuted) {
+          safeStartRecognition();
+          setTimeout(() => {
+            if (ApolloStore.get().mode === 'DEEP_SLEEP' && !ApolloStore.get().isMuted) {
+              safeStartRecognition();
+            }
+          }, 800);
+        }
       }
 
       async function wakeFromDeepSleep(silent = false) {
@@ -2808,7 +2815,7 @@
                     { text: 'Transcribe the spoken English command verbatim. Output ONLY the plain words spoken, nothing else. If silent, output empty string.' }
                   ]
                 }],
-                generationConfig: { maxOutputTokens: 80, temperature: 0 }
+                generationConfig: { maxOutputTokens: 80, temperature: 0, thinkingConfig: { thinkingBudget: 0 } }
               })
             }, 9000);
             if (res.ok) {
@@ -2872,7 +2879,7 @@
             const lvl = ApolloStore.get().audioLevel || 0;
             if (lvl > 0.08) { heardSpeech = true; silentTicks = 0; }
             else if (heardSpeech) { silentTicks += 200; }
-            if ((heardSpeech && silentTicks >= 1600) || elapsed >= 7500) {
+            if ((heardSpeech && silentTicks >= 1100) || elapsed >= 6000) {
               if (activeRecorder && activeRecorder.state === 'recording') activeRecorder.stop();
             }
           }, 200);
@@ -2996,13 +3003,22 @@
         const lower = text.toLowerCase();
         const st = ApolloStore.get();
 
-        // DEEP SLEEP LOCK: Ignore ALL speech & ambient noise EXCEPT explicit "Apollo, wake up" / "Apollo, good morning"
+        // DEEP SLEEP WAKE: Wake immediately on ANY wake word like "Apollo", "wake up", "good morning", "rise and shine", or "turn on"
         if (st.mode === 'DEEP_SLEEP') {
-          const isExplicitWake =
-            /\bapollo\b.*\b(wake up|wake|good morning)\b/.test(lower) ||
-            /\b(wake up|good morning)\b.*\bapollo\b/.test(lower);
-          if (isExplicitWake) {
-            wakeFromDeepSleep(false);
+          const isWakePhrase = /\b(apollo|wake up|wake|good morning|rise and shine|get up|turn on|i'm back|i am back)\b/i.test(lower);
+          if (isWakePhrase) {
+            const afterApollo = lower.includes('apollo')
+              ? text.slice(lower.indexOf('apollo') + 6).replace(/^[,.\s]+/, '').trim()
+              : '';
+            const hasExtraCmd = res.isFinal && afterApollo.length > 2 && !/^(wake up|wake|good morning|rise and shine|get up|turn on)$/i.test(afterApollo);
+            if (hasExtraCmd) {
+              wakeFromDeepSleep(true).then(() => {
+                playWakeChime();
+                processUserCommand(afterApollo);
+              });
+            } else {
+              wakeFromDeepSleep(false);
+            }
           }
           return;
         }
@@ -3305,6 +3321,52 @@
           return;
         }
 
+        // 0ms Instant Local Fast-Paths (zero API delay for simple everyday requests)
+        if (/^(hi|hello|hey|yo|sup|howdy|good morning|good afternoon|good evening)[!.?]*$/.test(lower)) {
+          const hr = new Date().getHours();
+          const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+          await speak(`${greet}, master. Ready whenever you are.`);
+          return;
+        }
+        if (/^(how are you|how's it going|hows it going|how are you doing)[?.!]*$/.test(lower)) {
+          await speak('All systems are running smoothly, master. How can I help?');
+          return;
+        }
+        if (/^(thanks|thank you|thank you apollo|thanks apollo)[!.?]*$/.test(lower)) {
+          await speak('Always a pleasure, master.', { enterFollowUp: false });
+          returnToIdle();
+          return;
+        }
+        if (/^(who are you|what is your name|what's your name)[?.!]*$/.test(lower)) {
+          await speak('I am Apollo, your desk assistant, master.');
+          return;
+        }
+        if (/^(what('?s| is) the time|what time is it|tell me the time|current time)[?.!]*$/.test(lower)) {
+          const tStr = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+          await speak(`It is ${tStr}, master.`);
+          return;
+        }
+        if (/^(what('?s| is) (the |today'?s )?date|what day is (it|today))[?.!]*$/.test(lower)) {
+          const dStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+          await speak(`Today is ${dStr}, master.`);
+          return;
+        }
+        const mathMatch = lower.match(/^(?:what(?:'s| is)\s+)?(-?\d+(?:\.\d+)?)\s*(plus|\+|minus|-|times|multiplied by|\*|x|divided by|\/)\s*(-?\d+(?:\.\d+)?)[?.!]*$/);
+        if (mathMatch) {
+          const a = parseFloat(mathMatch[1]);
+          const op = mathMatch[2];
+          const b = parseFloat(mathMatch[3]);
+          let ans = null;
+          if (op === '+' || op === 'plus') ans = a + b;
+          else if (op === '-' || op === 'minus') ans = a - b;
+          else if (op === '*' || op === 'x' || op === 'times' || op === 'multiplied by') ans = a * b;
+          else if ((op === '/' || op === 'divided by') && b !== 0) ans = +(a / b).toFixed(4);
+          if (ans !== null && Number.isFinite(ans)) {
+            await speak(`${ans}, master.`);
+            return;
+          }
+        }
+
         // Close YouTube / Return to Flip Clock Standby
         if (/\b(close|stop|exit|quit)\s+(youtube|video|stream|player)\b|\b(go back|original form|back to clock)\b/.test(lower)) {
           YouTubeStreamer.close(true);
@@ -3313,26 +3375,26 @@
 
         // Alarm Ringing Voice Controls ("snooze" / "stop alarm" / "dismiss alarm")
         if (st.ringingAlarm) {
-          if (/snooze/.test(lower)) { AlarmEngine.snooze(5); return; }
-          if (/(stop|dismiss|off|cancel|wake)/.test(lower)) { AlarmEngine.dismiss(); return; }
+          if (/\bsnooze\b/.test(lower)) { AlarmEngine.snooze(5); return; }
+          if (/\b(stop|dismiss|off|cancel|wake)\b/.test(lower)) { AlarmEngine.dismiss(); return; }
         }
 
         // Open YouTube Music directly
-        if (/(open|launch|start)\s+(youtube\s+music|yt\s+music)/.test(lower)) {
+        if (/\b(open|launch|start)\s+(youtube\s+music|yt\s+music)\b/.test(lower)) {
           await executeAction({ type: 'open_ytmusic' });
           return;
         }
 
         // Custom Stopwatch Voice Commands
-        if (/(start|open|show)\s+stopwatch/.test(lower)) {
+        if (/\b(start|open|show)\s+stopwatch\b/.test(lower)) {
           await executeAction({ type: 'stopwatch', cmd: 'start' }, 'Stopwatch started, master.');
           return;
         }
-        if (/(pause|stop)\s+stopwatch/.test(lower)) {
+        if (/\b(pause|stop)\s+stopwatch\b/.test(lower)) {
           await executeAction({ type: 'stopwatch', cmd: 'pause' }, 'Stopwatch paused, master.');
           return;
         }
-        if (/(reset|clear)\s+stopwatch/.test(lower)) {
+        if (/\b(reset|clear)\s+stopwatch\b/.test(lower)) {
           await executeAction({ type: 'stopwatch', cmd: 'reset' }, 'Stopwatch reset, master.');
           return;
         }
@@ -3353,7 +3415,7 @@
           await executeAction({ type: 'delete_alarm', query: alarmDelMatch[1].trim() });
           return;
         }
-        if (/(show|my|list)\s+alarms?/.test(lower)) {
+        if (/\b(show|my|list)\s+alarms?\b/.test(lower)) {
           await executeAction({ type: 'show_alarms' });
           return;
         }
@@ -3642,22 +3704,47 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
           if (localAns) return localAns;
         }
 
-        if (st.config.geminiKey) {
-          for (const model of ['gemini-3.8-flash', 'gemini-2.5-flash']) {
+        // Ultra-fast cloud brain: Groq (~0.3s) and Gemini 2.5 Flash Lite / Flash with thinkingBudget: 0 (~0.5s)
+        if (st.config.groqKey) {
+          for (const gModel of ['llama-3.1-8b-instant', 'llama-3.3-70b-versatile']) {
             try {
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+              const res = await fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${st.config.groqKey}` },
+                body: JSON.stringify({
+                  model: gModel,
+                  response_format: { type: 'json_object' },
+                  messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }],
+                  max_tokens: 180,
+                  temperature: 0.4
+                })
+              }, 5000);
+              if (res.ok) {
+                const j = await res.json();
+                const out = j?.choices?.[0]?.message?.content;
+                if (out) return parseStructuredAI(out);
+              }
+            } catch (_) {}
+          }
+        }
+
+        if (st.config.geminiKey) {
+          for (const model of ['gemini-2.5-flash-lite', 'gemini-2.5-flash']) {
+            try {
+              const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.config.geminiKey },
                 body: JSON.stringify({
                   systemInstruction: { parts: [{ text: sys }] },
                   contents: [{ role: 'user', parts: [{ text: prompt }] }],
                   generationConfig: {
-                    maxOutputTokens: 220,
-                    temperature: 0.45,
-                    responseMimeType: 'application/json'
+                    maxOutputTokens: 180,
+                    temperature: 0.4,
+                    responseMimeType: 'application/json',
+                    thinkingConfig: { thinkingBudget: 0 }
                   }
                 })
-              });
+              }, 5500);
               if (res.ok) {
                 const j = await res.json();
                 const out = j?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -3665,26 +3752,6 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
               }
             } catch (_) {}
           }
-        }
-
-        if (st.config.groqKey) {
-          try {
-            const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${st.config.groqKey}` },
-              body: JSON.stringify({
-                model: 'llama-3.3-70b-versatile',
-                response_format: { type: 'json_object' },
-                messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }],
-                max_tokens: 200
-              })
-            });
-            if (res.ok) {
-              const j = await res.json();
-              const out = j?.choices?.[0]?.message?.content;
-              if (out) return parseStructuredAI(out);
-            }
-          } catch (_) {}
         }
 
         // Auto-backup: if Gemini/Groq hit quota or no cloud key is set, seamlessly use Laptop Ollama
@@ -4724,7 +4791,8 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
           if (e.key === 'Escape' && open) setOpen(false);
           if (e.code === 'Space' && !open && ApolloStore.get().mode !== 'YOUTUBE_MODE') {
             e.preventDefault();
-            VoiceEngine.summonApollo(true);
+            if (ApolloStore.get().mode === 'DEEP_SLEEP') VoiceEngine.wakeFromDeepSleep(false);
+            else VoiceEngine.summonApollo(true);
           }
         });
 
