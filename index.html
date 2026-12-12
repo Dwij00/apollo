@@ -1,0 +1,3758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Apollo — Calm Tabletop Desk Assistant</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =========================================================================
+       1. IPS LCD CIRCADIAN DESIGN SYSTEM (5 TIME-OF-DAY THEMES, 2s CROSSFADE)
+       ========================================================================= */
+    :root {
+      --bg-base: #0B0D10;
+      --bg-vignette-center: #12151B;
+      --bg-vignette-edge: #08090C;
+      --flap-top-a: #191C22;
+      --flap-top-b: #14171C;
+      --flap-bot-a: #15181D;
+      --flap-bot-b: #101317;
+      --flap-slit: #07080A;
+      --flap-pin: rgba(236, 234, 228, 0.11);
+      --surface-card: #12151A;
+      --surface-elevated: #181C22;
+      --hairline: rgba(255, 255, 255, 0.08);
+      --hairline-strong: rgba(255, 255, 255, 0.15);
+      --highlight-top: rgba(255, 255, 255, 0.06);
+      --ink-primary: #ECEAE4;
+      --ink-secondary: #8A8E98;
+      --ink-whisper: #545862;
+      --tod-accent: #64D2FF;
+      --tod-accent-rgb: 100, 210, 255;
+      --accent: var(--tod-accent);
+      --accent-rgb: var(--tod-accent-rgb);
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --radius-btn: 13px;
+      --theme-xfade: 2s ease;
+    }
+
+    body[data-tod="dawn"] {
+      --bg-base: #0D0E13; --bg-vignette-center: #151620; --bg-vignette-edge: #090A0E;
+      --flap-top-a: #1B1C25; --flap-top-b: #16171F; --flap-bot-a: #171820; --flap-bot-b: #12131A;
+      --flap-slit: #07080B; --flap-pin: rgba(242, 230, 223, 0.12);
+      --surface-card: #14151D; --surface-elevated: #1B1C26;
+      --hairline: rgba(242, 230, 223, 0.09); --hairline-strong: rgba(242, 230, 223, 0.16);
+      --ink-primary: #F2E6DF; --ink-secondary: #9A8D8A; --ink-whisper: #5E5659;
+      --tod-accent: #E8A87C; --tod-accent-rgb: 232, 168, 124;
+    }
+
+    body[data-tod="morning"] {
+      --bg-base: #0E1014; --bg-vignette-center: #161920; --bg-vignette-edge: #090B0E;
+      --flap-top-a: #1C1F27; --flap-top-b: #171A21; --flap-bot-a: #181B21; --flap-bot-b: #13161C;
+      --flap-slit: #07080B; --flap-pin: rgba(244, 243, 238, 0.12);
+      --surface-card: #15181E; --surface-elevated: #1C2028;
+      --hairline: rgba(244, 243, 238, 0.09); --hairline-strong: rgba(244, 243, 238, 0.16);
+      --ink-primary: #F4F3EE; --ink-secondary: #9096A1; --ink-whisper: #5A5F69;
+      --tod-accent: #7CC6FE; --tod-accent-rgb: 124, 198, 254;
+    }
+
+    body[data-tod="afternoon"] {
+      --bg-base: #0B0D10; --bg-vignette-center: #12151B; --bg-vignette-edge: #08090C;
+      --flap-top-a: #191C22; --flap-top-b: #14171C; --flap-bot-a: #15181D; --flap-bot-b: #101317;
+      --flap-slit: #07080A; --flap-pin: rgba(236, 234, 228, 0.11);
+      --surface-card: #12151A; --surface-elevated: #181C22;
+      --hairline: rgba(255, 255, 255, 0.08); --hairline-strong: rgba(255, 255, 255, 0.15);
+      --ink-primary: #ECEAE4; --ink-secondary: #8A8E98; --ink-whisper: #545862;
+      --tod-accent: #64D2FF; --tod-accent-rgb: 100, 210, 255;
+    }
+
+    body[data-tod="evening"] {
+      --bg-base: #0D0B0A; --bg-vignette-center: #161311; --bg-vignette-edge: #080706;
+      --flap-top-a: #1C1917; --flap-top-b: #171412; --flap-bot-a: #181513; --flap-bot-b: #12100E;
+      --flap-slit: #060505; --flap-pin: rgba(240, 230, 214, 0.12);
+      --surface-card: #151210; --surface-elevated: #1D1916;
+      --hairline: rgba(240, 230, 214, 0.09); --hairline-strong: rgba(240, 230, 214, 0.17);
+      --ink-primary: #F0E6D6; --ink-secondary: #988A7A; --ink-whisper: #60554A;
+      --tod-accent: #DFB16B; --tod-accent-rgb: 223, 177, 107;
+    }
+
+    body[data-tod="night"] {
+      --bg-base: #070606; --bg-vignette-center: #0C0A09; --bg-vignette-edge: #050404;
+      --flap-top-a: #13100F; --flap-top-b: #0F0D0C; --flap-bot-a: #100E0D; --flap-bot-b: #0B0908;
+      --flap-slit: #040303; --flap-pin: rgba(196, 158, 104, 0.14);
+      --surface-card: #0E0B0A; --surface-elevated: #15100E;
+      --hairline: rgba(196, 158, 104, 0.12); --hairline-strong: rgba(196, 158, 104, 0.22);
+      --ink-primary: #C49E68; --ink-secondary: #7F6746; --ink-whisper: #4E3E2B;
+      --tod-accent: #B84B32; --tod-accent-rgb: 184, 75, 50;
+    }
+
+    body[data-state="LISTENING"]  { --accent: #64D2FF; --accent-rgb: 100, 210, 255; }
+    body[data-state="THINKING"]   { --accent: #E5A94C; --accent-rgb: 229, 169, 76; }
+    body[data-state="SPEAKING"]   { --accent: #DFB16B; --accent-rgb: 223, 177, 107; }
+    body[data-state="FOLLOW_UP"]  { --accent: #7CC6FE; --accent-rgb: 124, 198, 254; }
+    body[data-state="MUSIC_MODE"] { --accent: var(--tod-accent); --accent-rgb: var(--tod-accent-rgb); }
+    body[data-state="ALERT"]      { --accent: #E05A47; --accent-rgb: 224, 90, 71; }
+
+    body[data-tod="night"][data-state="LISTENING"],
+    body[data-tod="night"][data-state="THINKING"],
+    body[data-tod="night"][data-state="FOLLOW_UP"] { --accent: #B84B32; --accent-rgb: 184, 75, 50; }
+    body[data-tod="night"][data-state="SPEAKING"],
+    body[data-tod="night"][data-state="MUSIC_MODE"] { --accent: #C98A4B; --accent-rgb: 201, 138, 75; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+    html, body {
+      width: 100vw; height: 100vh; overflow: hidden;
+      background-color: var(--bg-base); color: var(--ink-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color var(--theme-xfade), color var(--theme-xfade);
+    }
+
+    #studio-backdrop {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background: radial-gradient(ellipse 76% 70% at 50% 48%, var(--bg-vignette-center) 0%, var(--bg-base) 58%, var(--bg-vignette-edge) 100%);
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+
+    #singularity-canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5;
+      pointer-events: none; opacity: 0; will-change: transform, opacity;
+    }
+
+    /* =========================================================================
+       2. STANDBY STAGE — 14% TOP / 68% FLIP CLOCK / 18% WHISPER RAIL
+       ========================================================================= */
+    #ambient-layer { position: fixed; inset: 0; z-index: 10; will-change: transform, opacity; }
+    #ambient-drift {
+      width: 100%; height: 100%;
+      display: grid; grid-template-rows: 14% 68% 18%;
+      padding: 0 clamp(22px, 2.8vw, 38px);
+      will-change: transform, opacity;
+      transition: opacity 2.2s ease;
+    }
+    body[data-idle-dimmed="true"] #ambient-drift { opacity: 0.76; }
+    body[data-tod="night"][data-idle-dimmed="true"] #ambient-drift { opacity: 0.58; }
+
+    .top-strip { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-top: 8px; }
+    .top-left-meta { display: flex; flex-direction: column; justify-content: center; gap: 6px; cursor: pointer; padding: 6px 10px 6px 0; }
+    .clock-date-strip {
+      font-size: clamp(13px, 1.35vw, 16px); font-weight: 500;
+      letter-spacing: 0.24em; text-transform: uppercase;
+      color: var(--ink-primary); opacity: 0.88; white-space: nowrap;
+      transition: color var(--theme-xfade);
+    }
+    .clock-date-strip .date-sep { color: var(--tod-accent); margin: 0 10px; opacity: 0.85; }
+    .ready-row { display: flex; align-items: center; gap: 14px; }
+    .presence-status {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 10.5px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--ink-whisper);
+    }
+    .presence-dot {
+      width: 6.5px; height: 6.5px; border-radius: 50%;
+      background: var(--tod-accent); opacity: 0.65;
+      animation: calmDotBreathe 4.6s ease-in-out infinite;
+    }
+    .presence-dot.muted { background: var(--ink-whisper); opacity: 0.38; animation: none; }
+    @keyframes calmDotBreathe { 0%, 100% { transform: scale(0.86); opacity: 0.34; } 50% { transform: scale(1.18); opacity: 0.88; } }
+
+    .mini-timer-chip {
+      display: none; align-items: center; gap: 7px; height: 28px; padding: 0 11px;
+      border-radius: var(--radius-pill); background: var(--surface-card);
+      border: 1px solid var(--hairline); font-size: 11px; color: var(--ink-primary); cursor: pointer;
+    }
+    .mini-timer-chip.visible { display: inline-flex; }
+    .mini-timer-ring {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 1.5px solid rgba(var(--tod-accent-rgb), 0.25); border-top-color: var(--tod-accent);
+      animation: gentleSpin 3.4s linear infinite;
+    }
+    @keyframes gentleSpin { to { transform: rotate(360deg); } }
+
+    /* Compact Animated Weather + Basic AQI Widget */
+    .weather-widget {
+      position: relative; width: 248px; height: 86px; border-radius: 18px; overflow: hidden;
+      border: 1px solid var(--hairline); background: var(--surface-card);
+      box-shadow: inset 0 1px 0 var(--highlight-top); cursor: pointer; flex-shrink: 0;
+      transition: transform 0.18s ease, background-color var(--theme-xfade), border-color var(--theme-xfade);
+    }
+    .weather-widget:active { transform: scale(0.975); }
+    #weather-sky-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.9; }
+    body[data-tod="night"] #weather-sky-canvas { opacity: 0.22; filter: sepia(0.95) hue-rotate(-34deg) saturate(1.15); }
+    .wx-widget-inner { position: relative; z-index: 1; height: 100%; padding: 9px 13px 8px 12px; display: flex; flex-direction: column; justify-content: space-between; }
+    .wx-widget-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .wx-left-pair { display: flex; align-items: center; gap: 9px; }
+    .wx-svg-slot { width: 34px; height: 34px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .wx-temp-val { font-family: 'Barlow Condensed', 'Inter', sans-serif; font-size: 36px; font-weight: 500; line-height: 0.88; color: var(--ink-primary); }
+    .wx-cond-col { display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 2px; min-width: 0; }
+    .wx-cond-text { font-size: 11.5px; font-weight: 500; color: var(--ink-primary); opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 112px; }
+    .wx-hl-text { font-size: 10px; color: var(--ink-secondary); white-space: nowrap; }
+    .wx-widget-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+    .wx-aqi-basic { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; color: var(--ink-primary); opacity: 0.92; white-space: nowrap; }
+    .aqi-status-dot { width: 6.5px; height: 6.5px; border-radius: 50%; background: #E5B84B; flex-shrink: 0; animation: aqiDotBreathe 3.8s ease-in-out infinite; }
+    @keyframes aqiDotBreathe { 0%, 100% { transform: scale(0.9); opacity: 0.65; } 50% { transform: scale(1.16); opacity: 1; } }
+    .wx-city-tag { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-secondary); opacity: 0.85; white-space: nowrap; }
+
+    /* Animated Weather SVG Micro-Motion */
+    .wx-icon-svg { width: 100%; height: 100%; overflow: visible; }
+    .wx-sun-rays { transform-origin: 20px 20px; animation: sunCoronaSpin 26s linear infinite; }
+    @keyframes sunCoronaSpin { to { transform: rotate(360deg); } }
+    .wx-moon-drift { transform-origin: 20px 20px; animation: moonFloat 6.5s ease-in-out infinite; }
+    @keyframes moonFloat { 0%, 100% { transform: translate3d(0, 0, 0) rotate(-4deg); } 50% { transform: translate3d(0, -1.6px, 0) rotate(3deg); } }
+    .wx-star-twinkle { animation: starTwinkle 3.4s ease-in-out infinite; }
+    .wx-star-twinkle.d2 { animation-delay: 1.5s; }
+    @keyframes starTwinkle { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.15); } }
+    .wx-cloud-front { animation: cloudGlide 7.5s ease-in-out infinite; }
+    .wx-cloud-back { animation: cloudGlide 9.5s ease-in-out infinite reverse; }
+    @keyframes cloudGlide { 0%, 100% { transform: translate3d(-1.4px, 0, 0); } 50% { transform: translate3d(1.8px, 0, 0); } }
+    .wx-rain-drop { animation: rainFall 1.35s linear infinite; }
+    .wx-rain-drop.d2 { animation-delay: 0.45s; }
+    .wx-rain-drop.d3 { animation-delay: 0.9s; }
+    @keyframes rainFall { 0% { transform: translate3d(1.5px, -2px, 0); opacity: 0; } 25% { opacity: 0.9; } 85% { opacity: 0.7; } 100% { transform: translate3d(-2.5px, 6.5px, 0); opacity: 0; } }
+    .wx-haze-bar { animation: hazeDrift 5.5s ease-in-out infinite; }
+    .wx-haze-bar.d2 { animation-delay: 1.4s; }
+    .wx-haze-bar.d3 { animation-delay: 2.8s; }
+    @keyframes hazeDrift { 0%, 100% { transform: translate3d(-2px, 0, 0); opacity: 0.45; } 50% { transform: translate3d(2.5px, 0, 0); opacity: 0.92; } }
+
+    #corner-secret-zone { position: fixed; top: 0; right: 0; width: 56px; height: 56px; z-index: 60; background: transparent; cursor: default; }
+
+    /* =========================================================================
+       3. MONUMENTAL FLIQLO MECHANICAL SPLIT-FLAP CLOCK (68% HEIGHT)
+       ========================================================================= */
+    .clock-stage { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .clock-digits-row { display: flex; align-items: center; justify-content: center; gap: clamp(18px, 2.6vw, 36px); }
+    .flip-pair { display: flex; gap: clamp(10px, 1.35vw, 18px); }
+    .flip-card {
+      position: relative; width: clamp(128px, 19.8vw, 254px); height: clamp(210px, 50vh, 404px);
+      border-radius: 20px; background: var(--flap-bot-b);
+      border: 1px solid var(--hairline); box-shadow: inset 0 1px 0 var(--highlight-top);
+      perspective: 1200px; font-variant-numeric: tabular-nums;
+      transition: background-color var(--theme-xfade), border-color var(--theme-xfade);
+    }
+    .flip-card::before, .flip-card::after {
+      content: ''; position: absolute; top: 50%; width: 4.5px; height: 26px; margin-top: -13px;
+      border-radius: 2px; background: var(--flap-pin); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.78);
+      z-index: 8; pointer-events: none;
+    }
+    .flip-card::before { left: 7px; }
+    .flip-card::after  { right: 7px; }
+
+    .flip-half {
+      position: absolute; left: 0; width: 100%; height: 50%; overflow: hidden;
+      display: flex; justify-content: center;
+      font-family: 'Barlow Condensed', 'Inter', sans-serif;
+      font-size: clamp(172px, 39.5vh, 326px); font-weight: 600;
+      line-height: clamp(210px, 50vh, 404px); color: var(--ink-primary);
+      letter-spacing: -0.015em; backface-visibility: hidden;
+      font-variant-numeric: tabular-nums; will-change: transform;
+      transition: color var(--theme-xfade);
+    }
+    .flip-upper-static, .flip-leaf-upper { top: 0; align-items: flex-start; background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-top-b) 100%); border-radius: 19px 19px 0 0; }
+    .flip-lower-static, .flip-leaf-lower { bottom: 0; align-items: flex-end; background: linear-gradient(180deg, var(--flap-bot-a) 0%, var(--flap-bot-b) 100%); border-radius: 0 0 19px 19px; }
+    .flip-half span { display: block; height: 200%; line-height: clamp(210px, 50vh, 404px); }
+    .flip-shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+    .flip-leaf-upper .flip-shade { background: linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.86) 100%); }
+    .flip-leaf-lower .flip-shade { background: linear-gradient(180deg, rgba(0, 0, 0, 0.68) 0%, rgba(255, 255, 255, 0.08) 100%); }
+    .flip-leaf-upper { z-index: 3; transform-origin: bottom center; transform: rotateX(0deg); }
+    .flip-leaf-lower { z-index: 4; transform-origin: top center; transform: rotateX(90deg); }
+    .flip-card.is-flipping .flip-leaf-upper { animation: flapFoldDown 0.27s cubic-bezier(0.55, 0.05, 0.85, 0.36) forwards; }
+    .flip-card.is-flipping .flip-leaf-upper .flip-shade { animation: shadeDarken 0.27s linear forwards; }
+    .flip-card.is-flipping .flip-leaf-lower { animation: flapUnfoldDown 0.31s 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .flip-card.is-flipping .flip-leaf-lower .flip-shade { animation: shadeReveal 0.31s 0.25s ease-out forwards; }
+    @keyframes flapFoldDown { 0% { transform: rotateX(0deg); } 100% { transform: rotateX(-90deg); } }
+    @keyframes flapUnfoldDown { 0% { transform: rotateX(90deg); } 100% { transform: rotateX(0deg); } }
+    @keyframes shadeDarken { 0% { opacity: 0; } 100% { opacity: 0.74; } }
+    @keyframes shadeReveal { 0% { opacity: 0.68; } 100% { opacity: 0; } }
+
+    .flip-slit { position: absolute; top: 50%; left: 0; right: 0; height: 1.5px; margin-top: -0.75px; background: var(--flap-slit); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04); z-index: 7; pointer-events: none; }
+    .ampm-badge { position: absolute; bottom: 16px; left: 18px; z-index: 7; font-size: 13px; font-weight: 500; letter-spacing: 0.14em; color: var(--ink-whisper); pointer-events: none; }
+    .clock-colon { display: flex; flex-direction: column; gap: 28px; align-items: center; justify-content: center; }
+    .clock-colon span { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-secondary); animation: colonBreathe 2s ease-in-out infinite; }
+    @keyframes colonBreathe { 0%, 100% { opacity: 0.54; transform: scale(1); } 50% { opacity: 0.16; transform: scale(0.86); } }
+
+    /* =========================================================================
+       4. BOTTOM WHISPER RAIL (18% HEIGHT, AUTO-HIDING WHEN EMPTY)
+       ========================================================================= */
+    .whisper-rail { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 22px; opacity: 1; transition: opacity 0.45s ease; }
+    .whisper-rail.empty { opacity: 0; visibility: hidden; pointer-events: none; }
+    .whisper-slot { display: flex; flex-direction: column; gap: 5px; max-width: 44%; cursor: pointer; }
+    .whisper-slot.hidden-slot { opacity: 0; pointer-events: none; }
+    .whisper-slot.right { align-items: flex-end; text-align: right; }
+    .whisper-kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-whisper); }
+    .bell-micro-icon { width: 13px; height: 13px; stroke: var(--tod-accent); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transform-origin: 12px 3px; animation: bellGentleSway 5.2s ease-in-out infinite; }
+    @keyframes bellGentleSway { 0%, 78%, 100% { transform: rotate(0deg); } 84% { transform: rotate(9deg); } 90% { transform: rotate(-7deg); } 95% { transform: rotate(4deg); } }
+    .whisper-line { display: inline-flex; align-items: center; gap: 9px; font-size: 15.5px; color: var(--ink-primary); opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 440px; }
+    .whisper-line.secondary { font-size: 13.5px; color: var(--ink-secondary); opacity: 0.78; }
+    .task-bullet-micro { width: 5px; height: 5px; border-radius: 50%; background: var(--tod-accent); opacity: 0.72; flex-shrink: 0; }
+
+    /* =========================================================================
+       5. ACTIVE OVERLAY (SINGULARITY + ONE GLANCEABLE CARD + TRANSCRIPT)
+       ========================================================================= */
+    #active-overlay {
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 24px 40px 28px; pointer-events: none; opacity: 0; transition: opacity 0.34s ease;
+    }
+    #active-overlay.interactive { opacity: 1; pointer-events: auto; }
+    .active-top { min-height: 44px; display: flex; align-items: center; justify-content: center; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px;
+      border-radius: var(--radius-pill); background: var(--surface-card);
+      border: 1px solid var(--hairline); font-size: 11px; letter-spacing: 0.16em;
+      text-transform: uppercase; color: var(--ink-primary);
+      opacity: 0; transform: translate3d(0, -10px, 0);
+      transition: opacity 0.32s ease, transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .status-pill.visible { opacity: 1; transform: translate3d(0, 0, 0); }
+    .status-pill .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: calmDotBreathe 2.6s ease-in-out infinite; }
+
+    .active-middle { flex: 1; width: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: clamp(6px, 2.8vw, 40px); pointer-events: none; }
+    #card-mount { width: min(610px, 56vw); pointer-events: auto; will-change: transform, opacity; opacity: 0; transform: translate3d(26px, 0, 0) scale(0.96); }
+
+    .apollo-card {
+      background: var(--surface-card); border: 1px solid var(--hairline);
+      border-radius: var(--radius-card); padding: 22px 26px;
+      box-shadow: inset 0 1px 0 var(--highlight-top);
+      display: flex; flex-direction: column; gap: 15px;
+    }
+    .stagger-item { opacity: 0; transform: translate3d(0, 9px, 0); animation: staggerReveal 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .stagger-1 { animation-delay: 25ms; } .stagger-2 { animation-delay: 65ms; } .stagger-3 { animation-delay: 105ms; } .stagger-4 { animation-delay: 145ms; }
+    @keyframes staggerReveal { to { opacity: 1; transform: translate3d(0, 0, 0); } }
+
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .card-kicker { display: inline-flex; align-items: center; gap: 9px; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-secondary); }
+    .card-kicker .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    .card-kicker .dot.pulse { animation: calmDotBreathe 2.2s ease-in-out infinite; }
+    .card-hero-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .card-hero-left { display: flex; align-items: center; gap: 16px; }
+    .card-wx-svg { width: 52px; height: 52px; flex-shrink: 0; }
+    .card-big-num { font-family: 'Barlow Condensed', 'Inter', sans-serif; font-size: 62px; font-weight: 500; line-height: 0.9; color: var(--ink-primary); }
+    .card-sub-col { display: flex; flex-direction: column; gap: 3px; }
+    .card-title { font-size: 20px; font-weight: 500; color: var(--ink-primary); line-height: 1.25; }
+    .card-subtitle { font-size: 13px; color: var(--ink-secondary); }
+    .card-body-text { font-size: 17px; line-height: 1.5; color: var(--ink-primary); opacity: 0.94; }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .metric-cell { background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+    .metric-label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-secondary); }
+    .metric-val { font-size: 16px; font-weight: 500; color: var(--ink-primary); }
+
+    .aqi-panel { background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .aqi-top-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .aqi-bar-track { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+    .aqi-bar-fill { height: 100%; border-radius: 99px; transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+    .pollutant-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .pollutant-chip { font-size: 11px; color: var(--ink-secondary); display: flex; flex-direction: column; gap: 2px; }
+    .pollutant-chip strong { font-size: 13.5px; color: var(--ink-primary); font-weight: 500; }
+
+    .card-list { display: flex; flex-direction: column; gap: 8px; }
+    .card-list-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; border-radius: 12px; background: var(--surface-elevated);
+      border: 1px solid var(--hairline); font-size: 15px; color: var(--ink-primary); cursor: pointer;
+      min-height: 48px;
+    }
+    .card-list-row.done { opacity: 0.48; text-decoration: line-through; }
+
+    .card-actions { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+    .hw-btn {
+      min-height: 48px; min-width: 48px; padding: 0 18px; border-radius: var(--radius-btn);
+      background: var(--surface-elevated); border: 1px solid var(--hairline);
+      color: var(--ink-primary); font-size: 13px; font-weight: 500; letter-spacing: 0.04em;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      transition: transform 0.14s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+    .hw-btn:active { transform: scale(0.96); }
+    .hw-btn.accent { border-color: rgba(var(--accent-rgb), 0.45); color: var(--accent); }
+    .hw-btn.danger { border-color: rgba(224, 90, 71, 0.45); color: #E05A47; }
+
+    .active-bottom { width: 100%; max-width: 920px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+    .transcript-line { font-size: clamp(20px, 2.2vw, 27px); font-weight: 400; color: var(--ink-primary); line-height: 1.35; min-height: 36px; max-width: 820px; }
+    .transcript-line.muted-hint { font-size: 15px; color: var(--ink-secondary); letter-spacing: 0.06em; }
+    .active-controls-row { display: flex; align-items: center; gap: 12px; }
+
+    /* =========================================================================
+       6. MUSIC MODE (100% VOICE-DRIVEN, ZERO TYPING, LRCLIB + ROOM BEAT SYNC)
+       ========================================================================= */
+    #music-layer {
+      position: fixed; inset: 0; z-index: 22;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 28px 46px 32px; pointer-events: none; opacity: 0;
+      transform: translate3d(0, 16px, 0);
+      transition: opacity 0.42s ease, transform 0.48s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #music-layer.active { opacity: 1; transform: translate3d(0, 0, 0); pointer-events: auto; }
+    .music-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .music-track-meta { display: flex; flex-direction: column; gap: 4px; }
+    .music-kicker { font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); }
+    .music-title { font-size: 26px; font-weight: 500; color: var(--ink-primary); }
+    .music-artist { font-size: 15px; color: var(--ink-secondary); }
+    .lyrics-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 12px 32px; overflow: hidden; }
+    .lyric-line { font-size: 21px; color: var(--ink-secondary); opacity: 0.36; transform: scale(0.95); transition: opacity 0.38s ease, transform 0.38s ease, color 0.38s ease; max-width: 900px; }
+    .lyric-line.current { font-size: clamp(28px, 3.2vw, 40px); font-weight: 500; color: var(--ink-primary); opacity: 1; transform: scale(1); }
+    .music-controls { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .music-btn-group { display: flex; align-items: center; gap: 10px; }
+
+    /* =========================================================================
+       6B. DEEP SLEEP BLACKOUT CURTAIN (IGNORES MOTION, TAPS & NORMAL WAKE)
+       ========================================================================= */
+    #sleep-curtain {
+      position: fixed; inset: 0; z-index: 50;
+      background: #000000;
+      display: flex; align-items: flex-end; justify-content: center;
+      padding-bottom: 34px;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.85s ease;
+    }
+    #sleep-curtain.active { opacity: 1; pointer-events: auto; }
+    .sleep-whisper {
+      font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: #3A2C22; opacity: 0; transition: opacity 0.45s ease;
+      pointer-events: none;
+    }
+    .sleep-whisper.peek { opacity: 1; }
+
+    /* =========================================================================
+       6C. YOUTUBE STREAMING LAYER (VOICE-LAUNCHED, CLEAN CLOSE TO STANDBY)
+       ========================================================================= */
+    #youtube-layer {
+      position: fixed; inset: 0; z-index: 26;
+      background: #08090B;
+      display: flex; flex-direction: column; gap: 14px;
+      padding: 18px 26px 22px;
+      opacity: 0; pointer-events: none;
+      transform: translate3d(0, 18px, 0) scale(0.98);
+      transition: opacity 0.38s ease, transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #youtube-layer.active {
+      opacity: 1; pointer-events: auto;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    .yt-topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      min-height: 50px;
+    }
+    .yt-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .yt-kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--tod-accent);
+    }
+    .yt-title {
+      font-size: 18px; font-weight: 500; color: var(--ink-primary);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58vw;
+    }
+    .yt-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .yt-stage {
+      flex: 1; width: 100%; min-height: 0;
+      border-radius: 18px; overflow: hidden;
+      background: #040507; border: 1px solid var(--hairline);
+      position: relative; display: flex; align-items: center; justify-content: center;
+    }
+    .yt-stage iframe {
+      width: 100%; height: 100%; border: 0; display: block; background: #000;
+    }
+    .yt-status-msg {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 10px;
+      color: var(--ink-secondary); font-size: 15px; pointer-events: none;
+    }
+    .pomo-dots { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+    .pomo-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: background-color 0.3s ease, transform 0.3s ease;
+    }
+    .pomo-dot.done { background: var(--accent); border-color: var(--accent); }
+    .pomo-dot.current { background: transparent; border-color: var(--accent); transform: scale(1.2); }
+
+    /* =========================================================================
+       7. HIDDEN DIAGNOSTIC & VOICE DEBUG DRAWER (5-TAP TOP-RIGHT OR 'D' KEY)
+       ZERO TEXT INPUTS — 100% TAP-ONLY CONTROLS + LIVE TTS DIAGNOSTIC LINE
+       ========================================================================= */
+    #diag-backdrop {
+      position: fixed; inset: 0; z-index: 80;
+      background: rgba(4, 5, 7, 0.72);
+      opacity: 0; pointer-events: none; transition: opacity 0.24s ease;
+    }
+    #diag-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    #diag-drawer {
+      position: fixed; top: 16px; right: 16px; bottom: 16px;
+      width: min(460px, 92vw); z-index: 90;
+      background: #101217; border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 20px; padding: 20px 22px;
+      display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+      transform: translate3d(110%, 0, 0);
+      transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #diag-drawer.open { transform: translate3d(0, 0, 0); }
+
+    .diag-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .diag-title { font-size: 13px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-primary); }
+
+    /* LIVE TTS DIAGNOSTIC STATUS BOX (PROMINENT AT TOP OF DRAWER) */
+    .tts-status-box {
+      background: #161922; border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .tts-status-box.ok { border-color: rgba(94, 194, 138, 0.45); }
+    .tts-status-box.warn { border-color: rgba(229, 169, 76, 0.45); }
+    .tts-status-box.err { border-color: rgba(224, 90, 71, 0.55); }
+    .tts-status-line { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; line-height: 1.4; color: #F2F2EE; word-break: break-word; }
+    .tts-status-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; background: #8A8E98; }
+    .tts-status-box.ok .tts-status-dot { background: #5EC28A; }
+    .tts-status-box.warn .tts-status-dot { background: #E5A94C; }
+    .tts-status-box.err .tts-status-dot { background: #E05A47; }
+    .tts-meta-sub { font-size: 10.5px; color: #8A8E98; line-height: 1.4; word-break: break-word; }
+
+    .diag-section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+    .diag-label { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #8A8E98; }
+    .diag-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .diag-chip {
+      min-height: 42px; padding: 0 13px; border-radius: 11px;
+      background: #171A22; border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #ECEAE4; font-size: 12px; font-weight: 500; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .diag-chip:active { transform: scale(0.96); }
+    .diag-chip.selected { border-color: rgba(100, 210, 255, 0.65); color: #64D2FF; background: rgba(100, 210, 255, 0.1); }
+    .diag-chip.warn { border-color: rgba(224, 90, 71, 0.45); color: #E05A47; }
+
+    /* Non-blocking Toast Pill */
+    #toast-pill {
+      position: fixed; bottom: 22px; left: 50%; z-index: 100;
+      transform: translate3d(-50%, 24px, 0); opacity: 0; pointer-events: none;
+      background: #171A22; border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px; padding: 10px 18px; font-size: 12.5px; color: #F2F2EE;
+      transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #toast-pill.show { opacity: 1; transform: translate3d(-50%, 0, 0); }
+  </style>
+</head>
+<body data-tod="afternoon" data-state="AMBIENT_IDLE" data-idle-dimmed="false">
+  <div id="studio-backdrop"></div>
+  <canvas id="singularity-canvas"></canvas>
+
+  <!-- Invisible 5-tap secret trigger in extreme top-right corner -->
+  <div id="corner-secret-zone" title="Tap 5x or press D for Apollo Diagnostics"></div>
+
+  <!-- =========================================================================
+       STANDBY LAYER (14% TOP STRIP / 68% FLIP CLOCK / 18% WHISPER RAIL)
+       ========================================================================= -->
+  <main id="ambient-layer">
+    <div id="ambient-drift">
+      <header class="top-strip">
+        <div class="top-left-meta" id="btn-wake-top">
+          <div class="clock-date-strip tabular" id="clock-date-strip">SATURDAY<span class="date-sep">·</span>DECEMBER 12, 2026</div>
+          <div class="ready-row">
+            <div class="presence-status mono" id="presence-status">
+              <span class="presence-dot" id="presence-dot"></span>
+              <span id="presence-label">APOLLO READY</span>
+            </div>
+            <button class="mini-timer-chip mono" id="mini-timer-chip" type="button">
+              <span class="mini-timer-ring"></span>
+              <span id="mini-timer-val">00:00</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="weather-widget" id="weather-widget" role="button" aria-label="Show full weather and air quality">
+          <canvas id="weather-sky-canvas"></canvas>
+          <div class="wx-widget-inner">
+            <div class="wx-widget-top">
+              <div class="wx-left-pair">
+                <div class="wx-svg-slot" id="wx-svg-slot"></div>
+                <div class="wx-temp-val tabular" id="wx-temp-val">--°</div>
+              </div>
+              <div class="wx-cond-col">
+                <div class="wx-cond-text" id="wx-cond-text">Loading…</div>
+                <div class="wx-hl-text mono" id="wx-hl-text">H --° · L --°</div>
+              </div>
+            </div>
+            <div class="wx-widget-bottom">
+              <div class="wx-aqi-basic mono" id="wx-aqi-basic">
+                <span class="aqi-status-dot" id="wx-aqi-dot"></span>
+                <span id="wx-aqi-label">AQI --</span>
+              </div>
+              <div class="wx-city-tag mono" id="wx-city-tag">AHMEDABAD</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <section class="clock-stage" id="clock-stage" aria-label="Tap to wake Apollo">
+        <div class="clock-digits-row">
+          <div class="flip-pair">
+            <div class="flip-card" id="digit-h1"><span class="ampm-badge mono" id="ampm-badge">PM</span></div>
+            <div class="flip-card" id="digit-h2"></div>
+          </div>
+          <div class="clock-colon" aria-hidden="true"><span></span><span></span></div>
+          <div class="flip-pair">
+            <div class="flip-card" id="digit-m1"></div>
+            <div class="flip-card" id="digit-m2"></div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="whisper-rail empty" id="whisper-rail">
+        <div class="whisper-slot hidden-slot" id="whisper-alarm-slot">
+          <div class="whisper-kicker mono">
+            <svg class="bell-micro-icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+            <span id="whisper-alarm-kicker">NEXT REMINDER</span>
+          </div>
+          <div class="whisper-line" id="whisper-alarm-text"></div>
+        </div>
+
+        <div class="whisper-slot right hidden-slot" id="whisper-tasks-slot">
+          <div class="whisper-kicker mono"><span>TODAY'S FOCUS</span></div>
+          <div class="whisper-line" id="whisper-task-1"></div>
+          <div class="whisper-line secondary" id="whisper-task-2"></div>
+        </div>
+      </footer>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       ACTIVE VOICE OVERLAY (LISTENING / THINKING / SPEAKING / 10s FOLLOW-UP)
+       ========================================================================= -->
+  <section id="active-overlay" aria-live="polite">
+    <div class="active-top">
+      <div class="status-pill mono" id="status-pill">
+        <span class="pill-dot"></span>
+        <span id="status-pill-text">Thinking…</span>
+      </div>
+    </div>
+
+    <div class="active-middle">
+      <div id="card-mount"></div>
+    </div>
+
+    <div class="active-bottom">
+      <div class="transcript-line" id="transcript-line"></div>
+      <div class="active-controls-row">
+        <button class="hw-btn" id="btn-mute-mic" type="button">Mute Mic</button>
+        <button class="hw-btn accent" id="btn-barge-listen" type="button">Listen</button>
+        <button class="hw-btn" id="btn-return-idle" type="button">Standby</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       MUSIC MODE (100% VOICE-TRIGGERED, ZERO TYPING, LRCLIB + ROOM BEAT SYNC)
+       ========================================================================= -->
+  <section id="music-layer">
+    <div class="music-header">
+      <div class="music-track-meta">
+        <div class="music-kicker mono" id="music-kicker">ROOM BEAT SYNC · LIVE</div>
+        <div class="music-title" id="music-title">Ambient Listening</div>
+        <div class="music-artist" id="music-artist">Say "Apollo, lyrics for [song]" to display synced lyrics</div>
+      </div>
+      <button class="hw-btn" id="btn-music-exit" type="button">Exit Music</button>
+    </div>
+
+    <div class="lyrics-stage" id="lyrics-stage">
+      <div class="lyric-line" id="lyric-prev"></div>
+      <div class="lyric-line current" id="lyric-curr">Listening to room rhythm…</div>
+      <div class="lyric-line" id="lyric-next"></div>
+    </div>
+
+    <div class="music-controls">
+      <div class="music-btn-group">
+        <button class="hw-btn mono" id="btn-lyric-minus" type="button">-0.5s</button>
+        <button class="hw-btn mono" id="btn-lyric-toggle" type="button">Pause Scroll</button>
+        <button class="hw-btn mono" id="btn-lyric-plus" type="button">+0.5s</button>
+      </div>
+      <div class="music-btn-group">
+        <button class="hw-btn accent" id="btn-music-wake" type="button">Ask Apollo</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       DEEP SLEEP BLACKOUT CURTAIN (PURE BLACK — WAKES ONLY ON "APOLLO WAKE UP")
+       ========================================================================= -->
+  <div id="sleep-curtain" aria-label="Apollo Deep Sleep">
+    <div class="sleep-whisper mono" id="sleep-whisper">DEEP SLEEP · SAY "APOLLO, WAKE UP" OR HOLD 2S</div>
+  </div>
+
+  <!-- =========================================================================
+       YOUTUBE STREAMING LAYER (VOICE-DRIVEN — DESTROYS IFRAME ON CLOSE)
+       ========================================================================= -->
+  <section id="youtube-layer" aria-label="Apollo YouTube Stream">
+    <div class="yt-topbar">
+      <div class="yt-meta">
+        <div class="yt-kicker mono" id="yt-kicker">YOUTUBE STREAM · SAY "APOLLO, CLOSE YOUTUBE"</div>
+        <div class="yt-title" id="yt-title">Loading stream…</div>
+      </div>
+      <div class="yt-actions">
+        <button class="hw-btn" id="btn-yt-pause" type="button">Pause</button>
+        <button class="hw-btn accent" id="btn-yt-wake" type="button">Ask Apollo</button>
+        <button class="hw-btn danger" id="btn-yt-close" type="button">Close</button>
+      </div>
+    </div>
+    <div class="yt-stage" id="yt-stage">
+      <div class="yt-status-msg mono" id="yt-status-msg">Connecting to YouTube…</div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       HIDDEN DIAGNOSTIC & TTS DEBUG DRAWER (TAP-ONLY, ZERO TEXT INPUTS)
+       ========================================================================= -->
+  <div id="diag-backdrop"></div>
+  <aside id="diag-drawer" aria-label="Apollo Diagnostics">
+    <div class="diag-head">
+      <div class="diag-title mono">Apollo Diagnostics</div>
+      <button class="diag-chip" id="btn-diag-close" type="button">Close</button>
+    </div>
+
+    <!-- PROMINENT LIVE TTS VOICE STATUS LINE -->
+    <div class="tts-status-box warn" id="tts-status-box">
+      <div class="tts-status-line mono">
+        <span class="tts-status-dot"></span>
+        <span id="tts-status-text">Voice: Waiting for first speech call…</span>
+      </div>
+      <div class="tts-meta-sub mono" id="tts-endpoint-meta">Endpoint: POST /v1beta/interactions · Key: Checking…</div>
+      <div class="tts-meta-sub mono" id="tts-attempt-log">Attempt trace: —</div>
+    </div>
+
+    <div class="diag-section">
+      <div class="diag-label mono">Voice &amp; API Diagnostics (Zero-Typing)</div>
+      <div class="diag-grid">
+        <button class="diag-chip selected" id="btn-test-tts" type="button">Test Gemini TTS</button>
+        <button class="diag-chip" id="btn-test-yes" type="button">Test "Yes, master."</button>
+        <button class="diag-chip" id="btn-fk-bridge" type="button">FK Sleep Dimmer: On</button>
+        <button class="diag-chip" id="btn-import-clip" type="button">Paste Config from Clipboard</button>
+        <button class="diag-chip warn" id="btn-clear-keys" type="button">Clear Saved Keys</button>
+      </div>
+    </div>
+
+    <div class="diag-section">
+      <div class="diag-label mono">Apollo Voice Preset (Gemini 3.8 TTS)</div>
+      <div class="diag-grid" id="diag-voice-grid">
+        <button class="diag-chip" data-voice="Charon" type="button">Charon</button>
+        <button class="diag-chip" data-voice="Orus" type="button">Orus</button>
+        <button class="diag-chip" data-voice="Enceladus" type="button">Enceladus</button>
+        <button class="diag-chip" data-voice="Algenib" type="button">Algenib</button>
+        <button class="diag-chip" data-voice="custom" id="btn-voice-custom" type="button">Custom ID</button>
+      </div>
+    </div>
+
+    <div class="diag-section">
+      <div class="diag-label mono">Circadian Time-of-Day Theme</div>
+      <div class="diag-grid" id="diag-tod-grid">
+        <button class="diag-chip" data-tod="auto" type="button">Auto</button>
+        <button class="diag-chip" data-tod="dawn" type="button">Dawn</button>
+        <button class="diag-chip" data-tod="morning" type="button">Morning</button>
+        <button class="diag-chip" data-tod="afternoon" type="button">Afternoon</button>
+        <button class="diag-chip" data-tod="evening" type="button">Evening</button>
+        <button class="diag-chip" data-tod="night" type="button">Late Night</button>
+      </div>
+    </div>
+
+    <div class="diag-section">
+      <div class="diag-label mono">State Machine &amp; Card Previews</div>
+      <div class="diag-grid">
+        <button class="diag-chip" data-preview-state="AMBIENT_IDLE" type="button">Idle</button>
+        <button class="diag-chip" data-preview-state="LISTENING" type="button">Listening</button>
+        <button class="diag-chip" data-preview-state="THINKING" type="button">Thinking</button>
+        <button class="diag-chip" data-preview-state="SPEAKING" type="button">Speaking</button>
+        <button class="diag-chip" data-preview-state="FOLLOW_UP" type="button">10s Follow-Up</button>
+        <button class="diag-chip" data-preview-state="MUSIC_MODE" type="button">Music Mode</button>
+        <button class="diag-chip" data-preview-state="DEEP_SLEEP" type="button">Deep Sleep</button>
+        <button class="diag-chip" id="btn-sim-audio" type="button">Sim Audio: Off</button>
+        <button class="diag-chip" id="btn-test-wx-card" type="button">Weather/AQI Card</button>
+        <button class="diag-chip" id="btn-test-timer-card" type="button">Timer Card</button>
+        <button class="diag-chip" id="btn-test-pomo-card" type="button">Pomodoro Card</button>
+        <button class="diag-chip" id="btn-test-task-card" type="button">Tasks Card</button>
+        <button class="diag-chip" id="btn-test-youtube" type="button">Test YouTube</button>
+      </div>
+    </div>
+
+    <div class="diag-section">
+      <div class="diag-label mono">Sky Animation Preview</div>
+      <div class="diag-grid" id="diag-sky-grid">
+        <button class="diag-chip" data-sky="live" type="button">Live</button>
+        <button class="diag-chip" data-sky="clear-day" type="button">Sunny</button>
+        <button class="diag-chip" data-sky="clear-night" type="button">Starry</button>
+        <button class="diag-chip" data-sky="cloudy" type="button">Cloudy</button>
+        <button class="diag-chip" data-sky="rain" type="button">Rain</button>
+        <button class="diag-chip" data-sky="haze" type="button">Smog/Haze</button>
+      </div>
+    </div>
+  </aside>
+
+  <div id="toast-pill" class="mono"></div>
+
+  <script>
+    'use strict';
+
+    /* =========================================================================
+       MODULE 1: ZERO-TYPING CONFIG LOADER (URL HASH + CLIPBOARD + LOCALSTORAGE)
+       Supports: apollo.html#key=AIza...&groq=gsk_...&voice=voice_...&city=Ahmedabad&lat=23.0225&lon=72.5714
+       ========================================================================= */
+    const $ = (id) => document.getElementById(id);
+
+    const LS = {
+      GEMINI_KEY: 'apollo_gemini_key',
+      GROQ_KEY: 'apollo_groq_key',
+      VOICE_ID: 'apollo_voice_id',
+      VOICE_PRESET: 'apollo_voice_preset',
+      CITY: 'apollo_city',
+      LAT: 'apollo_lat',
+      LON: 'apollo_lon',
+      TOD_OVERRIDE: 'apollo_tod_override',
+      TASKS: 'apollo_tasks_v2',
+      REMINDERS: 'apollo_reminders_v2',
+      DEEP_SLEEP: 'apollo_deep_sleep',
+      FK_BRIDGE: 'apollo_fk_bridge',
+      FK_PORT: 'apollo_fk_port',
+      FK_KEY: 'apollo_fk_key'
+    };
+
+    const ConfigLoader = {
+      load() {
+        const cfg = {
+          geminiKey: (localStorage.getItem(LS.GEMINI_KEY) || '').trim(),
+          groqKey: (localStorage.getItem(LS.GROQ_KEY) || '').trim(),
+          voiceId: (localStorage.getItem(LS.VOICE_ID) || '').trim(),
+          voicePreset: localStorage.getItem(LS.VOICE_PRESET) || 'Charon',
+          city: localStorage.getItem(LS.CITY) || 'Ahmedabad',
+          lat: parseFloat(localStorage.getItem(LS.LAT)) || 23.0225,
+          lon: parseFloat(localStorage.getItem(LS.LON)) || 72.5714,
+          todOverride: localStorage.getItem(LS.TOD_OVERRIDE) || 'auto',
+          fkBridge: localStorage.getItem(LS.FK_BRIDGE) !== '0',
+          fkPort: parseInt(localStorage.getItem(LS.FK_PORT), 10) || 8080,
+          fkKey: (localStorage.getItem(LS.FK_KEY) || '').trim()
+        };
+        if (location.hash && location.hash.length > 1) {
+          const changed = this.applyParamString(location.hash.slice(1), cfg);
+          try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+          if (changed) setTimeout(() => showToast('Configuration saved & URL scrubbed'), 400);
+        }
+        return cfg;
+      },
+
+      applyParamString(raw, cfg) {
+        let str = (raw || '').trim();
+        if (!str) return false;
+        // Accept full URL with #, raw #key=..., query string, or raw Gemini API key starting with AIza/AQ.
+        if (str.includes('#')) str = str.split('#').pop();
+        else if (str.includes('?')) str = str.split('?').pop();
+
+        let changed = false;
+        if (!str.includes('=') && (/^AIza[0-9A-Za-z_-]{20,}$/.test(str) || /^AQ\.[0-9A-Za-z._-]{15,}$/.test(str))) {
+          cfg.geminiKey = str;
+          localStorage.setItem(LS.GEMINI_KEY, str);
+          return true;
+        }
+        if (!str.includes('=') && /^gsk_[0-9A-Za-z_-]{15,}$/.test(str)) {
+          cfg.groqKey = str;
+          localStorage.setItem(LS.GROQ_KEY, str);
+          return true;
+        }
+        if (!str.includes('=') && /^voice(key)?_[0-9A-Za-z_-]+$/.test(str)) {
+          cfg.voiceId = str;
+          localStorage.setItem(LS.VOICE_ID, str);
+          return true;
+        }
+
+        const params = new URLSearchParams(str);
+        const key = (params.get('key') || params.get('gemini') || params.get('apikey') || '').trim();
+        const groq = (params.get('groq') || '').trim();
+        const voice = (params.get('voice') || '').trim();
+        const city = (params.get('city') || '').trim();
+        const lat = params.get('lat');
+        const lon = params.get('lon');
+        const fkport = params.get('fkport');
+        const fkkey = (params.get('fkkey') || '').trim();
+
+        if (key) { cfg.geminiKey = key; localStorage.setItem(LS.GEMINI_KEY, key); changed = true; }
+        if (groq) { cfg.groqKey = groq; localStorage.setItem(LS.GROQ_KEY, groq); changed = true; }
+        if (voice) {
+          if (/^voice(key)?_/i.test(voice)) {
+            cfg.voiceId = voice; localStorage.setItem(LS.VOICE_ID, voice);
+          } else {
+            cfg.voicePreset = voice; cfg.voiceId = '';
+            localStorage.setItem(LS.VOICE_PRESET, voice); localStorage.removeItem(LS.VOICE_ID);
+          }
+          changed = true;
+        }
+        if (city) { cfg.city = city; localStorage.setItem(LS.CITY, city); changed = true; }
+        if (lat && !isNaN(parseFloat(lat))) { cfg.lat = parseFloat(lat); localStorage.setItem(LS.LAT, String(cfg.lat)); changed = true; }
+        if (lon && !isNaN(parseFloat(lon))) { cfg.lon = parseFloat(lon); localStorage.setItem(LS.LON, String(cfg.lon)); changed = true; }
+        if (fkport && !isNaN(parseInt(fkport, 10))) { cfg.fkPort = parseInt(fkport, 10); localStorage.setItem(LS.FK_PORT, String(cfg.fkPort)); changed = true; }
+        if (fkkey) { cfg.fkKey = fkkey; localStorage.setItem(LS.FK_KEY, fkkey); changed = true; }
+        return changed;
+      },
+
+      maskKey(k) {
+        if (!k) return 'MISSING';
+        if (k.length <= 10) return k.slice(0, 3) + '…';
+        return k.slice(0, 5) + '…' + k.slice(-4);
+      },
+
+      activeVoiceName(cfg) {
+        return cfg.voiceId ? cfg.voiceId : (cfg.voicePreset || 'Charon');
+      }
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = $('toast-pill');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    /* =========================================================================
+       MODULE 2: DECOUPLED REACTIVE STORE (ApolloStore)
+       ========================================================================= */
+    const ApolloStore = (() => {
+      const config = ConfigLoader.load();
+      let tasks = [];
+      let reminders = [];
+      try { tasks = JSON.parse(localStorage.getItem(LS.TASKS) || '[]'); } catch (_) {}
+      try { reminders = JSON.parse(localStorage.getItem(LS.REMINDERS) || '[]'); } catch (_) {}
+
+      const state = {
+        config,
+        mode: 'AMBIENT_IDLE', // AMBIENT_IDLE | LISTENING | THINKING | SPEAKING | FOLLOW_UP | MUSIC_MODE
+        tod: 'afternoon',
+        isMuted: false,
+        audioLevel: 0,
+        simAudio: false,
+        activeCard: null,
+        statusPill: '',
+        transcript: '',
+        replyText: '',
+        weather: null,
+        air: null,
+        skyOverride: 'live',
+        tasks,
+        reminders,
+        timer: { active: false, totalSec: 0, remainSec: 0, paused: false, label: 'Focus Timer' },
+        pomodoro: {
+          active: false, phase: 'focus', cycle: 1, totalCycles: 4,
+          focusSec: 25 * 60, breakSec: 5 * 60, longBreakSec: 15 * 60,
+          remainSec: 25 * 60, paused: false, label: 'Pomodoro'
+        },
+        youtube: { active: false, videoId: '', title: '', paused: false },
+        ttsDiag: {
+          level: config.geminiKey ? 'warn' : 'err',
+          statusLine: config.geminiKey
+            ? `Voice: Ready (Gemini 3.8 ${ConfigLoader.activeVoiceName(config)} — tap Test Gemini TTS)`
+            : 'Voice: No Gemini API key saved — will fall back to browser speechSynthesis',
+          attemptLog: 'Attempt trace: none yet'
+        }
+      };
+
+      const listeners = new Set();
+      return {
+        get: () => state,
+        subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+        emit(topic) { listeners.forEach((fn) => { try { fn(state, topic); } catch (e) { console.error(e); } }); },
+        setMode(nextMode) {
+          if (state.mode === nextMode) return;
+          const prev = state.mode;
+          state.mode = nextMode;
+          document.body.setAttribute('data-state', nextMode);
+          this.emit('mode', prev);
+        },
+        setTTSDiag(level, statusLine, attemptLog) {
+          state.ttsDiag = {
+            level,
+            statusLine,
+            attemptLog: attemptLog || state.ttsDiag.attemptLog
+          };
+          this.emit('ttsDiag');
+        },
+        saveTasks() {
+          try { localStorage.setItem(LS.TASKS, JSON.stringify(state.tasks)); } catch (_) {}
+          this.emit('tasks');
+        },
+        saveReminders() {
+          try { localStorage.setItem(LS.REMINDERS, JSON.stringify(state.reminders)); } catch (_) {}
+          this.emit('reminders');
+        }
+      };
+    })();
+
+    /* =========================================================================
+       MODULE 3: SPRING PHYSICS ENGINE (STIFFNESS 260, DAMPING 26 — INTERRUPTIBLE)
+       ========================================================================= */
+    class Spring {
+      constructor(value = 0, stiffness = 260, damping = 26) {
+        this.value = value;
+        this.target = value;
+        this.velocity = 0;
+        this.stiffness = stiffness;
+        this.damping = damping;
+      }
+      setTarget(t) { this.target = t; }
+      snap(v) { this.value = v; this.target = v; this.velocity = 0; }
+      step(dt) {
+        const clampedDt = Math.min(dt, 0.05);
+        const force = -this.stiffness * (this.value - this.target);
+        const damp = -this.damping * this.velocity;
+        this.velocity += (force + damp) * clampedDt;
+        this.value += this.velocity * clampedDt;
+        if (Math.abs(this.target - this.value) < 0.0005 && Math.abs(this.velocity) < 0.0005) {
+          this.value = this.target;
+          this.velocity = 0;
+          return false;
+        }
+        return true;
+      }
+    }
+
+    const UIMotion = (() => {
+      const ambientOpacity = new Spring(1, 260, 26);
+      const ambientScale = new Spring(1, 260, 26);
+      const singOpacity = new Spring(0, 260, 26);
+      const singOffsetX = new Spring(0, 240, 26);
+      const cardProgress = new Spring(0, 260, 26);
+      const wakeThread = new Spring(0, 220, 24);
+      let rafId = null;
+      let lastT = 0;
+
+      function tick(now) {
+        const dt = lastT ? (now - lastT) / 1000 : 0.016;
+        lastT = now;
+        const moving =
+          ambientOpacity.step(dt) |
+          ambientScale.step(dt) |
+          singOpacity.step(dt) |
+          singOffsetX.step(dt) |
+          cardProgress.step(dt) |
+          wakeThread.step(dt);
+
+        const ambEl = $('ambient-layer');
+        ambEl.style.opacity = ambientOpacity.value.toFixed(4);
+        ambEl.style.transform = `scale(${ambientScale.value.toFixed(4)})`;
+        ambEl.style.pointerEvents = ambientOpacity.value > 0.5 ? 'auto' : 'none';
+
+        $('singularity-canvas').style.opacity = singOpacity.value.toFixed(4);
+
+        const cardEl = $('card-mount');
+        const cp = cardProgress.value;
+        cardEl.style.opacity = Math.max(0, Math.min(1, cp)).toFixed(4);
+        cardEl.style.transform = `translate3d(${((1 - cp) * 28).toFixed(2)}px, 0, 0) scale(${(0.955 + cp * 0.045).toFixed(4)})`;
+
+        SingularityRenderer.setLayoutOffset(singOffsetX.value, wakeThread.value);
+
+        if (moving) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = null;
+          lastT = 0;
+          if (ApolloStore.get().mode === 'AMBIENT_IDLE' && singOpacity.value < 0.01) {
+            SingularityRenderer.stop();
+          }
+        }
+      }
+
+      function ensureRunning() {
+        if (!rafId) {
+          lastT = performance.now();
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function syncTargets() {
+        const st = ApolloStore.get();
+        const isIdle = st.mode === 'AMBIENT_IDLE';
+        const isMusic = st.mode === 'MUSIC_MODE';
+        const isSleep = st.mode === 'DEEP_SLEEP';
+        const isYT = st.mode === 'YOUTUBE_MODE';
+        const hasCard = !isIdle && !isMusic && !isSleep && !isYT && Boolean(st.activeCard);
+
+        ambientOpacity.setTarget(isIdle ? 1 : 0);
+        ambientScale.setTarget(isIdle ? 1 : 0.92);
+        singOpacity.setTarget((isIdle || isSleep || isYT) ? 0 : (isMusic ? 0.52 : 1));
+        singOffsetX.setTarget(hasCard ? -0.24 : 0);
+        cardProgress.setTarget(hasCard ? 1 : 0);
+        wakeThread.setTarget((isIdle || isSleep || isYT) ? 0 : 1);
+
+        $('active-overlay').classList.toggle('interactive', !isIdle && !isMusic && !isSleep && !isYT);
+        $('music-layer').classList.toggle('active', isMusic);
+        $('sleep-curtain').classList.toggle('active', isSleep);
+        $('youtube-layer').classList.toggle('active', isYT);
+        WeatherPollutionService.setPaused(isSleep || isYT);
+
+        if (isSleep || isYT) SingularityRenderer.stop();
+        else if (!isIdle) SingularityRenderer.start();
+        ensureRunning();
+      }
+
+      return { syncTargets };
+    })();
+
+    /* =========================================================================
+       MODULE 4: CIRCADIAN TIME-OF-DAY THEME ENGINE (5 IPS LCD THEMES)
+       ========================================================================= */
+    const TimeThemeEngine = (() => {
+      function computeAutoTod(hour) {
+        if (hour >= 5 && hour < 8) return 'dawn';
+        if (hour >= 8 && hour < 12) return 'morning';
+        if (hour >= 12 && hour < 17) return 'afternoon';
+        if (hour >= 17 && hour < 22) return 'evening';
+        return 'night';
+      }
+
+      function apply() {
+        const st = ApolloStore.get();
+        const override = st.config.todOverride || 'auto';
+        const nextTod = override === 'auto' ? computeAutoTod(new Date().getHours()) : override;
+        if (st.tod !== nextTod) {
+          st.tod = nextTod;
+          document.body.setAttribute('data-tod', nextTod);
+          ApolloStore.emit('tod');
+        }
+      }
+
+      function setOverride(val) {
+        const st = ApolloStore.get();
+        st.config.todOverride = val;
+        localStorage.setItem(LS.TOD_OVERRIDE, val);
+        apply();
+      }
+
+      return { apply, setOverride };
+    })();
+
+    /* =========================================================================
+       MODULE 5: 3D MECHANICAL SPLIT-FLAP CLOCK + ANTI-RETENTION DRIFT
+       ========================================================================= */
+    const FlipClockRenderer = (() => {
+      const ids = ['digit-h1', 'digit-h2', 'digit-m1', 'digit-m2'];
+      const prevVals = ['', '', '', ''];
+      const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+      const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+
+      function buildCardDOM(id) {
+        const el = $(id);
+        const badge = el.querySelector('.ampm-badge');
+        el.innerHTML = `
+          <div class="flip-half flip-upper-static"><span>0</span></div>
+          <div class="flip-half flip-lower-static"><span>0</span></div>
+          <div class="flip-half flip-leaf-upper"><span>0</span><div class="flip-shade"></div></div>
+          <div class="flip-half flip-leaf-lower"><span>0</span><div class="flip-shade"></div></div>
+          <div class="flip-slit"></div>
+        `;
+        if (badge) el.appendChild(badge);
+      }
+
+      function setDigit(idx, nextChar, animate) {
+        if (prevVals[idx] === nextChar) return;
+        const card = $(ids[idx]);
+        const oldChar = prevVals[idx] || nextChar;
+        prevVals[idx] = nextChar;
+
+        const upStatic = card.querySelector('.flip-upper-static span');
+        const loStatic = card.querySelector('.flip-lower-static span');
+        const leafUp = card.querySelector('.flip-leaf-upper span');
+        const leafLo = card.querySelector('.flip-leaf-lower span');
+
+        if (!animate) {
+          upStatic.textContent = nextChar;
+          loStatic.textContent = nextChar;
+          leafUp.textContent = nextChar;
+          leafLo.textContent = nextChar;
+          return;
+        }
+
+        upStatic.textContent = nextChar;
+        loStatic.textContent = oldChar;
+        leafUp.textContent = oldChar;
+        leafLo.textContent = nextChar;
+
+        card.classList.remove('is-flipping');
+        void card.offsetWidth;
+        card.classList.add('is-flipping');
+
+        clearTimeout(card._flipDone);
+        card._flipDone = setTimeout(() => {
+          loStatic.textContent = nextChar;
+          leafUp.textContent = nextChar;
+          card.classList.remove('is-flipping');
+        }, 590);
+      }
+
+      function update(animate = true) {
+        const now = new Date();
+        let h = now.getHours();
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12;
+        if (h === 0) h = 12;
+        const hh = String(h).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+
+        setDigit(0, hh[0], animate);
+        setDigit(1, hh[1], animate);
+        setDigit(2, mm[0], animate);
+        setDigit(3, mm[1], animate);
+
+        const ampmEl = $('ampm-badge');
+        if (ampmEl) ampmEl.textContent = ampm;
+
+        $('clock-date-strip').innerHTML =
+          `${DAYS[now.getDay()]}<span class="date-sep">·</span>${MONTHS[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+
+        TimeThemeEngine.apply();
+        checkReminders(now);
+      }
+
+      function init() {
+        ids.forEach(buildCardDOM);
+        update(false);
+        setInterval(() => update(true), 1000);
+
+        // Subtle LCD anti-retention micro-drift (1–2px every 5 min)
+        const driftOffsets = [[0, 0], [1, 0], [1, 1], [-1, 1], [-1, 0], [0, -1]];
+        let dIdx = 0;
+        setInterval(() => {
+          dIdx = (dIdx + 1) % driftOffsets.length;
+          const [dx, dy] = driftOffsets[dIdx];
+          $('ambient-drift').style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        }, 300000);
+      }
+
+      return { init, update };
+    })();
+
+    /* =========================================================================
+       MODULE 6: KEYLESS WEATHER + OFFICIAL INDIAN CPCB NAQI + ANIMATED SKY
+       ========================================================================= */
+    const WeatherPollutionService = (() => {
+      const WMO = {
+        0: ['Clear Sky', 'clear'], 1: ['Mostly Clear', 'clear'], 2: ['Partly Cloudy', 'cloudy'],
+        3: ['Overcast', 'cloudy'], 45: ['Foggy', 'haze'], 48: ['Rime Fog', 'haze'],
+        51: ['Light Drizzle', 'rain'], 53: ['Drizzle', 'rain'], 55: ['Dense Drizzle', 'rain'],
+        61: ['Light Rain', 'rain'], 63: ['Moderate Rain', 'rain'], 65: ['Heavy Rain', 'rain'],
+        71: ['Light Snow', 'cloudy'], 80: ['Rain Showers', 'rain'], 81: ['Showers', 'rain'],
+        82: ['Heavy Showers', 'rain'], 95: ['Thunderstorm', 'rain'], 96: ['Storm', 'rain']
+      };
+
+      // Official Indian CPCB NAQI linear sub-index breakpoints
+      const CPCB_BP = {
+        pm25: [[0,30,0,50],[30,60,51,100],[60,90,101,200],[90,120,201,300],[120,250,301,400],[250,500,401,500]],
+        pm10: [[0,50,0,50],[50,100,51,100],[100,250,101,200],[250,350,201,300],[350,430,301,400],[430,600,401,500]],
+        no2:  [[0,40,0,50],[40,80,51,100],[80,180,101,200],[180,280,201,300],[280,400,301,400],[400,600,401,500]],
+        so2:  [[0,40,0,50],[40,80,51,100],[80,380,101,200],[380,800,201,300],[800,1600,301,400],[1600,2200,401,500]],
+        o3:   [[0,50,0,50],[50,100,51,100],[100,168,101,200],[168,208,201,300],[208,748,301,400],[748,1000,401,500]],
+        coMg: [[0,1.0,0,50],[1.0,2.0,51,100],[2.0,10.0,101,200],[10.0,17.0,201,300],[17.0,34.0,301,400],[34.0,50.0,401,500]]
+      };
+
+      function subIndex(val, bps) {
+        if (val == null || isNaN(val)) return 0;
+        const v = Math.max(0, val);
+        for (const [cLo, cHi, iLo, iHi] of bps) {
+          if (v <= cHi) return Math.round(((iHi - iLo) / (cHi - cLo)) * (v - cLo) + iLo);
+        }
+        return 500;
+      }
+
+      function computeIndianAQI(air) {
+        if (!air) return { value: 0, category: 'Unknown', color: '#8A8E98', advice: '' };
+        const coMg = (air.carbon_monoxide || 0) / 1000; // Open-Meteo CO is µg/m³ -> mg/m³
+        const aqi = Math.min(500, Math.max(
+          subIndex(air.pm2_5, CPCB_BP.pm25),
+          subIndex(air.pm10, CPCB_BP.pm10),
+          subIndex(air.nitrogen_dioxide, CPCB_BP.no2),
+          subIndex(air.sulphur_dioxide, CPCB_BP.so2),
+          subIndex(air.ozone, CPCB_BP.o3),
+          subIndex(coMg, CPCB_BP.coMg)
+        ));
+        if (aqi <= 50)  return { value: aqi, category: 'Good', color: '#5EC28A', advice: 'Air is clean and ideal for going outdoors.' };
+        if (aqi <= 100) return { value: aqi, category: 'Satisfactory', color: '#9CD068', advice: 'Air quality is comfortable for outdoor activity.' };
+        if (aqi <= 200) return { value: aqi, category: 'Moderate', color: '#E5B84B', advice: 'Fine for most people; sensitive groups should pace outdoor exertion.' };
+        if (aqi <= 300) return { value: aqi, category: 'Poor', color: '#E68545', advice: 'Consider limiting prolonged outdoor exercise today.' };
+        if (aqi <= 400) return { value: aqi, category: 'Very Poor', color: '#D9534F', advice: 'Air is polluted—keep windows shut and avoid outdoor workouts.' };
+        return { value: aqi, category: 'Severe', color: '#A83246', advice: 'Severe pollution—stay indoors with air filtration if possible.' };
+      }
+
+      function iconSVG(skyType) {
+        if (skyType === 'clear-day') {
+          return `<svg class="wx-icon-svg" viewBox="0 0 40 40">
+            <g class="wx-sun-rays" stroke="#F4C77B" stroke-width="1.8" stroke-linecap="round" opacity="0.88">
+              <line x1="20" y1="4" x2="20" y2="8"/><line x1="20" y1="32" x2="20" y2="36"/>
+              <line x1="4" y1="20" x2="8" y2="20"/><line x1="32" y1="20" x2="36" y2="20"/>
+              <line x1="8.7" y1="8.7" x2="11.5" y2="11.5"/><line x1="28.5" y1="28.5" x2="31.3" y2="31.3"/>
+              <line x1="31.3" y1="8.7" x2="28.5" y2="11.5"/><line x1="11.5" y1="28.5" x2="8.7" y2="31.3"/>
+            </g>
+            <circle cx="20" cy="20" r="8.2" fill="#F2BE68"/>
+          </svg>`;
+        }
+        if (skyType === 'clear-night') {
+          return `<svg class="wx-icon-svg" viewBox="0 0 40 40">
+            <circle class="wx-star-twinkle" cx="10" cy="11" r="1.4" fill="#E8DFC8"/>
+            <circle class="wx-star-twinkle d2" cx="31" cy="10" r="1.1" fill="#E8DFC8"/>
+            <path class="wx-moon-drift" d="M24.5 11.2A9.6 9.6 0 1 0 30.8 25.4 7.8 7.8 0 1 1 24.5 11.2Z" fill="#DFC99B"/>
+          </svg>`;
+        }
+        if (skyType === 'rain') {
+          return `<svg class="wx-icon-svg" viewBox="0 0 40 40">
+            <path class="wx-cloud-front" d="M12.5 23.5h15.2a5.2 5.2 0 0 0 .7-10.3 6.8 6.8 0 0 0-13.1-1.3 4.8 4.8 0 0 0-2.8 11.6Z" fill="#B5C4D4"/>
+            <g stroke="#7CC6FE" stroke-width="1.8" stroke-linecap="round">
+              <line class="wx-rain-drop" x1="15" y1="26" x2="13.5" y2="31"/>
+              <line class="wx-rain-drop d2" x1="21" y1="26" x2="19.5" y2="31"/>
+              <line class="wx-rain-drop d3" x1="27" y1="26" x2="25.5" y2="31"/>
+            </g>
+          </svg>`;
+        }
+        if (skyType === 'haze') {
+          return `<svg class="wx-icon-svg" viewBox="0 0 40 40">
+            <circle cx="20" cy="16" r="6.8" fill="#D8A76E" opacity="0.72"/>
+            <g stroke="#C8B9A6" stroke-width="2" stroke-linecap="round">
+              <line class="wx-haze-bar" x1="8" y1="22" x2="31" y2="22"/>
+              <line class="wx-haze-bar d2" x1="11" y1="27" x2="33" y2="27"/>
+              <line class="wx-haze-bar d3" x1="7" y1="32" x2="27" y2="32"/>
+            </g>
+          </svg>`;
+        }
+        return `<svg class="wx-icon-svg" viewBox="0 0 40 40">
+          <path class="wx-cloud-back" d="M16 19.5h13a4.3 4.3 0 0 0 .4-8.6 5.5 5.5 0 0 0-10.4-1.2" fill="#8592A2" opacity="0.65"/>
+          <path class="wx-cloud-front" d="M11.5 27h16.2a5.4 5.4 0 0 0 .8-10.7 7 7 0 0 0-13.4-1.4A5 5 0 0 0 11.5 27Z" fill="#D6DCE3"/>
+        </svg>`;
+      }
+
+      function resolveSkyType() {
+        const st = ApolloStore.get();
+        if (st.skyOverride && st.skyOverride !== 'live') return st.skyOverride;
+        const w = st.weather;
+        const a = st.air;
+        if (a && a.naqi && a.naqi.value > 200) return 'haze';
+        if (!w) return (new Date().getHours() >= 6 && new Date().getHours() < 18) ? 'clear-day' : 'clear-night';
+        const base = (WMO[w.code] || ['Clear', 'clear'])[1];
+        if (base === 'clear') return w.isDay ? 'clear-day' : 'clear-night';
+        return base;
+      }
+
+      // Tiny lightweight animated sky backdrop inside the 248x86 weather widget
+      let skyRaf = null;
+      let skyPaused = false;
+      const particles = Array.from({ length: 14 }, (_, i) => ({
+        x: Math.random(), y: Math.random(), r: 0.7 + Math.random() * 1.4,
+        v: 0.15 + Math.random() * 0.35, ph: i * 0.9
+      }));
+
+      function startSkyCanvas() {
+        const canvas = $('weather-sky-canvas');
+        const ctx = canvas.getContext('2d');
+        function resize() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+          canvas.width = Math.round(248 * dpr);
+          canvas.height = Math.round(86 * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resize();
+
+        let lastFrame = 0;
+        function draw(now) {
+          skyRaf = requestAnimationFrame(draw);
+          if (skyPaused || now - lastFrame < 50) return; // Paused in Deep Sleep; 20fps otherwise
+          lastFrame = now;
+          const t = now * 0.001;
+          const mode = resolveSkyType();
+          const W = 248, H = 86;
+
+          const grad = ctx.createLinearGradient(0, 0, W, H);
+          if (mode === 'clear-day') { grad.addColorStop(0, '#1C2636'); grad.addColorStop(1, '#121822'); }
+          else if (mode === 'clear-night') { grad.addColorStop(0, '#101420'); grad.addColorStop(1, '#0C0F18'); }
+          else if (mode === 'rain') { grad.addColorStop(0, '#141B24'); grad.addColorStop(1, '#0E131A'); }
+          else if (mode === 'haze') { grad.addColorStop(0, '#231D18'); grad.addColorStop(1, '#14110F'); }
+          else { grad.addColorStop(0, '#181C24'); grad.addColorStop(1, '#11141A'); }
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+
+          if (mode === 'clear-day') {
+            const g = ctx.createRadialGradient(42, 24, 4, 42, 24, 72);
+            g.addColorStop(0, `rgba(244, 199, 123, ${0.22 + Math.sin(t * 1.1) * 0.04})`);
+            g.addColorStop(1, 'rgba(244, 199, 123, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, W, H);
+          } else if (mode === 'clear-night') {
+            for (const p of particles) {
+              const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.6 + p.ph));
+              ctx.fillStyle = `rgba(232, 223, 200, ${a.toFixed(2)})`;
+              ctx.beginPath();
+              ctx.arc(p.x * W, p.y * (H * 0.72), p.r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (mode === 'rain') {
+            ctx.strokeStyle = 'rgba(130, 198, 255, 0.28)';
+            ctx.lineWidth = 1;
+            for (const p of particles) {
+              const rx = ((p.x * W - t * 24 * p.v) % W + W) % W;
+              const ry = ((p.y * H + t * 75 * p.v) % H + H) % H;
+              ctx.beginPath();
+              ctx.moveTo(rx, ry);
+              ctx.lineTo(rx - 4, ry + 11);
+              ctx.stroke();
+            }
+          } else if (mode === 'haze') {
+            for (let i = 0; i < 3; i++) {
+              const hx = (Math.sin(t * 0.25 + i * 2) * 26) + 120;
+              const g = ctx.createRadialGradient(hx, 28 + i * 18, 10, hx, 28 + i * 18, 120);
+              g.addColorStop(0, 'rgba(214, 170, 120, 0.14)');
+              g.addColorStop(1, 'rgba(214, 170, 120, 0)');
+              ctx.fillStyle = g;
+              ctx.fillRect(0, 0, W, H);
+            }
+          } else {
+            for (let i = 0; i < 3; i++) {
+              const cx = ((t * (7 + i * 3) + i * 95) % (W + 120)) - 60;
+              const g = ctx.createRadialGradient(cx, 24 + i * 14, 8, cx, 24 + i * 14, 66);
+              g.addColorStop(0, 'rgba(205, 215, 228, 0.13)');
+              g.addColorStop(1, 'rgba(205, 215, 228, 0)');
+              ctx.fillStyle = g;
+              ctx.fillRect(0, 0, W, H);
+            }
+          }
+        }
+        skyRaf = requestAnimationFrame(draw);
+      }
+
+      function renderWidget() {
+        const st = ApolloStore.get();
+        const w = st.weather;
+        const a = st.air;
+        const sky = resolveSkyType();
+        $('wx-svg-slot').innerHTML = iconSVG(sky);
+        $('wx-city-tag').textContent = (st.config.city || 'AHMEDABAD').toUpperCase();
+
+        if (w) {
+          $('wx-temp-val').textContent = `${Math.round(w.temp)}°`;
+          $('wx-cond-text').textContent = w.condition;
+          $('wx-hl-text').textContent = `H ${Math.round(w.hi)}° · L ${Math.round(w.lo)}°`;
+        }
+        if (a && a.naqi) {
+          $('wx-aqi-dot').style.background = a.naqi.color;
+          $('wx-aqi-label').textContent = `AQI ${a.naqi.value} · ${a.naqi.category}`;
+        }
+      }
+
+      async function fetchAll() {
+        const st = ApolloStore.get();
+        const { lat, lon } = st.config;
+        const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&timezone=auto`;
+        const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide,dust,uv_index&timezone=auto`;
+
+        try {
+          const [wxRes, aqRes] = await Promise.all([fetch(wxUrl), fetch(aqUrl)]);
+          if (wxRes.ok) {
+            const d = await wxRes.json();
+            const cur = d.current || {};
+            const day = d.daily || {};
+            const wInfo = WMO[cur.weather_code] || ['Clear', 'clear'];
+            st.weather = {
+              temp: cur.temperature_2m ?? 26,
+              feelsLike: cur.apparent_temperature ?? 26,
+              humidity: cur.relative_humidity_2m ?? 45,
+              wind: cur.wind_speed_10m ?? 8,
+              code: cur.weather_code ?? 0,
+              condition: wInfo[0],
+              isDay: cur.is_day === 1,
+              hi: (day.temperature_2m_max && day.temperature_2m_max[0]) ?? 31,
+              lo: (day.temperature_2m_min && day.temperature_2m_min[0]) ?? 18,
+              rainProb: (day.precipitation_probability_max && day.precipitation_probability_max[0]) ?? 0,
+              uvMax: (day.uv_index_max && day.uv_index_max[0]) ?? 5
+            };
+          }
+          if (aqRes.ok) {
+            const d = await aqRes.json();
+            const cur = d.current || {};
+            st.air = {
+              ...cur,
+              naqi: computeIndianAQI(cur)
+            };
+          }
+          renderWidget();
+          ApolloStore.emit('weather');
+        } catch (err) {
+          console.warn('Weather/AQ fetch failed:', err);
+          renderWidget();
+        }
+      }
+
+      async function setCityByName(cityName) {
+        try {
+          const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1`);
+          const d = await r.json();
+          if (d.results && d.results[0]) {
+            const loc = d.results[0];
+            const st = ApolloStore.get();
+            st.config.city = loc.name;
+            st.config.lat = loc.latitude;
+            st.config.lon = loc.longitude;
+            localStorage.setItem(LS.CITY, loc.name);
+            localStorage.setItem(LS.LAT, String(loc.latitude));
+            localStorage.setItem(LS.LON, String(loc.longitude));
+            await fetchAll();
+            return loc.name;
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      function init() {
+        startSkyCanvas();
+        renderWidget();
+        fetchAll();
+        setInterval(fetchAll, 15 * 60 * 1000);
+      }
+
+      function setPaused(paused) { skyPaused = Boolean(paused); }
+
+      return { init, fetchAll, renderWidget, iconSVG, resolveSkyType, setCityByName, setPaused };
+    })();
+
+    /* =========================================================================
+       MODULE 7: LIVING SINGULARITY RENDERER (DPR <= 1.25, PAUSED IN IDLE)
+       ========================================================================= */
+    const SingularityRenderer = (() => {
+      const canvas = $('singularity-canvas');
+      const ctx = canvas.getContext('2d');
+      let rafId = null;
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let offsetRatioX = 0;
+      let threadBloom = 0;
+      let smoothAudio = 0;
+      let phase = 0;
+
+      const motes = Array.from({ length: 26 }, (_, i) => ({
+        angle: (i / 26) * Math.PI * 2,
+        dist: 1.15 + Math.random() * 0.95,
+        speed: 0.14 + Math.random() * 0.25,
+        size: 0.8 + Math.random() * 1.4
+      }));
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function getAccentRGB() {
+        const v = getComputedStyle(document.body).getPropertyValue('--accent-rgb').trim();
+        return v || '100, 210, 255';
+      }
+
+      function frame(now) {
+        rafId = requestAnimationFrame(frame);
+        const st = ApolloStore.get();
+        const t = now * 0.001;
+
+        let targetAudio = st.audioLevel || 0;
+        if (st.simAudio) {
+          targetAudio = 0.35 + 0.32 * Math.sin(t * 5.2) + 0.18 * Math.sin(t * 11.7);
+        }
+        smoothAudio += (targetAudio - smoothAudio) * 0.16;
+
+        const speedMult = st.mode === 'THINKING' ? 2.1 : (st.mode === 'SPEAKING' ? 1.35 : (st.mode === 'FOLLOW_UP' ? 0.55 : 0.95));
+        phase += 0.016 * speedMult;
+
+        ctx.clearRect(0, 0, width, height);
+
+        const cx = width * (0.5 + offsetRatioX);
+        const cy = height * 0.46;
+        const rgb = getAccentRGB();
+        const bloom = Math.max(0.001, Math.min(1, threadBloom));
+
+        // 80–350ms Razor-thin horizontal wake light thread blooming into the Singularity
+        if (bloom < 0.98) {
+          const lineW = width * 0.58 * Math.sin(bloom * Math.PI * 0.5);
+          const lineAlpha = (1 - bloom) * 0.85;
+          const lg = ctx.createLinearGradient(cx - lineW * 0.5, cy, cx + lineW * 0.5, cy);
+          lg.addColorStop(0, `rgba(${rgb}, 0)`);
+          lg.addColorStop(0.5, `rgba(${rgb}, ${lineAlpha.toFixed(3)})`);
+          lg.addColorStop(1, `rgba(${rgb}, 0)`);
+          ctx.fillStyle = lg;
+          ctx.fillRect(cx - lineW * 0.5, cy - 1, lineW, 2);
+        }
+
+        const baseR = Math.min(width, height) * 0.135 * (0.35 + 0.65 * bloom);
+        const energyR = baseR * (1 + smoothAudio * 0.24);
+
+        // Ambient gravitational halo
+        const halo = ctx.createRadialGradient(cx, cy, energyR * 0.55, cx, cy, energyR * 2.45);
+        halo.addColorStop(0, `rgba(${rgb}, ${(0.18 + smoothAudio * 0.22).toFixed(3)})`);
+        halo.addColorStop(0.45, `rgba(${rgb}, ${(0.06 + smoothAudio * 0.08).toFixed(3)})`);
+        halo.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(cx, cy, energyR * 2.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Layered gravitational accretion rings
+        const ringCount = st.mode === 'FOLLOW_UP' ? 2 : 4;
+        for (let r = 0; r < ringCount; r++) {
+          const rad = energyR * (1.06 + r * 0.14);
+          const tilt = 0.86 + r * 0.04;
+          const rot = phase * (r % 2 === 0 ? 0.55 : -0.42) + r * 1.1;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(rot);
+          ctx.scale(1, tilt);
+          ctx.beginPath();
+          const segs = 64;
+          for (let s = 0; s <= segs; s++) {
+            const a = (s / segs) * Math.PI * 2;
+            const wave = Math.sin(a * (3 + r) + phase * 2.2) * (2.5 + smoothAudio * 14);
+            const rr = rad + wave;
+            const px = Math.cos(a) * rr;
+            const py = Math.sin(a) * rr;
+            if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          const alpha = (st.mode === 'FOLLOW_UP' ? 0.24 : 0.42) - r * 0.08 + smoothAudio * 0.22;
+          ctx.strokeStyle = `rgba(${rgb}, ${Math.max(0.06, alpha).toFixed(3)})`;
+          ctx.lineWidth = r === 0 ? 1.8 : 1.05;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Sparse slow-drifting dust motes
+        for (const m of motes) {
+          m.angle += 0.004 * m.speed * speedMult;
+          const pull = st.mode === 'LISTENING' ? (1 - smoothAudio * 0.28) : (st.mode === 'SPEAKING' ? (1 + smoothAudio * 0.22) : 1);
+          const md = energyR * m.dist * pull;
+          const mx = cx + Math.cos(m.angle) * md;
+          const my = cy + Math.sin(m.angle) * md * 0.88;
+          ctx.fillStyle = `rgba(${rgb}, ${(0.22 + smoothAudio * 0.35).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, m.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Dark Obsidian Event Horizon Core
+        const coreGrad = ctx.createRadialGradient(cx, cy, energyR * 0.2, cx, cy, energyR * 0.96);
+        coreGrad.addColorStop(0, '#040507');
+        coreGrad.addColorStop(0.84, '#07080B');
+        coreGrad.addColorStop(1, `rgba(${rgb}, ${(0.55 + smoothAudio * 0.35).toFixed(3)})`);
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, energyR * 0.94, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      return {
+        start() { if (!rafId) rafId = requestAnimationFrame(frame); },
+        stop() { if (rafId) { cancelAnimationFrame(rafId); rafId = null; } ctx.clearRect(0, 0, width, height); },
+        setLayoutOffset(ox, bloom) { offsetRatioX = ox; threadBloom = bloom; },
+        setProps({ audioLevel, assistantState }) {
+          if (typeof audioLevel === 'number') ApolloStore.get().audioLevel = audioLevel;
+          if (assistantState) { ApolloStore.setMode(assistantState); UIMotion.syncTargets(); }
+        }
+      };
+    })();
+    window.ApolloPresence = SingularityRenderer;
+
+    /* =========================================================================
+       MODULE 7B: FREEKIOSK LOCAL BACKLIGHT BRIDGE (IPS LCD TRUE NIGHT SLEEP)
+       Requires FreeKiosk -> Settings -> Advanced -> REST API (Port 8080) enabled.
+       Silently no-ops when FreeKiosk REST API is unavailable (e.g., on desktop).
+       ========================================================================= */
+    const FreeKioskBridge = (() => {
+      let guardTimer = null;
+      let unreachable = false;
+
+      async function callEndpoint(path) {
+        const cfg = ApolloStore.get().config;
+        if (!cfg.fkBridge || unreachable) return false;
+        const url = `http://127.0.0.1:${cfg.fkPort || 8080}${path}`;
+        const opts = cfg.fkKey
+          ? { method: 'POST', headers: { 'X-Api-Key': cfg.fkKey } }
+          : { method: 'POST', mode: 'no-cors' };
+        try {
+          await fetch(url, opts);
+          return true;
+        } catch (_) {
+          // Localhost server not listening (desktop browser or REST API off) — pause retries quietly
+          unreachable = true;
+          stopGuard();
+          return false;
+        }
+      }
+
+      function stopGuard() {
+        if (guardTimer) { clearInterval(guardTimer); guardTimer = null; }
+      }
+
+      async function sleepScreen() {
+        unreachable = false;
+        const ok = await callEndpoint('/api/screen/off');
+        if (ok) {
+          stopGuard();
+          // Re-assert 0% dim every 8s during Deep Sleep so room movement cannot keep the backlight lit
+          guardTimer = setInterval(() => {
+            if (ApolloStore.get().mode === 'DEEP_SLEEP') callEndpoint('/api/screen/off');
+            else stopGuard();
+          }, 8000);
+        }
+      }
+
+      async function wakeScreen() {
+        stopGuard();
+        unreachable = false;
+        await callEndpoint('/api/screen/on');
+        await callEndpoint('/api/screensaver/off');
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && ApolloStore.get().mode === 'DEEP_SLEEP') {
+          callEndpoint('/api/screen/off');
+        }
+      });
+
+      return { sleepScreen, wakeScreen, stopGuard };
+    })();
+
+    /* =========================================================================
+       MODULE 8: VOICE ENGINE — FIXED GEMINI 3.8 FLASH TTS (/v1beta/interactions)
+       + LIVE DIAGNOSTIC STATUS LINE + LOCAL CLIP + ANALYSER + BARGE-IN + 10s FOLLOW-UP
+       ========================================================================= */
+    const VoiceEngine = (() => {
+      let audioCtx = null;
+      let ttsAnalyser = null;
+      let activeSource = null;
+      let analyserRaf = null;
+      let wakeClipBuffer = null;
+      let wakeClipSourceLabel = '';
+      let micStream = null;
+      let micAnalyser = null;
+      let micRaf = null;
+
+      // Safe SpeechRecognition lifecycle state (prevents InvalidStateError)
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let recognitionRunning = false;
+      let recognitionBlocked = false;
+      let restartRecTimer = null;
+      let commandCaptureActive = false;
+      let followUpTimer = null;
+      let thinkingPillTimer = null;
+      let speakingSeq = 0;
+
+      const APOLLO_STYLE = 'warm, calm, resonant lyric baritone, unhurried, crystalline diction';
+
+      function getAudioContext() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+          ttsAnalyser = audioCtx.createAnalyser();
+          ttsAnalyser.fftSize = 256;
+          ttsAnalyser.smoothingTimeConstant = 0.82;
+          ttsAnalyser.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+
+      // Whisper-soft low-pass warm chime (<80ms) on wake
+      function playWakeChime() {
+        try {
+          const ctx = getAudioContext();
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(392, now);
+          osc.frequency.exponentialRampToValueAtTime(523.25, now + 0.068);
+          filter.type = 'lowpass';
+          filter.frequency.value = 1100;
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.08, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.078);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } catch (_) {}
+      }
+
+      // Base64 -> ArrayBuffer
+      function b64ToArrayBuffer(b64) {
+        const bin = atob(b64.replace(/\s/g, ''));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes.buffer;
+      }
+
+      // Check ASCII "RIFF" header so we NEVER double-wrap a WAV file
+      function hasRiffHeader(buf) {
+        if (!buf || buf.byteLength < 12) return false;
+        const u = new Uint8Array(buf, 0, 4);
+        return u[0] === 0x52 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x46;
+      }
+
+      // Wrap raw headerless 16-bit PCM (audio/l16) into a valid 44-byte RIFF WAV
+      function wrapPcmAsWav(pcmBuf, sampleRate = 24000, channels = 1) {
+        const pcmBytes = new Uint8Array(pcmBuf);
+        const out = new ArrayBuffer(44 + pcmBytes.length);
+        const view = new DataView(out);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + pcmBytes.length, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, channels, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * channels * 2, true);
+        view.setUint16(32, channels * 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, pcmBytes.length, true);
+        new Uint8Array(out, 44).set(pcmBytes);
+        return out;
+      }
+
+      function sanitizeSpeechText(text) {
+        return String(text || '')
+          .replace(/[*_`#~•]+/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      // Parse audio block from /v1beta/interactions response (steps[].content[] or output_audio)
+      function extractInteractionsAudio(json) {
+        if (json?.output_audio?.data) {
+          return { data: json.output_audio.data, mimeType: json.output_audio.mime_type || json.output_audio.mimeType || 'audio/wav' };
+        }
+        if (Array.isArray(json?.steps)) {
+          for (let i = json.steps.length - 1; i >= 0; i--) {
+            const step = json.steps[i];
+            if (Array.isArray(step?.content)) {
+              for (let j = step.content.length - 1; j >= 0; j--) {
+                const c = step.content[j];
+                if (c?.type === 'audio' && c?.data) {
+                  return { data: c.data, mimeType: c.mime_type || c.mimeType || 'audio/wav' };
+                }
+              }
+            }
+          }
+        }
+        if (Array.isArray(json?.outputs)) {
+          for (let i = json.outputs.length - 1; i >= 0; i--) {
+            const o = json.outputs[i];
+            if (o?.type === 'audio' && o?.data) {
+              return { data: o.data, mimeType: o.mime_type || o.mimeType || 'audio/wav' };
+            }
+          }
+        }
+        return null;
+      }
+
+      // Parse audio block from /v1beta/models/{model}:generateContent response
+      function extractGenerateContentAudio(json) {
+        const parts = json?.candidates?.[0]?.content?.parts || [];
+        for (const p of parts) {
+          const inl = p.inlineData || p.inline_data;
+          if (inl?.data) return { data: inl.data, mimeType: inl.mimeType || inl.mime_type || 'audio/wav' };
+        }
+        return null;
+      }
+
+      async function parseErrorBody(res) {
+        try {
+          const text = await res.text();
+          try {
+            const j = JSON.parse(text);
+            const msg = j?.error?.message || j?.message || text;
+            const status = j?.error?.status ? ` (${j.error.status})` : '';
+            return `HTTP ${res.status}${status}: ${String(msg).slice(0, 160)}`;
+          } catch (_) {
+            return `HTTP ${res.status}: ${text.slice(0, 160) || res.statusText}`;
+          }
+        } catch (_) {
+          return `HTTP ${res.status} ${res.statusText || ''}`.trim();
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         EXACT v1beta GEMINI 3.8 FLASH TTS REST PIPELINE (WITH VERBOSE DIAGNOSTICS)
+         1. POST https://generativelanguage.googleapis.com/v1beta/interactions
+            (gemini-3.8-flash-tts -> gemini-3.8-flash-lite-tts)
+         2. Fallback only on schema/404:
+            POST https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent
+         ----------------------------------------------------------------------- */
+      async function synthesizeGeminiTTS(rawText) {
+        const st = ApolloStore.get();
+        const apiKey = (st.config.geminiKey || '').trim();
+        const voiceTarget = ConfigLoader.activeVoiceName(st.config);
+        const cleanText = sanitizeSpeechText(rawText);
+
+        if (!apiKey) {
+          const reason = 'No Gemini API key saved (import via #key=... or Clipboard)';
+          ApolloStore.setTTSDiag('err', `Voice: Fallback (speechSynthesis) — ${reason}`, 'Attempt trace: skipped (missing key)');
+          return { buffer: null, error: reason };
+        }
+
+        const attempts = [];
+        const t0 = performance.now();
+
+        // Step A: Official Gemini 3.8 TTS REST endpoint: POST /v1beta/interactions
+        const interactionModels = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+        for (const model of interactionModels) {
+          const endpoint = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+          const body = {
+            model,
+            input: [{
+              type: 'user_input',
+              content: [{
+                type: 'text',
+                text: cleanText,
+                annotations: [{
+                  type: 'speech_metadata',
+                  style: APOLLO_STYLE
+                }]
+              }]
+            }],
+            response_format: { type: 'audio' },
+            generation_config: {
+              speech_config: [{ voice: voiceTarget }]
+            }
+          };
+
+          try {
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey
+              },
+              body: JSON.stringify(body)
+            });
+
+            if (!res.ok) {
+              const errMsg = await parseErrorBody(res);
+              attempts.push(`${model} (/v1beta/interactions) → ${errMsg}`);
+              // Don't waste extra calls on invalid key / auth error
+              if (res.status === 401 || res.status === 403) break;
+              continue;
+            }
+
+            const json = await res.json();
+            const audioObj = extractInteractionsAudio(json);
+            if (!audioObj?.data) {
+              attempts.push(`${model} (/v1beta/interactions) → HTTP 200 but no audio block in response`);
+              continue;
+            }
+
+            const rawBuf = b64ToArrayBuffer(audioObj.data);
+            const isWav = hasRiffHeader(rawBuf) || /wav/i.test(audioObj.mimeType || '');
+            const decodeBuf = isWav ? rawBuf : wrapPcmAsWav(rawBuf, 24000, 1);
+            const decoded = await getAudioContext().decodeAudioData(decodeBuf.slice(0));
+            const ms = ((performance.now() - t0) / 1000).toFixed(2);
+            const kb = Math.round(rawBuf.byteLength / 1024);
+            const shortModel = model === 'gemini-3.8-flash-tts' ? 'Gemini 3.8' : 'Gemini 3.8 Lite';
+            const shortVoice = voiceTarget.length > 18 ? voiceTarget.slice(0, 15) + '…' : voiceTarget;
+
+            ApolloStore.setTTSDiag(
+              'ok',
+              `Voice: ${shortModel} ${shortVoice} OK · ${ms}s · ${kb} KB ${isWav ? 'WAV' : 'PCM'} (/v1beta/interactions)`,
+              attempts.length ? `Recovered after: ${attempts.join(' | ')}` : `OK via POST /v1beta/interactions (${model})`
+            );
+            return { buffer: decoded, error: null };
+          } catch (netErr) {
+            attempts.push(`${model} (/v1beta/interactions) → Network/CORS: ${netErr.message || netErr}`);
+          }
+        }
+
+        // Step B: Fallback to v1beta generateContent ONLY if interactions returned 404/400 and voice is prebuilt
+        const gcVoice = /^voice(key)?_/i.test(voiceTarget) ? 'Charon' : voiceTarget;
+        const gcModels = ['gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts'];
+        const authFailed = attempts.some((a) => /HTTP 401|HTTP 403|API key not valid/i.test(a));
+
+        if (!authFailed) {
+          for (const model of gcModels) {
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+            const body = {
+              contents: [{ role: 'user', parts: [{ text: cleanText }] }],
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: gcVoice }
+                  }
+                }
+              }
+            };
+            try {
+              const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-goog-api-key': apiKey
+                },
+                body: JSON.stringify(body)
+              });
+              if (!res.ok) {
+                const errMsg = await parseErrorBody(res);
+                attempts.push(`${model} (:generateContent) → ${errMsg}`);
+                if (res.status === 401 || res.status === 403) break;
+                continue;
+              }
+              const json = await res.json();
+              const audioObj = extractGenerateContentAudio(json);
+              if (!audioObj?.data) {
+                attempts.push(`${model} (:generateContent) → HTTP 200 but no inlineData audio`);
+                continue;
+              }
+              const rawBuf = b64ToArrayBuffer(audioObj.data);
+              const isWav = hasRiffHeader(rawBuf) || /wav/i.test(audioObj.mimeType || '');
+              const decodeBuf = isWav ? rawBuf : wrapPcmAsWav(rawBuf, 24000, 1);
+              const decoded = await getAudioContext().decodeAudioData(decodeBuf.slice(0));
+              const ms = ((performance.now() - t0) / 1000).toFixed(2);
+              const kb = Math.round(rawBuf.byteLength / 1024);
+
+              ApolloStore.setTTSDiag(
+                'ok',
+                `Voice: ${model} ${gcVoice} OK · ${ms}s · ${kb} KB (/v1beta/:generateContent)`,
+                `Previous attempts: ${attempts.join(' | ')}`
+              );
+              return { buffer: decoded, error: null };
+            } catch (netErr) {
+              attempts.push(`${model} (:generateContent) → Network/CORS: ${netErr.message || netErr}`);
+            }
+          }
+        }
+
+        const primaryError = attempts[0] || 'Unknown TTS failure';
+        ApolloStore.setTTSDiag(
+          'err',
+          `Voice: Fallback (speechSynthesis) — ${primaryError}`,
+          `Trace: ${attempts.join(' | ')}`
+        );
+        return { buffer: null, error: primaryError };
+      }
+
+      // Preload optional local ./yes-master.wav or ./yes-master.mp3 in same repo folder
+      async function preloadLocalWakeClip() {
+        for (const path of ['./yes-master.wav', './yes-master.mp3']) {
+          try {
+            const res = await fetch(path, { cache: 'force-cache' });
+            if (res.ok) {
+              const buf = await res.arrayBuffer();
+              wakeClipBuffer = await getAudioContext().decodeAudioData(buf);
+              wakeClipSourceLabel = path;
+              return;
+            }
+          } catch (_) {}
+        }
+      }
+
+      function stopAudioPlayback() {
+        speakingSeq++;
+        if (activeSource) {
+          try { activeSource.stop(); activeSource.disconnect(); } catch (_) {}
+          activeSource = null;
+        }
+        if (analyserRaf) { cancelAnimationFrame(analyserRaf); analyserRaf = null; }
+        if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (_) {} }
+        ApolloStore.get().audioLevel = 0;
+      }
+
+      function playAudioBuffer(buffer, seq) {
+        return new Promise((resolve) => {
+          if (seq !== speakingSeq) return resolve();
+          const ctx = getAudioContext();
+          const src = ctx.createBufferSource();
+          src.buffer = buffer;
+          src.connect(ttsAnalyser);
+          activeSource = src;
+
+          const dataArr = new Uint8Array(ttsAnalyser.frequencyBinCount);
+          function pump() {
+            if (activeSource !== src) return;
+            ttsAnalyser.getByteTimeDomainData(dataArr);
+            let sum = 0;
+            for (let i = 0; i < dataArr.length; i++) {
+              const v = (dataArr[i] - 128) / 128;
+              sum += v * v;
+            }
+            ApolloStore.get().audioLevel = Math.min(1, Math.sqrt(sum / dataArr.length) * 3.4);
+            analyserRaf = requestAnimationFrame(pump);
+          }
+          analyserRaf = requestAnimationFrame(pump);
+
+          src.onended = () => {
+            if (activeSource === src) {
+              activeSource = null;
+              cancelAnimationFrame(analyserRaf);
+              analyserRaf = null;
+              ApolloStore.get().audioLevel = 0;
+            }
+            resolve();
+          };
+          src.start(0);
+        });
+      }
+
+      function speakBrowserFallback(text, seq) {
+        return new Promise((resolve) => {
+          if (seq !== speakingSeq || !window.speechSynthesis) return resolve();
+          const utter = new SpeechSynthesisUtterance(sanitizeSpeechText(text));
+          const voices = window.speechSynthesis.getVoices() || [];
+          const pick = voices.find((v) => /en/i.test(v.lang) && /daniel|arthur|oliver|george|male|google uk english male/i.test(v.name))
+            || voices.find((v) => /en/i.test(v.lang))
+            || voices[0];
+          if (pick) utter.voice = pick;
+          utter.rate = 0.94;
+          utter.pitch = 0.95;
+
+          let fakeTimer = setInterval(() => {
+            if (seq !== speakingSeq) { clearInterval(fakeTimer); return; }
+            ApolloStore.get().audioLevel = 0.28 + Math.random() * 0.25;
+          }, 90);
+
+          const finish = () => {
+            clearInterval(fakeTimer);
+            ApolloStore.get().audioLevel = 0;
+            resolve();
+          };
+          utter.onend = finish;
+          utter.onerror = finish;
+          window.speechSynthesis.speak(utter);
+        });
+      }
+
+      async function speak(text, opts = {}) {
+        stopAudioPlayback();
+        const mySeq = speakingSeq;
+        const clean = sanitizeSpeechText(text);
+        if (!clean) return;
+
+        if (!opts.keepMode) {
+          ApolloStore.setMode('SPEAKING');
+          UIMotion.syncTargets();
+        }
+        if (!opts.hideTranscript) {
+          $('transcript-line').classList.remove('muted-hint');
+          $('transcript-line').textContent = clean;
+        }
+
+        // Fast cached wake-clip path for "Yes, master."
+        if (opts.isWakeAck && wakeClipBuffer) {
+          ApolloStore.setTTSDiag(
+            'ok',
+            wakeClipSourceLabel
+              ? `Voice: Local Wake Clip OK (${wakeClipSourceLabel})`
+              : `Voice: Gemini 3.8 ${ConfigLoader.activeVoiceName(ApolloStore.get().config)} OK (Cached Wake Clip)`,
+            'Zero-latency cached AudioBuffer'
+          );
+          await playAudioBuffer(wakeClipBuffer, mySeq);
+          return;
+        }
+
+        const { buffer } = await synthesizeGeminiTTS(clean);
+        if (mySeq !== speakingSeq) return;
+
+        if (buffer) {
+          if (opts.isWakeAck) wakeClipBuffer = buffer;
+          await playAudioBuffer(buffer, mySeq);
+        } else {
+          await speakBrowserFallback(clean, mySeq);
+        }
+
+        if (mySeq === speakingSeq && opts.enterFollowUp !== false && ApolloStore.get().mode === 'SPEAKING') {
+          enterFollowUpWindow();
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         CONTINUOUS 10-SECOND FOLLOW-UP LISTENING WINDOW
+         ----------------------------------------------------------------------- */
+      function clearFollowUpTimer() {
+        if (followUpTimer) { clearTimeout(followUpTimer); followUpTimer = null; }
+      }
+
+      function enterFollowUpWindow() {
+        clearFollowUpTimer();
+        if (ApolloStore.get().isMuted) {
+          followUpTimer = setTimeout(() => returnToIdle(), 6000);
+          return;
+        }
+        ApolloStore.setMode('FOLLOW_UP');
+        commandCaptureActive = true;
+        $('transcript-line').classList.add('muted-hint');
+        $('transcript-line').textContent = 'Listening for follow-up…';
+        UIMotion.syncTargets();
+        safeStartRecognition();
+
+        followUpTimer = setTimeout(() => {
+          if (ApolloStore.get().mode === 'FOLLOW_UP') returnToIdle();
+        }, 10000);
+      }
+
+      function returnToIdle() {
+        clearFollowUpTimer();
+        clearTimeout(thinkingPillTimer);
+        stopAudioPlayback();
+        commandCaptureActive = false;
+        ApolloStore.get().activeCard = null;
+        $('status-pill').classList.remove('visible');
+        $('transcript-line').textContent = '';
+        ApolloStore.setMode('AMBIENT_IDLE');
+        UIMotion.syncTargets();
+        if (!ApolloStore.get().isMuted) safeStartRecognition();
+      }
+
+      async function enterDeepSleep(silent = false) {
+        clearFollowUpTimer();
+        clearTimeout(thinkingPillTimer);
+        commandCaptureActive = false;
+        ApolloStore.get().activeCard = null;
+        $('status-pill').classList.remove('visible');
+
+        if (!silent) {
+          await speak('Goodnight, master. I will stay asleep until you ask me to wake up.', { enterFollowUp: false });
+        } else {
+          stopAudioPlayback();
+        }
+
+        try { localStorage.setItem(LS.DEEP_SLEEP, '1'); } catch (_) {}
+        $('transcript-line').textContent = '';
+        ApolloStore.setMode('DEEP_SLEEP');
+        UIMotion.syncTargets();
+        FreeKioskBridge.sleepScreen();
+        if (!ApolloStore.get().isMuted) safeStartRecognition();
+      }
+
+      async function wakeFromDeepSleep(silent = false) {
+        if (ApolloStore.get().mode !== 'DEEP_SLEEP') return;
+        try { localStorage.removeItem(LS.DEEP_SLEEP); } catch (_) {}
+        FreeKioskBridge.wakeScreen();
+        if (silent) {
+          returnToIdle();
+          return;
+        }
+        playWakeChime();
+        ApolloStore.setMode('SPEAKING');
+        UIMotion.syncTargets();
+        await speak('I am awake, master.', { enterFollowUp: true });
+      }
+
+      // Live microphone amplitude monitor for Listening & Room Beat Sync (fixed cleanly)
+      async function ensureMicAmplitude() {
+        if (micStream || !navigator.mediaDevices?.getUserMedia) return;
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const ctx = getAudioContext();
+          const src = ctx.createMediaStreamSource(micStream);
+          micAnalyser = ctx.createAnalyser();
+          micAnalyser.fftSize = 256;
+          micAnalyser.smoothingTimeConstant = 0.8;
+          src.connect(micAnalyser);
+
+          const buf = new Uint8Array(micAnalyser.frequencyBinCount);
+          const loop = () => {
+            micRaf = requestAnimationFrame(loop);
+            const st = ApolloStore.get();
+            if (!micAnalyser || st.isMuted || st.mode === 'AMBIENT_IDLE' || st.mode === 'DEEP_SLEEP' || st.mode === 'YOUTUBE_MODE') return;
+            if (st.mode === 'LISTENING' || st.mode === 'FOLLOW_UP' || st.mode === 'MUSIC_MODE') {
+              micAnalyser.getByteTimeDomainData(buf);
+              let sum = 0;
+              for (let i = 0; i < buf.length; i++) {
+                const v = (buf[i] - 128) / 128;
+                sum += v * v;
+              }
+              st.audioLevel = Math.min(1, Math.sqrt(sum / buf.length) * 3.8);
+            }
+          };
+          micRaf = requestAnimationFrame(loop);
+        } catch (_) {}
+      }
+
+      function safeStartRecognition() {
+        if (!SpeechRec || recognitionRunning || recognitionBlocked || ApolloStore.get().isMuted) return;
+        clearTimeout(restartRecTimer);
+        if (!recognition) {
+          recognition = new SpeechRec();
+          recognition.continuous = true;
+          recognition.interimResults = true;
+          recognition.lang = 'en-US';
+
+          recognition.onstart = () => {
+            recognitionRunning = true;
+          };
+          recognition.onend = () => {
+            recognitionRunning = false;
+            if (!ApolloStore.get().isMuted && !recognitionBlocked) {
+              clearTimeout(restartRecTimer);
+              restartRecTimer = setTimeout(() => safeStartRecognition(), 380);
+            }
+          };
+          recognition.onerror = (ev) => {
+            recognitionRunning = false;
+            if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'audio-capture') {
+              recognitionBlocked = true;
+            }
+          };
+          recognition.onresult = (ev) => handleSpeechResult(ev);
+        }
+        try {
+          const maybePromise = recognition.start();
+          if (maybePromise && typeof maybePromise.catch === 'function') {
+            maybePromise.catch(() => { recognitionRunning = false; });
+          }
+        } catch (_) {
+          recognitionRunning = false;
+        }
+      }
+
+      function safeStopRecognition() {
+        clearTimeout(restartRecTimer);
+        if (recognition && recognitionRunning) {
+          try { recognition.stop(); } catch (_) {}
+        }
+        recognitionRunning = false;
+      }
+
+      async function summonApollo(manual = false) {
+        clearFollowUpTimer();
+        stopAudioPlayback();
+        recognitionBlocked = false;
+        playWakeChime();
+        ensureMicAmplitude();
+
+        ApolloStore.get().activeCard = null;
+        ApolloStore.setMode('LISTENING');
+        commandCaptureActive = true;
+        $('transcript-line').classList.remove('muted-hint');
+        $('transcript-line').textContent = 'Yes, master.';
+        UIMotion.syncTargets();
+        safeStartRecognition();
+
+        await speak('Yes, master.', { isWakeAck: true, keepMode: true, hideTranscript: true, enterFollowUp: false });
+        if (ApolloStore.get().mode === 'LISTENING') {
+          $('transcript-line').classList.add('muted-hint');
+          $('transcript-line').textContent = 'Listening…';
+        }
+        if (manual) {
+          clearFollowUpTimer();
+          followUpTimer = setTimeout(() => {
+            if (ApolloStore.get().mode === 'LISTENING') returnToIdle();
+          }, 12000);
+        }
+      }
+
+      function handleSpeechResult(ev) {
+        const res = ev.results[ev.results.length - 1];
+        if (!res) return;
+        const text = (res[0]?.transcript || '').trim();
+        if (!text) return;
+        const lower = text.toLowerCase();
+        const st = ApolloStore.get();
+
+        // DEEP SLEEP LOCK: Ignore ALL speech & ambient noise EXCEPT explicit "Apollo, wake up" / "Apollo, good morning"
+        if (st.mode === 'DEEP_SLEEP') {
+          const isExplicitWake =
+            /\bapollo\b.*\b(wake up|wake|good morning)\b/.test(lower) ||
+            /\b(wake up|good morning)\b.*\bapollo\b/.test(lower);
+          if (isExplicitWake) {
+            wakeFromDeepSleep(false);
+          }
+          return;
+        }
+
+        // YOUTUBE STREAMING MODE: Allow voice control ("Apollo, close YouTube / pause / resume / standby")
+        if (st.mode === 'YOUTUBE_MODE' && !commandCaptureActive) {
+          const wakeIdx = lower.indexOf('apollo');
+          if (wakeIdx !== -1 && res.isFinal) {
+            const afterWake = text.slice(wakeIdx + 6).replace(/^[,.\s]+/, '').trim().toLowerCase();
+            if (/close|exit|stop|quit|go back|standby|original|clock/.test(afterWake)) {
+              YouTubeStreamer.close(true);
+              return;
+            }
+            if (/pause/.test(afterWake)) { YouTubeStreamer.setPaused(true); return; }
+            if (/resume|play|continue/.test(afterWake)) { YouTubeStreamer.setPaused(false); return; }
+            if (afterWake.length > 2) {
+              YouTubeStreamer.setPaused(true);
+              playWakeChime();
+              processUserCommand(text.slice(wakeIdx + 6).replace(/^[,.\s]+/, '').trim());
+            } else {
+              YouTubeStreamer.setPaused(true);
+              summonApollo(false);
+            }
+          }
+          return;
+        }
+
+        // True Barge-In while Apollo is speaking
+        if (st.mode === 'SPEAKING' && text.length > 2) {
+          stopAudioPlayback();
+          ApolloStore.setMode('LISTENING');
+          commandCaptureActive = true;
+          UIMotion.syncTargets();
+        }
+
+        // Wake word detection in Standby or Music Mode
+        if (!commandCaptureActive) {
+          const wakeIdx = lower.indexOf('apollo');
+          if (wakeIdx !== -1) {
+            const afterWake = text.slice(wakeIdx + 6).replace(/^[,.\s]+/, '').trim();
+            if (afterWake && /^(sleep|go to sleep|deep sleep|goodnight|good night|lights out)$/i.test(afterWake)) {
+              if (res.isFinal) enterDeepSleep(false);
+              return;
+            }
+            if (res.isFinal && afterWake.length > 2) {
+              playWakeChime();
+              processUserCommand(afterWake);
+            } else if (!afterWake) {
+              summonApollo(false);
+            }
+          }
+          return;
+        }
+
+        // Active command or 10-second follow-up capture
+        clearFollowUpTimer();
+        if (st.mode === 'FOLLOW_UP') {
+          ApolloStore.setMode('LISTENING');
+          UIMotion.syncTargets();
+        }
+        $('transcript-line').classList.remove('muted-hint');
+        $('transcript-line').textContent = text;
+
+        if (res.isFinal) {
+          const cleaned = text.replace(/^apollo[,.\s]*/i, '').trim();
+          if (!cleaned) return;
+          commandCaptureActive = false;
+          processUserCommand(cleaned);
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         COMMAND ROUTER (INSTANT LOCAL COMMANDS + AUTONOMOUS AI TOOL CALLING)
+         ----------------------------------------------------------------------- */
+      function parseReminderTime(rawTime, inMinutes) {
+        const now = new Date();
+        if (typeof inMinutes === 'number' && inMinutes > 0) {
+          const due = new Date(now.getTime() + inMinutes * 60000);
+          return {
+            dueAt: due.getTime(),
+            label: due.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toUpperCase()
+          };
+        }
+        const str = String(rawTime || '').trim();
+        const m = str.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
+        if (m) {
+          let h = parseInt(m[1], 10);
+          const min = parseInt(m[2] || '0', 10);
+          const ap = (m[3] || '').toLowerCase();
+          if (ap === 'pm' && h < 12) h += 12;
+          if (ap === 'am' && h === 12) h = 0;
+          const due = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, min, 0, 0);
+          if (due.getTime() <= now.getTime()) due.setDate(due.getDate() + 1);
+          return {
+            dueAt: due.getTime(),
+            label: due.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toUpperCase()
+          };
+        }
+        return { dueAt: null, label: str ? str.toUpperCase() : 'UPCOMING' };
+      }
+
+      async function executeAction(action, spokenReply) {
+        const st = ApolloStore.get();
+        const type = action?.type || 'none';
+
+        if (type === 'deep_sleep') {
+          await enterDeepSleep(false);
+          return true;
+        }
+        if (type === 'standby' || type === 'close_youtube') {
+          if (st.youtube.active || st.mode === 'YOUTUBE_MODE') {
+            YouTubeStreamer.close(false);
+          }
+          if (spokenReply) await speak(spokenReply, { enterFollowUp: false });
+          returnToIdle();
+          return true;
+        }
+        if (type === 'play_youtube' && action.query) {
+          await YouTubeStreamer.playByQuery(action.query, action.video_id || '');
+          return true;
+        }
+        if (type === 'pause_youtube') {
+          YouTubeStreamer.setPaused(true);
+          return true;
+        }
+        if (type === 'resume_youtube') {
+          YouTubeStreamer.setPaused(false);
+          return true;
+        }
+        if (type === 'start_pomodoro') {
+          const fMin = Math.max(1, Number(action.focus_minutes) || 25);
+          const bMin = Math.max(1, Number(action.break_minutes) || 5);
+          const cyc = Math.max(1, Math.min(8, Number(action.cycles) || 4));
+          PomodoroEngine.start(fMin, bMin, cyc, action.label || 'Pomodoro Focus');
+          CardRenderer.show({ type: 'pomodoro' });
+          await speak(spokenReply || `Starting a ${fMin} minute Pomodoro focus session with ${bMin} minute breaks, master.`);
+          return true;
+        }
+        if (type === 'stop_pomodoro') {
+          PomodoroEngine.stop();
+          await speak(spokenReply || 'Pomodoro session stopped, master.', { enterFollowUp: false });
+          returnToIdle();
+          return true;
+        }
+        if (type === 'set_timer' && Number(action.seconds) > 0) {
+          const sec = Math.max(1, Math.round(Number(action.seconds)));
+          startTimer(sec, action.label || 'Timer');
+          CardRenderer.show({ type: 'timer' });
+          await speak(spokenReply || `Timer started, master.`);
+          return true;
+        }
+        if (type === 'set_reminder' && action.text) {
+          const parsed = parseReminderTime(action.time, Number(action.in_minutes) || 0);
+          const item = { id: Date.now(), time: parsed.label, dueAt: parsed.dueAt, text: String(action.text).trim(), fired: false };
+          st.reminders.unshift(item);
+          ApolloStore.saveReminders();
+          CardRenderer.show({ type: 'reminder', data: item });
+          await speak(spokenReply || `Reminder set for ${item.time}: ${item.text}.`);
+          return true;
+        }
+        if (type === 'add_task' && action.text) {
+          st.tasks.unshift({ id: Date.now(), text: String(action.text).trim(), done: false });
+          ApolloStore.saveTasks();
+          CardRenderer.show({ type: 'tasks' });
+          await speak(spokenReply || `Added ${action.text} to your focus list, master.`);
+          return true;
+        }
+        if (type === 'complete_task' && action.query) {
+          const q = String(action.query).toLowerCase();
+          const hit = st.tasks.find((t) => !t.done && t.text.toLowerCase().includes(q));
+          if (hit) { hit.done = true; ApolloStore.saveTasks(); }
+          CardRenderer.show({ type: 'tasks' });
+          await speak(spokenReply || (hit ? `Checked off ${hit.text}, master.` : 'I could not find that task on your list, master.'));
+          return true;
+        }
+        if (type === 'show_tasks') {
+          CardRenderer.show({ type: 'tasks' });
+          const pending = st.tasks.filter((t) => !t.done).length;
+          await speak(spokenReply || (pending ? `You have ${pending} pending tasks today, master.` : 'Your focus list is clear, master.'));
+          return true;
+        }
+        if (type === 'show_weather') {
+          await WeatherPollutionService.fetchAll();
+          CardRenderer.show({ type: 'weather' });
+          const w = st.weather;
+          const a = st.air;
+          await speak(spokenReply || (w && a?.naqi
+            ? `It is ${Math.round(w.temp)} degrees and ${w.condition.toLowerCase()} in ${st.config.city}. Indian A Q I is ${a.naqi.value}, ${a.naqi.category.toLowerCase()}.`
+            : 'Weather data is updating, master.'));
+          return true;
+        }
+        if (type === 'open_music_lyrics') {
+          if (action.song) MusicModeRenderer.openWithSong(action.song);
+          else MusicModeRenderer.openAmbient();
+          return true;
+        }
+        if (type === 'set_city' && action.city) {
+          const resolved = await WeatherPollutionService.setCityByName(action.city);
+          await speak(spokenReply || (resolved ? `Location updated to ${resolved}, master.` : 'I could not locate that city, master.'));
+          return true;
+        }
+        if (type === 'set_theme' && action.tod) {
+          TimeThemeEngine.setOverride(action.tod);
+          await speak(spokenReply || `Applied ${action.tod} theme, master.`);
+          return true;
+        }
+        return false;
+      }
+
+      async function processUserCommand(query) {
+        const lower = query.toLowerCase();
+        const st = ApolloStore.get();
+
+        if (/^(sleep|go to sleep|deep sleep|goodnight|good night|lights out)$/.test(lower)) {
+          await enterDeepSleep(false);
+          return;
+        }
+
+        // Close YouTube / Return to Flip Clock Standby
+        if (/\b(close|stop|exit|quit)\s+(youtube|video|stream|player)\b|\b(go back|original form|back to clock)\b/.test(lower)) {
+          YouTubeStreamer.close(true);
+          return;
+        }
+
+        if (/^(thanks|thank you|that's all|thats all|standby|dismiss|never mind|stop)$/.test(lower)) {
+          if (st.youtube.active) { YouTubeStreamer.close(true); return; }
+          await speak('Very well, master.', { enterFollowUp: false });
+          returnToIdle();
+          return;
+        }
+
+        // Direct YouTube / Music Stream Command (zero-latency fast path)
+        const ytDirect = query.match(/(?:stream|watch|open|play)\s+(.+?)\s+(?:on\s+)?youtube(?:\s+music)?$/i)
+          || query.match(/(?:youtube|stream)\s+(?:me\s+)?(.+)/i);
+        if (ytDirect && ytDirect[1] && !/^(close|stop|exit|pause|resume)$/i.test(ytDirect[1].trim())) {
+          await YouTubeStreamer.playByQuery(ytDirect[1].trim());
+          return;
+        }
+
+        // Direct Pomodoro Fast Path
+        if (/stop pomodoro|cancel pomodoro|end pomodoro/.test(lower)) {
+          await executeAction({ type: 'stop_pomodoro' });
+          return;
+        }
+        if (/skip (?:pomodoro|break|phase)/.test(lower) && st.pomodoro.active) {
+          PomodoroEngine.skipPhase();
+          CardRenderer.show({ type: 'pomodoro' });
+          await speak(`Moved to ${st.pomodoro.phase} phase, master.`);
+          return;
+        }
+        if (/pomodoro/.test(lower)) {
+          const nums = lower.match(/\d+/g)?.map(Number) || [];
+          const focusMin = nums[0] || 25;
+          const breakMin = nums[1] || 5;
+          const cycles = nums[2] || 4;
+          await executeAction({ type: 'start_pomodoro', focus_minutes: focusMin, break_minutes: breakMin, cycles });
+          return;
+        }
+
+        // Circadian Theme Voice Controls
+        if (/night mode|late night/.test(lower)) {
+          await executeAction({ type: 'set_theme', tod: 'night' }, 'Switching to late night calibration, master.');
+          return;
+        }
+        if (/auto theme|automatic theme|day mode/.test(lower)) {
+          await executeAction({ type: 'set_theme', tod: 'auto' }, 'Restored automatic circadian lighting, master.');
+          return;
+        }
+        const todMatch = lower.match(/\b(dawn|morning|afternoon|evening)\s+theme\b/);
+        if (todMatch) {
+          await executeAction({ type: 'set_theme', tod: todMatch[1] });
+          return;
+        }
+
+        // Music Mode & LRCLIB Voice Triggers
+        if (/exit music|stop music mode/.test(lower)) {
+          returnToIdle();
+          return;
+        }
+        const lyricsMatch = query.match(/(?:lyrics for|play lyrics for|music mode for)\s+(.+)/i);
+        if (lyricsMatch) {
+          MusicModeRenderer.openWithSong(lyricsMatch[1].trim());
+          return;
+        }
+        if (/music mode/.test(lower)) {
+          MusicModeRenderer.openAmbient();
+          return;
+        }
+
+        // City update
+        const cityMatch = query.match(/set city to\s+([a-z\s]+)/i);
+        if (cityMatch) {
+          showThinking('Updating location…');
+          const resolved = await WeatherPollutionService.setCityByName(cityMatch[1].trim());
+          hideThinking();
+          if (resolved) await speak(`Location updated to ${resolved}, master.`);
+          else await speak('I could not locate that city, master.');
+          return;
+        }
+
+        // Weather & Air Quality / Pollution
+        if (/weather|temperature|forecast|rain|air quality|aqi|pollution|smog|pm2/.test(lower)) {
+          showThinking('Checking air quality…');
+          await WeatherPollutionService.fetchAll();
+          hideThinking();
+          const w = st.weather;
+          const a = st.air;
+          CardRenderer.show({ type: 'weather' });
+          if (w && a?.naqi) {
+            const summary = `It is ${Math.round(w.temp)} degrees and ${w.condition.toLowerCase()} in ${st.config.city}. Indian A Q I is ${a.naqi.value}, ${a.naqi.category.toLowerCase()}. ${a.naqi.advice}`;
+            await speak(summary);
+          } else {
+            await speak('Weather data is still loading, master.');
+          }
+          return;
+        }
+
+        // Countdown Timer
+        const timerMatch = lower.match(/(?:set|start)?\s*(?:a\s+)?(\d+)\s*(minute|min|second|sec|hour|hr)s?\s*timer/);
+        if (timerMatch) {
+          const n = parseInt(timerMatch[1], 10);
+          const unit = timerMatch[2];
+          const sec = unit.startsWith('h') ? n * 3600 : (unit.startsWith('m') ? n * 60 : n);
+          await executeAction(
+            { type: 'set_timer', seconds: sec, label: `${n} ${unit.startsWith('h') ? 'Hour' : unit.startsWith('m') ? 'Minute' : 'Second'} Timer` },
+            `Timer set for ${n} ${unit.startsWith('h') ? 'hours' : unit.startsWith('m') ? 'minutes' : 'seconds'}, master.`
+          );
+          return;
+        }
+
+        // Add To-Do Task
+        const taskMatch = query.match(/(?:add task|add to[- ]?do|remind me to do)\s+(.+)/i);
+        if (taskMatch) {
+          await executeAction({ type: 'add_task', text: taskMatch[1].trim() });
+          return;
+        }
+
+        if (/show tasks|my tasks|to[- ]?do list/.test(lower)) {
+          await executeAction({ type: 'show_tasks' });
+          return;
+        }
+
+        // Relative or Clock-Time Reminder ("remind me in 15 minutes to..." or "remind me at 7:30 pm to...")
+        const relRem = query.match(/remind me in\s+(\d+)\s*(minute|min|hour|hr)s?\s+(?:to\s+)?(.+)/i);
+        if (relRem) {
+          const mins = parseInt(relRem[1], 10) * (relRem[2].toLowerCase().startsWith('h') ? 60 : 1);
+          await executeAction({ type: 'set_reminder', in_minutes: mins, text: relRem[3].trim() });
+          return;
+        }
+        const remMatch = query.match(/remind me (?:at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s+)?(?:to\s+)?(.+)/i);
+        if (remMatch && /remind/.test(lower)) {
+          await executeAction({ type: 'set_reminder', time: remMatch[1] || '', text: remMatch[2].trim() });
+          return;
+        }
+
+        // Autonomous Programmable Cloud AI Brain (Gemini 3.8 Flash -> Groq Backup)
+        showThinking('Thinking…');
+        const aiResult = await askCloudBrain(query);
+        hideThinking();
+
+        if (aiResult.action && aiResult.action.type && aiResult.action.type !== 'none') {
+          const handled = await executeAction(aiResult.action, aiResult.speak);
+          if (handled) return;
+        }
+
+        CardRenderer.show({ type: 'summary', data: { title: query, body: aiResult.speak } });
+        await speak(aiResult.speak);
+      }
+
+      function showThinking(label) {
+        ApolloStore.setMode('THINKING');
+        UIMotion.syncTargets();
+        clearTimeout(thinkingPillTimer);
+        $('status-pill-text').textContent = label || 'Thinking…';
+        thinkingPillTimer = setTimeout(() => {
+          if (ApolloStore.get().mode === 'THINKING') $('status-pill').classList.add('visible');
+        }, 900);
+      }
+
+      function hideThinking() {
+        clearTimeout(thinkingPillTimer);
+        $('status-pill').classList.remove('visible');
+      }
+
+      function parseStructuredAI(raw) {
+        const cleaned = String(raw || '').trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+        try {
+          const parsed = JSON.parse(cleaned);
+          return {
+            speak: sanitizeSpeechText(parsed.speak || parsed.reply || ''),
+            action: parsed.action && typeof parsed.action === 'object' ? parsed.action : { type: 'none' }
+          };
+        } catch (_) {
+          return { speak: sanitizeSpeechText(cleaned), action: { type: 'none' } };
+        }
+      }
+
+      async function askCloudBrain(prompt) {
+        const st = ApolloStore.get();
+        const nowStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        const sys = `You are Apollo, a calm, articulate, quietly authoritative personal desk assistant modeled after the Greek god Apollo. Address the user as "master" sparingly and naturally.
+Always respond with STRICT JSON only in this exact schema:
+{"speak":"1-2 natural spoken sentences max, no markdown","action":{"type":"none"}}
+
+You can autonomously control the desk hardware by choosing one of these action objects when the user's intent matches:
+- {"type":"set_reminder","text":"...","time":"7:30 PM","in_minutes":0}
+- {"type":"set_timer","seconds":600,"label":"Tea Timer"}
+- {"type":"start_pomodoro","focus_minutes":25,"break_minutes":5,"cycles":4,"label":"Deep Work"}
+- {"type":"stop_pomodoro"}
+- {"type":"add_task","text":"..."}
+- {"type":"complete_task","query":"keyword"}
+- {"type":"show_tasks"}
+- {"type":"play_youtube","query":"song or video search query"}
+- {"type":"close_youtube"}
+- {"type":"open_music_lyrics","song":"song name"}
+- {"type":"show_weather"}
+- {"type":"set_city","city":"City Name"}
+- {"type":"set_theme","tod":"auto|dawn|morning|afternoon|evening|night"}
+- {"type":"deep_sleep"}
+- {"type":"standby"}
+- {"type":"none"}
+
+Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? Math.round(st.weather.temp) + 'C ' + st.weather.condition : 'unknown'}, Indian AQI ${st.air?.naqi?.value ?? 'unknown'}, Pomodoro active: ${st.pomodoro.active}, YouTube open: ${st.youtube.active}.`;
+
+        if (st.config.geminiKey) {
+          for (const model of ['gemini-3.8-flash', 'gemini-2.5-flash']) {
+            try {
+              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.config.geminiKey },
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: sys }] },
+                  contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                  generationConfig: {
+                    maxOutputTokens: 220,
+                    temperature: 0.45,
+                    responseMimeType: 'application/json'
+                  }
+                })
+              });
+              if (res.ok) {
+                const j = await res.json();
+                const out = j?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (out) return parseStructuredAI(out);
+              }
+            } catch (_) {}
+          }
+        }
+
+        if (st.config.groqKey) {
+          try {
+            const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${st.config.groqKey}` },
+              body: JSON.stringify({
+                model: 'llama-3.3-70b-versatile',
+                response_format: { type: 'json_object' },
+                messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }],
+                max_tokens: 200
+              })
+            });
+            if (res.ok) {
+              const j = await res.json();
+              const out = j?.choices?.[0]?.message?.content;
+              if (out) return parseStructuredAI(out);
+            }
+          } catch (_) {}
+        }
+
+        return {
+          speak: 'Please connect a free Gemini or Groq API key via the URL hash or clipboard import in diagnostics, master.',
+          action: { type: 'none' }
+        };
+      }
+
+      function toggleMute() {
+        const st = ApolloStore.get();
+        st.isMuted = !st.isMuted;
+        $('presence-dot').classList.toggle('muted', st.isMuted);
+        $('presence-label').textContent = st.isMuted ? 'MIC MUTED' : 'APOLLO READY';
+        $('btn-mute-mic').textContent = st.isMuted ? 'Unmute Mic' : 'Mute Mic';
+        if (st.isMuted) {
+          safeStopRecognition();
+        } else {
+          recognitionBlocked = false;
+          safeStartRecognition();
+        }
+      }
+
+      function init() {
+        preloadLocalWakeClip();
+        safeStartRecognition();
+      }
+
+      return {
+        init, speak, summonApollo, returnToIdle, enterDeepSleep, wakeFromDeepSleep, toggleMute,
+        stopAudioPlayback, enterFollowUpWindow, ensureMicAmplitude,
+        invalidateWakeCache() { if (!wakeClipSourceLabel) wakeClipBuffer = null; }
+      };
+    })();
+
+    /* =========================================================================
+       MODULE 9: TIMER, POMODORO ENGINE, REMINDERS, WHISPER RAIL & ONE-CARD SYSTEM
+       ========================================================================= */
+    let timerInterval = null;
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function syncMiniChip() {
+      const st = ApolloStore.get();
+      const chip = $('mini-timer-chip');
+      if (st.pomodoro.active) {
+        chip.classList.add('visible');
+        const tag = st.pomodoro.phase === 'focus' ? 'FOCUS' : 'BREAK';
+        $('mini-timer-val').textContent = `${tag} ${formatMMSS(st.pomodoro.remainSec)}`;
+      } else if (st.timer.active) {
+        chip.classList.add('visible');
+        $('mini-timer-val').textContent = formatMMSS(st.timer.remainSec);
+      } else {
+        chip.classList.remove('visible');
+      }
+    }
+
+    function startTimer(totalSec, label) {
+      const t = ApolloStore.get().timer;
+      t.active = true; t.totalSec = totalSec; t.remainSec = totalSec; t.paused = false; t.label = label || 'Focus Timer';
+      syncMiniChip();
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (!t.active || t.paused) return;
+        t.remainSec--;
+        syncMiniChip();
+        const liveEl = $('card-timer-val');
+        if (liveEl) liveEl.textContent = formatMMSS(t.remainSec);
+        if (t.remainSec <= 0) {
+          t.active = false;
+          clearInterval(timerInterval);
+          syncMiniChip();
+          VoiceEngine.speak(`${t.label} is complete, master.`);
+        }
+      }, 1000);
+    }
+
+    const PomodoroEngine = (() => {
+      let interval = null;
+
+      function start(focusMin = 25, breakMin = 5, totalCycles = 4, label = 'Pomodoro Focus') {
+        const p = ApolloStore.get().pomodoro;
+        p.active = true;
+        p.phase = 'focus';
+        p.cycle = 1;
+        p.totalCycles = totalCycles;
+        p.focusSec = focusMin * 60;
+        p.breakSec = breakMin * 60;
+        p.longBreakSec = Math.max(breakMin * 3, 15) * 60;
+        p.remainSec = p.focusSec;
+        p.paused = false;
+        p.label = label;
+        syncMiniChip();
+        clearInterval(interval);
+        interval = setInterval(tick, 1000);
+      }
+
+      function tick() {
+        const st = ApolloStore.get();
+        const p = st.pomodoro;
+        if (!p.active || p.paused) return;
+        p.remainSec--;
+        syncMiniChip();
+        const liveEl = $('card-pomo-val');
+        if (liveEl) liveEl.textContent = formatMMSS(p.remainSec);
+        if (p.remainSec <= 0) advancePhase(true);
+      }
+
+      function advancePhase(announce = false) {
+        const st = ApolloStore.get();
+        const p = st.pomodoro;
+        if (p.phase === 'focus') {
+          if (p.cycle >= p.totalCycles) {
+            stop();
+            if (announce) VoiceEngine.speak('All Pomodoro rounds complete, master. Excellent focus.');
+            return;
+          }
+          p.phase = 'break';
+          p.remainSec = p.breakSec;
+          syncMiniChip();
+          if (st.activeCard?.type === 'pomodoro') CardRenderer.render(st.activeCard);
+          if (announce) {
+            if (st.mode === 'AMBIENT_IDLE') CardRenderer.show({ type: 'pomodoro' });
+            VoiceEngine.speak(`Focus round ${p.cycle} complete, master. Take a ${Math.round(p.breakSec / 60)} minute break.`);
+          }
+        } else {
+          p.cycle++;
+          p.phase = 'focus';
+          p.remainSec = p.focusSec;
+          syncMiniChip();
+          if (st.activeCard?.type === 'pomodoro') CardRenderer.render(st.activeCard);
+          if (announce) {
+            if (st.mode === 'AMBIENT_IDLE') CardRenderer.show({ type: 'pomodoro' });
+            VoiceEngine.speak(`Break finished, master. Beginning focus round ${p.cycle} of ${p.totalCycles}.`);
+          }
+        }
+      }
+
+      function togglePause() {
+        const p = ApolloStore.get().pomodoro;
+        p.paused = !p.paused;
+        return p.paused;
+      }
+
+      function skipPhase() { advancePhase(false); }
+
+      function stop() {
+        const p = ApolloStore.get().pomodoro;
+        p.active = false;
+        p.paused = false;
+        clearInterval(interval);
+        interval = null;
+        syncMiniChip();
+      }
+
+      return { start, togglePause, skipPhase, stop };
+    })();
+
+    /* =========================================================================
+       MODULE 9B: VOICE-DRIVEN YOUTUBE STREAMER (FREE, ZERO-TYPING, CLEAN CLOSE)
+       ========================================================================= */
+    const YouTubeStreamer = (() => {
+      // Instant zero-latency curated stream catalog for common desk/music requests
+      const CURATED = [
+        { rx: /\b(lofi|lo-fi|lo fi|beats to relax|study beats)\b/i, id: 'jfKfPfyJRdk', title: 'Lofi Girl — Beats to Relax / Study' },
+        { rx: /\b(synthwave|retrowave|chillwave|cyberpunk)\b/i, id: '4xDzrJKXOOY', title: 'Synthwave Radio — Chill Beats' },
+        { rx: /\b(rain|thunder|storm|rainfall)\b/i, id: 'mPZkdNFkNps', title: 'Gentle Rain & Soft Thunder Ambience' },
+        { rx: /\b(piano|peaceful piano|soft piano)\b/i, id: '77ZozI0rw7w', title: 'Peaceful Ambient Piano' },
+        { rx: /\b(jazz|coffee shop|cafe jazz)\b/i, id: 'Dx5qFachd3A', title: 'Warm Coffee Shop Jazz' },
+        { rx: /\b(classical|mozart|beethoven|chopin|bach)\b/i, id: 'mIYzp5rcTvU', title: 'Classical Music for Deep Focus' },
+        { rx: /\b(ambient|space music|focus music|deep focus)\b/i, id: 'lTRiuFIWV54', title: 'Deep Focus Ambient Soundscape' }
+      ];
+
+      function sendYTCommand(func) {
+        const iframe = $('yt-iframe');
+        if (!iframe || !iframe.contentWindow) return;
+        try {
+          iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: '' }), '*');
+        } catch (_) {}
+      }
+
+      async function resolveVideoId(query) {
+        // 1. Direct YouTube URL or 11-char ID
+        const directMatch = String(query).match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
+        if (directMatch) return { id: directMatch[1], title: query };
+
+        // 2. Instant curated ambient / music catalog
+        for (const item of CURATED) {
+          if (item.rx.test(query)) return { id: item.id, title: item.title };
+        }
+
+        // 3. Free Gemini Google Search Grounding (if Gemini API key is saved)
+        const apiKey = ApolloStore.get().config.geminiKey;
+        if (apiKey) {
+          try {
+            const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: `Find the official YouTube video URL for: "${query}". Reply ONLY with the single YouTube watch URL (https://www.youtube.com/watch?v=...).` }] }],
+                tools: [{ google_search: {} }],
+                generationConfig: { maxOutputTokens: 120, temperature: 0.1 }
+              })
+            });
+            if (res.ok) {
+              const j = await res.json();
+              const rawText = JSON.stringify(j);
+              const m = rawText.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+              if (m) return { id: m[1], title: query };
+            }
+          } catch (_) {}
+        }
+
+        // 4. Keyless public Piped YouTube search fallback
+        for (const host of ['https://pipedapi.kavin.rocks', 'https://pipedapi.adminforge.de']) {
+          try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 3200);
+            const r = await fetch(`${host}/search?q=${encodeURIComponent(query)}&filter=videos`, { signal: ctrl.signal });
+            clearTimeout(t);
+            if (r.ok) {
+              const d = await r.json();
+              const hit = (d.items || []).find((x) => x.url && /v=([A-Za-z0-9_-]{11})/.test(x.url));
+              if (hit) {
+                const id = hit.url.match(/v=([A-Za-z0-9_-]{11})/)[1];
+                return { id, title: hit.title || query };
+              }
+            }
+          } catch (_) {}
+        }
+
+        // 5. Guaranteed YouTube search-playlist embed fallback
+        return { id: '', title: query };
+      }
+
+      async function playByQuery(query, explicitId = '') {
+        const st = ApolloStore.get();
+        VoiceEngine.stopAudioPlayback();
+        $('yt-title').textContent = query;
+        $('yt-kicker').textContent = 'YOUTUBE STREAM · SAY "APOLLO, CLOSE YOUTUBE"';
+        $('yt-stage').innerHTML = '<div class="yt-status-msg mono">Resolving YouTube stream…</div>';
+
+        st.youtube.active = true;
+        st.youtube.paused = false;
+        $('btn-yt-pause').textContent = 'Pause';
+        ApolloStore.setMode('YOUTUBE_MODE');
+        UIMotion.syncTargets();
+
+        const resolved = explicitId
+          ? { id: explicitId, title: query }
+          : await resolveVideoId(query);
+
+        // Guard in case user closed YouTube while it was resolving
+        if (ApolloStore.get().mode !== 'YOUTUBE_MODE') return;
+
+        st.youtube.videoId = resolved.id;
+        st.youtube.title = resolved.title;
+        $('yt-title').textContent = resolved.title;
+
+        const src = resolved.id
+          ? `https://www.youtube.com/embed/${encodeURIComponent(resolved.id)}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`
+          : `https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(query)}&autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`;
+
+        $('yt-stage').innerHTML = `<iframe id="yt-iframe" src="${src}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+      }
+
+      function setPaused(flag) {
+        const st = ApolloStore.get();
+        st.youtube.paused = Boolean(flag);
+        sendYTCommand(st.youtube.paused ? 'pauseVideo' : 'playVideo');
+        $('btn-yt-pause').textContent = st.youtube.paused ? 'Resume' : 'Pause';
+      }
+
+      function close(returnStandby = true) {
+        const st = ApolloStore.get();
+        const iframe = $('yt-iframe');
+        if (iframe) {
+          try { iframe.src = 'about:blank'; } catch (_) {}
+        }
+        $('yt-stage').innerHTML = '';
+        st.youtube.active = false;
+        st.youtube.videoId = '';
+        st.youtube.paused = false;
+        if (returnStandby) {
+          VoiceEngine.returnToIdle();
+          showToast('YouTube closed — back to Standby');
+        }
+      }
+
+      return { playByQuery, setPaused, close };
+    })();
+
+    function checkReminders(now) {
+      const st = ApolloStore.get();
+      const nowMs = now.getTime();
+      const hhmm24 = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      let changed = false;
+      for (const r of st.reminders) {
+        const dueTriggered = (typeof r.dueAt === 'number' && r.dueAt > 0 && nowMs >= r.dueAt);
+        const legacyTriggered = (!r.dueAt && r.time === hhmm24);
+        if (!r.fired && (dueTriggered || legacyTriggered)) {
+          r.fired = true; changed = true;
+          if (st.mode === 'DEEP_SLEEP') VoiceEngine.wakeFromDeepSleep(true);
+          if (st.mode === 'YOUTUBE_MODE') YouTubeStreamer.setPaused(true);
+          CardRenderer.show({ type: 'reminder', data: r });
+          VoiceEngine.speak(`Reminder, master: ${r.text}.`);
+        }
+      }
+      if (changed) ApolloStore.saveReminders();
+    }
+
+    function renderWhisperRail() {
+      const st = ApolloStore.get();
+      const nextRem = st.reminders.find((r) => !r.fired);
+      const pendingTasks = st.tasks.filter((t) => !t.done).slice(0, 2);
+
+      const remSlot = $('whisper-alarm-slot');
+      const taskSlot = $('whisper-tasks-slot');
+
+      if (nextRem) {
+        remSlot.classList.remove('hidden-slot');
+        $('whisper-alarm-kicker').textContent = `NEXT REMINDER · ${nextRem.time}`;
+        $('whisper-alarm-text').textContent = nextRem.text;
+      } else {
+        remSlot.classList.add('hidden-slot');
+      }
+
+      if (pendingTasks.length > 0) {
+        taskSlot.classList.remove('hidden-slot');
+        $('whisper-task-1').innerHTML = `<span class="task-bullet-micro"></span><span>${pendingTasks[0].text}</span>`;
+        if (pendingTasks[1]) {
+          $('whisper-task-2').innerHTML = `<span class="task-bullet-micro"></span><span>${pendingTasks[1].text}</span>`;
+          $('whisper-task-2').style.display = 'inline-flex';
+        } else {
+          $('whisper-task-2').style.display = 'none';
+        }
+      } else {
+        taskSlot.classList.add('hidden-slot');
+      }
+
+      $('whisper-rail').classList.toggle('empty', !nextRem && pendingTasks.length === 0);
+    }
+
+    const CardRenderer = (() => {
+      function show(card) {
+        ApolloStore.get().activeCard = card;
+        render(card);
+        UIMotion.syncTargets();
+      }
+
+      function render(card) {
+        const mount = $('card-mount');
+        if (!card) { mount.innerHTML = ''; return; }
+        const st = ApolloStore.get();
+
+        if (card.type === 'weather') {
+          const w = st.weather || { temp: 27, feelsLike: 28, humidity: 42, wind: 9, rainProb: 10, uvMax: 6, condition: 'Clear', hi: 32, lo: 19 };
+          const a = st.air || { pm2_5: 44, pm10: 88, nitrogen_dioxide: 22, ozone: 38, naqi: { value: 92, category: 'Satisfactory', color: '#9CD068', advice: 'Air quality is comfortable.' } };
+          const pct = Math.min(100, Math.max(4, Math.round((a.naqi.value / 500) * 100)));
+          mount.innerHTML = `
+            <div class="apollo-card">
+              <div class="card-header stagger-item stagger-1">
+                <div class="card-kicker mono"><span class="dot"></span><span>${st.config.city} · WEATHER &amp; AIR QUALITY</span></div>
+                <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
+              </div>
+              <div class="card-hero-row stagger-item stagger-2">
+                <div class="card-hero-left">
+                  <div class="card-wx-svg">${WeatherPollutionService.iconSVG(WeatherPollutionService.resolveSkyType())}</div>
+                  <div class="card-big-num tabular">${Math.round(w.temp)}°</div>
+                  <div class="card-sub-col">
+                    <div class="card-title">${w.condition}</div>
+                    <div class="card-subtitle mono">H ${Math.round(w.hi)}° · L ${Math.round(w.lo)}° · Feels ${Math.round(w.feelsLike)}°</div>
+                  </div>
+                </div>
+              </div>
+              <div class="metrics-grid stagger-item stagger-3">
+                <div class="metric-cell"><span class="metric-label mono">Humidity</span><span class="metric-val mono">${Math.round(w.humidity)}%</span></div>
+                <div class="metric-cell"><span class="metric-label mono">Wind</span><span class="metric-val mono">${Math.round(w.wind)} km/h</span></div>
+                <div class="metric-cell"><span class="metric-label mono">Rain</span><span class="metric-val mono">${Math.round(w.rainProb)}%</span></div>
+                <div class="metric-cell"><span class="metric-label mono">UV Max</span><span class="metric-val mono">${Math.round(w.uvMax)}</span></div>
+              </div>
+              <div class="aqi-panel stagger-item stagger-4">
+                <div class="aqi-top-row">
+                  <span class="mono" style="font-size:12px;color:${a.naqi.color};font-weight:500;">INDIAN CPCB AQI ${a.naqi.value} · ${a.naqi.category.toUpperCase()}</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-secondary);">US AQI ${a.us_aqi ?? '--'}</span>
+                </div>
+                <div class="aqi-bar-track"><div class="aqi-bar-fill" style="width:${pct}%;background:${a.naqi.color};"></div></div>
+                <div class="pollutant-row mono">
+                  <div class="pollutant-chip"><span>PM2.5</span><strong>${Math.round(a.pm2_5 ?? 0)} µg</strong></div>
+                  <div class="pollutant-chip"><span>PM10</span><strong>${Math.round(a.pm10 ?? 0)} µg</strong></div>
+                  <div class="pollutant-chip"><span>NO₂</span><strong>${Math.round(a.nitrogen_dioxide ?? 0)} µg</strong></div>
+                  <div class="pollutant-chip"><span>O₃</span><strong>${Math.round(a.ozone ?? 0)} µg</strong></div>
+                </div>
+              </div>
+            </div>`;
+        } else if (card.type === 'timer') {
+          const t = st.timer;
+          mount.innerHTML = `
+            <div class="apollo-card">
+              <div class="card-header stagger-item stagger-1">
+                <div class="card-kicker mono"><span class="dot pulse"></span><span>${t.label}</span></div>
+                <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
+              </div>
+              <div class="card-big-num mono stagger-item stagger-2" id="card-timer-val" style="font-size:84px;">${formatMMSS(t.remainSec)}</div>
+              <div class="card-actions stagger-item stagger-3">
+                <button class="hw-btn accent" id="btn-timer-toggle" type="button">${t.paused ? 'Resume' : 'Pause'}</button>
+                <button class="hw-btn danger" id="btn-timer-cancel" type="button">Cancel Timer</button>
+              </div>
+            </div>`;
+          $('btn-timer-toggle').onclick = () => {
+            t.paused = !t.paused;
+            $('btn-timer-toggle').textContent = t.paused ? 'Resume' : 'Pause';
+          };
+          $('btn-timer-cancel').onclick = () => {
+            t.active = false; clearInterval(timerInterval);
+            syncMiniChip();
+            VoiceEngine.returnToIdle();
+          };
+        } else if (card.type === 'pomodoro') {
+          const p = st.pomodoro;
+          const dots = Array.from({ length: p.totalCycles }, (_, i) => {
+            const cls = i + 1 < p.cycle ? 'done' : (i + 1 === p.cycle ? 'current' : '');
+            return `<span class="pomo-dot ${cls}"></span>`;
+          }).join('');
+          mount.innerHTML = `
+            <div class="apollo-card">
+              <div class="card-header stagger-item stagger-1">
+                <div class="card-kicker mono"><span class="dot pulse"></span><span>${p.phase === 'focus' ? 'POMODORO FOCUS' : 'REST BREAK'} · ROUND ${p.cycle}/${p.totalCycles}</span></div>
+                <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
+              </div>
+              <div class="card-big-num mono stagger-item stagger-2" id="card-pomo-val" style="font-size:84px;">${formatMMSS(p.remainSec)}</div>
+              <div class="pomo-dots stagger-item stagger-2">${dots}</div>
+              <div class="card-actions stagger-item stagger-3">
+                <button class="hw-btn accent" id="btn-pomo-toggle" type="button">${p.paused ? 'Resume' : 'Pause'}</button>
+                <button class="hw-btn" id="btn-pomo-skip" type="button">Skip Phase</button>
+                <button class="hw-btn danger" id="btn-pomo-stop" type="button">Stop</button>
+              </div>
+            </div>`;
+          $('btn-pomo-toggle').onclick = () => {
+            const isPaused = PomodoroEngine.togglePause();
+            $('btn-pomo-toggle').textContent = isPaused ? 'Resume' : 'Pause';
+          };
+          $('btn-pomo-skip').onclick = () => {
+            PomodoroEngine.skipPhase();
+            render(card);
+          };
+          $('btn-pomo-stop').onclick = () => {
+            PomodoroEngine.stop();
+            VoiceEngine.returnToIdle();
+          };
+        } else if (card.type === 'tasks') {
+          const items = st.tasks.slice(0, 5);
+          mount.innerHTML = `
+            <div class="apollo-card">
+              <div class="card-header stagger-item stagger-1">
+                <div class="card-kicker mono"><span class="dot"></span><span>VOICE FOCUS LIST</span></div>
+                <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
+              </div>
+              <div class="card-list stagger-item stagger-2">
+                ${items.length ? items.map((item) => `
+                  <div class="card-list-row ${item.done ? 'done' : ''}" data-task-id="${item.id}">
+                    <span>${item.text}</span>
+                    <span class="mono" style="font-size:11px;color:var(--ink-secondary);">${item.done ? 'DONE' : 'TAP TO CHECK'}</span>
+                  </div>`).join('') : '<div class="card-subtitle">No tasks yet. Say "Apollo, add task..."</div>'}
+              </div>
+            </div>`;
+          mount.querySelectorAll('[data-task-id]').forEach((row) => {
+            row.onclick = () => {
+              const id = Number(row.dataset.taskId);
+              const found = st.tasks.find((x) => x.id === id);
+              if (found) { found.done = !found.done; ApolloStore.saveTasks(); render(card); }
+            };
+          });
+        } else if (card.type === 'reminder') {
+          const d = card.data || { time: 'Upcoming', text: 'Reminder' };
+          mount.innerHTML = `
+            <div class="apollo-card">
+              <div class="card-header stagger-item stagger-1">
+                <div class="card-kicker mono"><span class="dot pulse"></span><span>REMINDER · ${d.time}</span></div>
+                <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
+              </div>
+              <div class="card-title stagger-item stagger-2">${d.text}</div>
+            </div>`;
+        } else {
+          const d = card.data || { title: 'Apollo', body: '' };
+          mount.innerHTML = `
+            <div class="apollo-card">
+              <div class="card-header stagger-item stagger-1">
+                <div class="card-kicker mono"><span class="dot"></span><span>APOLLO RESPONSE</span></div>
+                <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
+              </div>
+              <div class="card-subtitle stagger-item stagger-2">${d.title}</div>
+              <div class="card-body-text stagger-item stagger-3">${d.body}</div>
+            </div>`;
+        }
+
+        const dismissBtn = $('btn-card-dismiss');
+        if (dismissBtn) dismissBtn.onclick = () => VoiceEngine.returnToIdle();
+      }
+
+      return { show, render };
+    })();
+
+    /* =========================================================================
+       MODULE 10: VOICE-DRIVEN MUSIC MODE (LRCLIB + ROOM MIC BEAT SYNC)
+       ========================================================================= */
+    const MusicModeRenderer = (() => {
+      let lines = [];
+      let startMs = 0;
+      let offsetMs = 0;
+      let paused = false;
+      let pausedAt = 0;
+      let ticker = null;
+
+      function parseLRC(lrc) {
+        const out = [];
+        for (const raw of String(lrc || '').split('\n')) {
+          const m = raw.match(/\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/);
+          if (m && m[3].trim()) {
+            out.push({ ms: (parseInt(m[1], 10) * 60 + parseFloat(m[2])) * 1000, text: m[3].trim() });
+          }
+        }
+        return out.sort((a, b) => a.ms - b.ms);
+      }
+
+      function tick() {
+        if (!lines.length || paused) return;
+        const elapsed = performance.now() - startMs + offsetMs;
+        let idx = 0;
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i].ms <= elapsed) idx = i; else break;
+        }
+        $('lyric-prev').textContent = lines[idx - 1]?.text || '';
+        $('lyric-curr').textContent = lines[idx]?.text || '';
+        $('lyric-next').textContent = lines[idx + 1]?.text || '';
+      }
+
+      function enterMode() {
+        VoiceEngine.ensureMicAmplitude();
+        ApolloStore.setMode('MUSIC_MODE');
+        UIMotion.syncTargets();
+        clearInterval(ticker);
+        ticker = setInterval(tick, 180);
+      }
+
+      function openAmbient() {
+        lines = [];
+        $('music-title').textContent = 'Ambient Room Beat Sync';
+        $('music-artist').textContent = 'Say "Apollo, lyrics for [song]" to load synchronized lyrics';
+        $('lyric-prev').textContent = '';
+        $('lyric-curr').textContent = 'Syncing to room rhythm…';
+        $('lyric-next').textContent = '';
+        enterMode();
+      }
+
+      async function openWithSong(query) {
+        $('music-title').textContent = query;
+        $('music-artist').textContent = 'Fetching synchronized lyrics via LRCLIB…';
+        $('lyric-prev').textContent = '';
+        $('lyric-curr').textContent = 'Loading lyrics…';
+        $('lyric-next').textContent = '';
+        enterMode();
+
+        try {
+          const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(query)}`);
+          const arr = await res.json();
+          const hit = Array.isArray(arr) ? (arr.find((x) => x.syncedLyrics) || arr[0]) : null;
+          if (hit) {
+            $('music-title').textContent = hit.trackName || query;
+            $('music-artist').textContent = hit.artistName || 'Unknown Artist';
+            if (hit.syncedLyrics) {
+              lines = parseLRC(hit.syncedLyrics);
+              startMs = performance.now();
+              offsetMs = 0;
+              paused = false;
+              tick();
+              return;
+            }
+          }
+          lines = [];
+          $('lyric-curr').textContent = 'No synced lyrics found — Room Beat Sync active';
+        } catch (_) {
+          $('lyric-curr').textContent = 'Offline — Room Beat Sync active';
+        }
+      }
+
+      function nudge(deltaMs) { offsetMs += deltaMs; showToast(`Lyric offset ${(offsetMs / 1000).toFixed(1)}s`); tick(); }
+      function togglePause() {
+        if (!paused) { paused = true; pausedAt = performance.now(); $('btn-lyric-toggle').textContent = 'Resume Scroll'; }
+        else { paused = false; startMs += (performance.now() - pausedAt); $('btn-lyric-toggle').textContent = 'Pause Scroll'; }
+      }
+
+      return { openAmbient, openWithSong, nudge, togglePause };
+    })();
+
+    /* =========================================================================
+       MODULE 11: HIDDEN DIAGNOSTIC DRAWER (LIVE TTS STATUS + TAP-ONLY CONTROLS)
+       ========================================================================= */
+    const DiagnosticDrawer = (() => {
+      let open = false;
+      let cornerTaps = 0;
+      let cornerReset = null;
+
+      function setOpen(flag) {
+        open = flag;
+        $('diag-backdrop').classList.toggle('open', open);
+        $('diag-drawer').classList.toggle('open', open);
+        if (open) syncUI();
+      }
+
+      function syncUI() {
+        const st = ApolloStore.get();
+        const diag = st.ttsDiag;
+
+        // Live TTS Voice Status Box
+        const box = $('tts-status-box');
+        box.classList.remove('ok', 'warn', 'err');
+        box.classList.add(diag.level || 'warn');
+        $('tts-status-text').textContent = diag.statusLine;
+        $('tts-endpoint-meta').textContent =
+          `Endpoint: POST /v1beta/interactions · Voice: ${ConfigLoader.activeVoiceName(st.config)} · Key: ${ConfigLoader.maskKey(st.config.geminiKey)}`;
+        $('tts-attempt-log').textContent = diag.attemptLog;
+
+        // Voice chips
+        const curVoice = st.config.voiceId ? 'custom' : st.config.voicePreset;
+        $('diag-voice-grid').querySelectorAll('.diag-chip').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.voice === curVoice);
+        });
+        $('btn-voice-custom').textContent = st.config.voiceId
+          ? `Custom (${st.config.voiceId.slice(0, 10)}…)`
+          : 'Custom ID (None)';
+
+        // ToD chips
+        $('diag-tod-grid').querySelectorAll('.diag-chip').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.tod === (st.config.todOverride || 'auto'));
+        });
+
+        // Sky chips
+        $('diag-sky-grid').querySelectorAll('.diag-chip').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.sky === st.skyOverride);
+        });
+
+        $('btn-sim-audio').textContent = `Sim Audio: ${st.simAudio ? 'On' : 'Off'}`;
+        $('btn-sim-audio').classList.toggle('selected', st.simAudio);
+
+        $('btn-fk-bridge').textContent = `FK Sleep Dimmer: ${st.config.fkBridge ? 'On' : 'Off'}`;
+        $('btn-fk-bridge').classList.toggle('selected', st.config.fkBridge);
+      }
+
+      function init() {
+        // 5-tap secret top-right corner gesture
+        $('corner-secret-zone').addEventListener('click', (e) => {
+          e.stopPropagation();
+          cornerTaps++;
+          clearTimeout(cornerReset);
+          cornerReset = setTimeout(() => { cornerTaps = 0; }, 1600);
+          if (cornerTaps >= 5) { cornerTaps = 0; setOpen(!open); }
+        });
+
+        // Desktop 'D' hotkey
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'd' || e.key === 'D') setOpen(!open);
+          if (e.key === 'Escape' && open) setOpen(false);
+        });
+
+        $('btn-diag-close').onclick = () => setOpen(false);
+        $('diag-backdrop').onclick = () => setOpen(false);
+
+        // Live TTS Tests right inside the diagnostic drawer
+        $('btn-test-tts').onclick = () => {
+          VoiceEngine.speak('Apollo systems online. All instruments calibrated and ready, master.', { keepMode: true, hideTranscript: true, enterFollowUp: false });
+        };
+        $('btn-test-yes').onclick = () => {
+          VoiceEngine.invalidateWakeCache();
+          VoiceEngine.speak('Yes, master.', { isWakeAck: true, keepMode: true, hideTranscript: true, enterFollowUp: false });
+        };
+
+        $('btn-fk-bridge').onclick = () => {
+          const cfg = ApolloStore.get().config;
+          cfg.fkBridge = !cfg.fkBridge;
+          localStorage.setItem(LS.FK_BRIDGE, cfg.fkBridge ? '1' : '0');
+          syncUI();
+          showToast(`FreeKiosk Sleep Dimmer ${cfg.fkBridge ? 'On' : 'Off'}`);
+        };
+
+        $('btn-import-clip').onclick = async () => {
+          try {
+            const txt = await navigator.clipboard.readText();
+            const cfg = ApolloStore.get().config;
+            if (ConfigLoader.applyParamString(txt, cfg)) {
+              VoiceEngine.invalidateWakeCache();
+              WeatherPollutionService.fetchAll();
+              ApolloStore.setTTSDiag(
+                cfg.geminiKey ? 'warn' : 'err',
+                cfg.geminiKey
+                  ? `Voice: Key imported (${ConfigLoader.maskKey(cfg.geminiKey)}) — tap Test Gemini TTS`
+                  : 'Voice: Config imported (no Gemini key found)',
+                'Imported via Clipboard'
+              );
+              syncUI();
+              showToast('Config imported from clipboard');
+            } else {
+              showToast('Clipboard has no valid key or #key=... string');
+            }
+          } catch (_) {
+            showToast('Clipboard blocked — use URL #key=... once');
+          }
+        };
+
+        $('btn-clear-keys').onclick = () => {
+          localStorage.removeItem(LS.GEMINI_KEY);
+          localStorage.removeItem(LS.GROQ_KEY);
+          localStorage.removeItem(LS.VOICE_ID);
+          const cfg = ApolloStore.get().config;
+          cfg.geminiKey = ''; cfg.groqKey = ''; cfg.voiceId = '';
+          VoiceEngine.invalidateWakeCache();
+          ApolloStore.setTTSDiag('err', 'Voice: Saved keys cleared — will fall back to browser speechSynthesis', 'Keys cleared');
+          syncUI();
+          showToast('Saved keys cleared');
+        };
+
+        // Voice Preset selector
+        $('diag-voice-grid').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-voice]');
+          if (!btn) return;
+          const v = btn.dataset.voice;
+          const cfg = ApolloStore.get().config;
+          if (v === 'custom') {
+            if (!cfg.voiceId) { showToast('Set custom voice via #voice=voice_... or Clipboard'); return; }
+          } else {
+            cfg.voicePreset = v;
+            cfg.voiceId = '';
+            localStorage.setItem(LS.VOICE_PRESET, v);
+            localStorage.removeItem(LS.VOICE_ID);
+          }
+          VoiceEngine.invalidateWakeCache();
+          syncUI();
+          showToast(`Voice set to ${ConfigLoader.activeVoiceName(cfg)}`);
+        });
+
+        // Circadian Time-of-Day Theme preview
+        $('diag-tod-grid').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-tod]');
+          if (!btn) return;
+          TimeThemeEngine.setOverride(btn.dataset.tod);
+          syncUI();
+        });
+
+        // State Previews
+        document.querySelectorAll('[data-preview-state]').forEach((btn) => {
+          btn.onclick = () => {
+            const target = btn.dataset.previewState;
+            setOpen(false);
+            if (target === 'AMBIENT_IDLE') VoiceEngine.returnToIdle();
+            else if (target === 'DEEP_SLEEP') VoiceEngine.enterDeepSleep(true);
+            else if (target === 'MUSIC_MODE') MusicModeRenderer.openAmbient();
+            else {
+              ApolloStore.setMode(target);
+              $('transcript-line').textContent =
+                target === 'LISTENING' ? 'Apollo, how is the air quality today?'
+                : target === 'THINKING' ? 'Checking air quality…'
+                : target === 'FOLLOW_UP' ? 'Listening for follow-up…'
+                : 'It is 27 degrees and clear in Ahmedabad.';
+              $('status-pill').classList.toggle('visible', target === 'THINKING');
+              UIMotion.syncTargets();
+            }
+          };
+        });
+
+        $('btn-sim-audio').onclick = () => {
+          const st = ApolloStore.get();
+          st.simAudio = !st.simAudio;
+          syncUI();
+        };
+
+        $('btn-test-wx-card').onclick = () => {
+          setOpen(false);
+          ApolloStore.setMode('SPEAKING');
+          CardRenderer.show({ type: 'weather' });
+        };
+        $('btn-test-timer-card').onclick = () => {
+          setOpen(false);
+          startTimer(25 * 60, '25 Minute Focus');
+          ApolloStore.setMode('SPEAKING');
+          CardRenderer.show({ type: 'timer' });
+        };
+        $('btn-test-pomo-card').onclick = () => {
+          setOpen(false);
+          PomodoroEngine.start(25, 5, 4, 'Deep Work Pomodoro');
+          ApolloStore.setMode('SPEAKING');
+          CardRenderer.show({ type: 'pomodoro' });
+        };
+        $('btn-test-task-card').onclick = () => {
+          setOpen(false);
+          const st = ApolloStore.get();
+          if (!st.tasks.length) {
+            st.tasks.push({ id: 1, text: 'Review evening schedule', done: false });
+            st.tasks.push({ id: 2, text: 'Wind down before 11 PM', done: false });
+            ApolloStore.saveTasks();
+          }
+          ApolloStore.setMode('SPEAKING');
+          CardRenderer.show({ type: 'tasks' });
+        };
+        $('btn-test-youtube').onclick = () => {
+          setOpen(false);
+          YouTubeStreamer.playByQuery('lofi beats to relax study', 'jfKfPfyJRdk');
+        };
+
+        $('diag-sky-grid').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-sky]');
+          if (!btn) return;
+          ApolloStore.get().skyOverride = btn.dataset.sky;
+          WeatherPollutionService.renderWidget();
+          syncUI();
+        });
+
+        ApolloStore.subscribe((_, topic) => {
+          if (open && (topic === 'ttsDiag' || topic === 'tod')) syncUI();
+        });
+      }
+
+      return { init, syncUI };
+    })();
+
+    /* =========================================================================
+       MODULE 12: BOOTSTRAP & INTERACTION WIRING
+       ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      FlipClockRenderer.init();
+      WeatherPollutionService.init();
+      VoiceEngine.init();
+      DiagnosticDrawer.init();
+      renderWhisperRail();
+      ApolloStore.subscribe((_, topic) => {
+        if (topic === 'tasks' || topic === 'reminders') renderWhisperRail();
+      });
+
+      // Primary touch triggers (forgiving desk-distance targets)
+      $('clock-stage').onclick = () => VoiceEngine.summonApollo(true);
+      $('btn-wake-top').onclick = () => VoiceEngine.summonApollo(true);
+      $('weather-widget').onclick = (e) => {
+        e.stopPropagation();
+        ApolloStore.setMode('SPEAKING');
+        CardRenderer.show({ type: 'weather' });
+      };
+      $('mini-timer-chip').onclick = (e) => {
+        e.stopPropagation();
+        ApolloStore.setMode('SPEAKING');
+        CardRenderer.show({ type: ApolloStore.get().pomodoro.active ? 'pomodoro' : 'timer' });
+      };
+      $('whisper-tasks-slot').onclick = () => {
+        ApolloStore.setMode('SPEAKING');
+        CardRenderer.show({ type: 'tasks' });
+      };
+
+      $('btn-mute-mic').onclick = () => VoiceEngine.toggleMute();
+      $('btn-barge-listen').onclick = () => VoiceEngine.summonApollo(true);
+      $('btn-return-idle').onclick = () => VoiceEngine.returnToIdle();
+
+      $('btn-yt-pause').onclick = () => YouTubeStreamer.setPaused(!ApolloStore.get().youtube.paused);
+      $('btn-yt-close').onclick = () => YouTubeStreamer.close(true);
+      $('btn-yt-wake').onclick = () => {
+        YouTubeStreamer.setPaused(true);
+        VoiceEngine.summonApollo(true);
+      };
+
+      $('btn-music-exit').onclick = () => VoiceEngine.returnToIdle();
+      $('btn-lyric-minus').onclick = () => MusicModeRenderer.nudge(-500);
+      $('btn-lyric-plus').onclick = () => MusicModeRenderer.nudge(500);
+      $('btn-lyric-toggle').onclick = () => MusicModeRenderer.togglePause();
+      $('btn-music-wake').onclick = () => VoiceEngine.summonApollo(true);
+
+      // Deep Sleep Curtain: single tap peeks an ultra-dim hint (never wakes); 2-second hold wakes manually
+      let sleepHoldTimer = null;
+      let sleepWhisperTimer = null;
+      const sleepCurtain = $('sleep-curtain');
+      const sleepWhisper = $('sleep-whisper');
+
+      sleepCurtain.addEventListener('pointerdown', () => {
+        clearTimeout(sleepHoldTimer);
+        sleepWhisper.classList.add('peek');
+        clearTimeout(sleepWhisperTimer);
+        sleepWhisperTimer = setTimeout(() => sleepWhisper.classList.remove('peek'), 2200);
+        sleepHoldTimer = setTimeout(() => {
+          sleepWhisper.classList.remove('peek');
+          VoiceEngine.wakeFromDeepSleep(false);
+        }, 2000);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+        sleepCurtain.addEventListener(ev, () => clearTimeout(sleepHoldTimer));
+      });
+
+      // Restore Deep Sleep if the page refreshed while asleep overnight
+      if (localStorage.getItem(LS.DEEP_SLEEP) === '1') {
+        VoiceEngine.enterDeepSleep(true);
+      }
+
+      // Gentle idle luminance step-down after 4 minutes of inactivity
+      let idleDimTimer = null;
+      function resetIdleDim() {
+        document.body.setAttribute('data-idle-dimmed', 'false');
+        clearTimeout(idleDimTimer);
+        idleDimTimer = setTimeout(() => {
+          if (ApolloStore.get().mode === 'AMBIENT_IDLE') {
+            document.body.setAttribute('data-idle-dimmed', 'true');
+          }
+        }, 240000);
+      }
+      ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, resetIdleDim, { passive: true }));
+      resetIdleDim();
+    });
+  </script>
+</body>
+</html>
