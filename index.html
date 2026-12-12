@@ -177,6 +177,15 @@
     }
     @keyframes gentleSpin { to { transform: rotate(360deg); } }
 
+    .bridge-pill {
+      display: none; align-items: center; gap: 6px; height: 24px; padding: 0 9px;
+      border-radius: var(--radius-pill); background: rgba(94, 194, 138, 0.08);
+      border: 1px solid rgba(94, 194, 138, 0.28); font-size: 9.5px; letter-spacing: 0.16em;
+      text-transform: uppercase; color: #7FD4A4;
+    }
+    body.bridge-online .bridge-pill { display: inline-flex; }
+    .bridge-pill-dot { width: 5px; height: 5px; border-radius: 50%; background: #5EC28A; }
+
     /* Compact Animated Weather + Basic AQI Widget */
     .weather-widget {
       position: relative; width: 248px; height: 86px; border-radius: 18px; overflow: hidden;
@@ -396,10 +405,10 @@
     .music-title { font-size: 26px; font-weight: 500; color: var(--ink-primary); }
     .music-artist { font-size: 15px; color: var(--ink-secondary); }
     .lyrics-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 12px 32px; overflow: hidden; }
-    .lyric-line { font-size: 21px; color: var(--ink-secondary); opacity: 0.36; transform: scale(0.95); transition: opacity 0.38s ease, transform 0.38s ease, color 0.38s ease; max-width: 900px; }
-    .lyric-line.current { font-size: clamp(28px, 3.2vw, 40px); font-weight: 500; color: var(--ink-primary); opacity: 1; transform: scale(1); }
-    .music-controls { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .music-controls { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
     .music-btn-group { display: flex; align-items: center; gap: 10px; }
+    .laptop-media-bar { display: none; align-items: center; gap: 8px; }
+    body.bridge-online .laptop-media-bar { display: flex; }
 
     /* =========================================================================
        6B. DEEP SLEEP BLACKOUT CURTAIN (IGNORES MOTION, TAPS & NORMAL WAKE)
@@ -558,6 +567,10 @@
               <span class="presence-dot" id="presence-dot"></span>
               <span id="presence-label">APOLLO READY</span>
             </div>
+            <div class="bridge-pill mono" id="bridge-pill" title="Laptop Extension Connected">
+              <span class="bridge-pill-dot"></span>
+              <span id="bridge-pill-text">PC LINKED</span>
+            </div>
             <button class="mini-timer-chip mono" id="mini-timer-chip" type="button">
               <span class="mini-timer-ring"></span>
               <span id="mini-timer-val">00:00</span>
@@ -671,6 +684,13 @@
         <button class="hw-btn mono" id="btn-lyric-toggle" type="button">Pause Scroll</button>
         <button class="hw-btn mono" id="btn-lyric-plus" type="button">+0.5s</button>
       </div>
+      <div class="laptop-media-bar" id="laptop-media-bar">
+        <button class="hw-btn mono" id="btn-pc-prev" type="button" title="Previous Track">Prev</button>
+        <button class="hw-btn accent mono" id="btn-pc-playpause" type="button" title="Play / Pause YT Music">Play / Pause</button>
+        <button class="hw-btn mono" id="btn-pc-next" type="button" title="Next Track">Next</button>
+        <button class="hw-btn mono" id="btn-pc-voldown" type="button" title="Laptop Volume Down">Vol -</button>
+        <button class="hw-btn mono" id="btn-pc-volup" type="button" title="Laptop Volume Up">Vol +</button>
+      </div>
       <div class="music-btn-group">
         <button class="hw-btn accent" id="btn-music-wake" type="button">Ask Apollo</button>
       </div>
@@ -732,6 +752,17 @@
         <button class="diag-chip" id="btn-fk-bridge" type="button">FK Sleep Dimmer: On</button>
         <button class="diag-chip" id="btn-import-clip" type="button">Paste Config from Clipboard</button>
         <button class="diag-chip warn" id="btn-clear-keys" type="button">Clear Saved Keys</button>
+      </div>
+    </div>
+
+    <div class="diag-section">
+      <div class="diag-label mono">Laptop Extension &amp; Ollama Backup (Optional)</div>
+      <div class="tts-meta-sub mono" id="bridge-status-line">Laptop: Standalone Mode (no bridge URL saved)</div>
+      <div class="diag-grid">
+        <button class="diag-chip" id="btn-brain-mode" type="button">Brain: Cloud + Ollama Backup</button>
+        <button class="diag-chip" id="btn-bridge-ping" type="button">Ping Laptop</button>
+        <button class="diag-chip" id="btn-bridge-ytm" type="button">Test YT Music Play/Pause</button>
+        <button class="diag-chip warn" id="btn-bridge-clear" type="button">Unlink Laptop</button>
       </div>
     </div>
 
@@ -815,7 +846,10 @@
       DEEP_SLEEP: 'apollo_deep_sleep',
       FK_BRIDGE: 'apollo_fk_bridge',
       FK_PORT: 'apollo_fk_port',
-      FK_KEY: 'apollo_fk_key'
+      FK_KEY: 'apollo_fk_key',
+      BRIDGE_URL: 'apollo_bridge_url',
+      BRIDGE_TOKEN: 'apollo_bridge_token',
+      BRAIN_MODE: 'apollo_brain_mode'
     };
 
     const ConfigLoader = {
@@ -831,7 +865,10 @@
           todOverride: localStorage.getItem(LS.TOD_OVERRIDE) || 'auto',
           fkBridge: localStorage.getItem(LS.FK_BRIDGE) !== '0',
           fkPort: parseInt(localStorage.getItem(LS.FK_PORT), 10) || 8080,
-          fkKey: (localStorage.getItem(LS.FK_KEY) || '').trim()
+          fkKey: (localStorage.getItem(LS.FK_KEY) || '').trim(),
+          bridgeUrl: (localStorage.getItem(LS.BRIDGE_URL) || '').trim().replace(/\/+$/, ''),
+          bridgeToken: (localStorage.getItem(LS.BRIDGE_TOKEN) || '').trim(),
+          brainMode: localStorage.getItem(LS.BRAIN_MODE) || 'auto' // 'auto' (Cloud -> Ollama backup) | 'ollama' (Ollama -> Cloud)
         };
         if (location.hash && location.hash.length > 1) {
           const changed = this.applyParamString(location.hash.slice(1), cfg);
@@ -874,6 +911,9 @@
         const lon = params.get('lon');
         const fkport = params.get('fkport');
         const fkkey = (params.get('fkkey') || '').trim();
+        const bridge = (params.get('bridge') || params.get('pc') || '').trim().replace(/\/+$/, '');
+        const bkey = (params.get('bkey') || params.get('btoken') || '').trim();
+        const brain = (params.get('brain') || '').trim().toLowerCase();
 
         if (key) { cfg.geminiKey = key; localStorage.setItem(LS.GEMINI_KEY, key); changed = true; }
         if (groq) { cfg.groqKey = groq; localStorage.setItem(LS.GROQ_KEY, groq); changed = true; }
@@ -891,6 +931,9 @@
         if (lon && !isNaN(parseFloat(lon))) { cfg.lon = parseFloat(lon); localStorage.setItem(LS.LON, String(cfg.lon)); changed = true; }
         if (fkport && !isNaN(parseInt(fkport, 10))) { cfg.fkPort = parseInt(fkport, 10); localStorage.setItem(LS.FK_PORT, String(cfg.fkPort)); changed = true; }
         if (fkkey) { cfg.fkKey = fkkey; localStorage.setItem(LS.FK_KEY, fkkey); changed = true; }
+        if (bridge) { cfg.bridgeUrl = bridge; localStorage.setItem(LS.BRIDGE_URL, bridge); changed = true; }
+        if (bkey) { cfg.bridgeToken = bkey; localStorage.setItem(LS.BRIDGE_TOKEN, bkey); changed = true; }
+        if (brain === 'auto' || brain === 'ollama') { cfg.brainMode = brain; localStorage.setItem(LS.BRAIN_MODE, brain); changed = true; }
         return changed;
       },
 
@@ -947,6 +990,7 @@
           remainSec: 25 * 60, paused: false, label: 'Pomodoro'
         },
         youtube: { active: false, videoId: '', title: '', paused: false },
+        bridge: { online: false, host: '', os: '', ollamaReady: false, ollamaModel: '', lastError: '' },
         ttsDiag: {
           level: config.geminiKey ? 'warn' : 'err',
           statusLine: config.geminiKey
@@ -1725,6 +1769,165 @@
     })();
 
     /* =========================================================================
+       MODULE 7C: LAPTOP EXTENSION BRIDGE (OPTIONAL PC CONTROL + YT MUSIC + OLLAMA)
+       Apollo runs 100% standalone when the laptop is off; unlocks PC control,
+       full YouTube Music control, Ollama backup AI, and laptop-to-tablet pushes
+       automatically whenever apollo_bridge.py is reachable.
+       ========================================================================= */
+    const LaptopBridge = (() => {
+      let pollTimer = null;
+
+      function authHeaders() {
+        const cfg = ApolloStore.get().config;
+        const h = { 'Content-Type': 'application/json' };
+        if (cfg.bridgeToken) h['X-Apollo-Token'] = cfg.bridgeToken;
+        return h;
+      }
+
+      function updateVisualState() {
+        const b = ApolloStore.get().bridge;
+        document.body.classList.toggle('bridge-online', b.online);
+        const pill = $('bridge-pill-text');
+        if (pill) {
+          pill.textContent = b.ollamaReady ? 'PC + OLLAMA' : 'PC LINKED';
+        }
+        ApolloStore.emit('bridge');
+      }
+
+      async function ping(quiet = true) {
+        const st = ApolloStore.get();
+        const url = st.config.bridgeUrl;
+        if (!url) {
+          st.bridge.online = false;
+          st.bridge.ollamaReady = false;
+          st.bridge.lastError = '';
+          updateVisualState();
+          return false;
+        }
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 3500);
+          const res = await fetch(`${url}/api/status`, {
+            method: 'GET',
+            headers: authHeaders(),
+            signal: ctrl.signal
+          });
+          clearTimeout(t);
+          if (!res.ok) {
+            st.bridge.online = false;
+            st.bridge.lastError = `HTTP ${res.status} (check bridge token)`;
+            updateVisualState();
+            return false;
+          }
+          const d = await res.json();
+          st.bridge.online = true;
+          st.bridge.host = d.host || 'Laptop';
+          st.bridge.os = d.os || '';
+          st.bridge.ollamaReady = Boolean(d.ollama_ready);
+          st.bridge.ollamaModel = d.ollama_model || '';
+          st.bridge.lastError = '';
+          updateVisualState();
+          if (!quiet) showToast(`Connected to ${st.bridge.host}${st.bridge.ollamaReady ? ' + Ollama' : ''}`);
+          return true;
+        } catch (err) {
+          st.bridge.online = false;
+          st.bridge.ollamaReady = false;
+          st.bridge.lastError = 'Laptop offline (Apollo running standalone)';
+          updateVisualState();
+          if (!quiet) showToast('Laptop bridge unreachable — standalone mode active');
+          return false;
+        }
+      }
+
+      async function pollInbox() {
+        const st = ApolloStore.get();
+        if (!st.config.bridgeUrl || !st.bridge.online || st.mode === 'DEEP_SLEEP') return;
+        try {
+          const res = await fetch(`${st.config.bridgeUrl}/api/inbox`, {
+            method: 'GET',
+            headers: authHeaders()
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (Array.isArray(data.commands)) {
+            for (const cmd of data.commands) {
+              if (cmd && cmd.action) {
+                await VoiceEngine.runExternalAction(cmd.action, cmd.speak || '');
+              } else if (cmd && cmd.command) {
+                await VoiceEngine.runExternalCommand(cmd.command);
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      async function sendPC(action, payload = {}) {
+        const st = ApolloStore.get();
+        if (!st.config.bridgeUrl) return { ok: false, reason: 'no_bridge' };
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 5000);
+          const res = await fetch(`${st.config.bridgeUrl}/api/pc`, {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ action, ...payload }),
+            signal: ctrl.signal
+          });
+          clearTimeout(t);
+          if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
+          const d = await res.json();
+          st.bridge.online = true;
+          updateVisualState();
+          return { ok: Boolean(d.ok), message: d.message || '' };
+        } catch (_) {
+          st.bridge.online = false;
+          updateVisualState();
+          return { ok: false, reason: 'offline' };
+        }
+      }
+
+      async function askOllama(systemPrompt, userPrompt) {
+        const st = ApolloStore.get();
+        if (!st.config.bridgeUrl || !st.bridge.online || !st.bridge.ollamaReady) return null;
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 18000);
+          const res = await fetch(`${st.config.bridgeUrl}/api/ollama`, {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ system: systemPrompt, prompt: userPrompt }),
+            signal: ctrl.signal
+          });
+          clearTimeout(t);
+          if (!res.ok) return null;
+          const d = await res.json();
+          return d.text || null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function init() {
+        ping(true);
+        let tickCount = 0;
+        clearInterval(pollTimer);
+        pollTimer = setInterval(() => {
+          const st = ApolloStore.get();
+          if (!st.config.bridgeUrl || st.mode === 'DEEP_SLEEP') return;
+          tickCount++;
+          if (!st.bridge.online) {
+            if (tickCount % 3 === 0) ping(true); // Re-check offline laptop every ~12s
+          } else {
+            pollInbox(); // Check laptop-pushed tasks/commands every 4s
+            if (tickCount % 8 === 0) ping(true); // Refresh Ollama status periodically
+          }
+        }, 4000);
+      }
+
+      return { init, ping, sendPC, askOllama, updateVisualState };
+    })();
+
+    /* =========================================================================
        MODULE 8: VOICE ENGINE — FIXED GEMINI 3.8 FLASH TTS (/v1beta/interactions)
        + LIVE DIAGNOSTIC STATUS LINE + LOCAL CLIP + ANALYSER + BARGE-IN + 10s FOLLOW-UP
        ========================================================================= */
@@ -2493,6 +2696,51 @@
           await YouTubeStreamer.playByQuery(action.query, action.video_id || '');
           return true;
         }
+        if (type === 'play_ytmusic' && action.query) {
+          if (st.bridge.online) {
+            showThinking('Sending to YouTube Music…');
+            const resolved = await YouTubeStreamer.resolveVideoId(action.query);
+            hideThinking();
+            const res = await LaptopBridge.sendPC('ytmusic_play', {
+              query: action.query,
+              video_id: resolved.id || ''
+            });
+            if (res.ok) {
+              MusicModeRenderer.openWithSong(action.query);
+              await speak(spokenReply || `Playing ${action.query} on YouTube Music, master.`, { keepMode: true, hideTranscript: true, enterFollowUp: false });
+              return true;
+            }
+          }
+          // Standalone fallback when laptop is off: stream directly on the tablet
+          await YouTubeStreamer.playByQuery(action.query, action.video_id || '');
+          return true;
+        }
+        if (type === 'pc_media') {
+          if (st.youtube.active && (action.cmd === 'play_pause' || action.cmd === 'pause' || action.cmd === 'resume')) {
+            YouTubeStreamer.setPaused(action.cmd === 'pause' ? true : (action.cmd === 'resume' ? false : !st.youtube.paused));
+            return true;
+          }
+          if (st.bridge.online) {
+            const res = await LaptopBridge.sendPC(action.cmd, { level: action.level });
+            if (res.ok) {
+              await speak(spokenReply || res.message || 'Done, master.', { keepMode: st.mode === 'MUSIC_MODE', hideTranscript: st.mode === 'MUSIC_MODE', enterFollowUp: false });
+              if (st.mode !== 'MUSIC_MODE') returnToIdle();
+              return true;
+            }
+          }
+          await speak('Your laptop extension is currently offline, master.');
+          return true;
+        }
+        if (type === 'pc_control') {
+          if (!st.bridge.online) {
+            await speak('Your laptop extension is offline right now, master.');
+            return true;
+          }
+          const res = await LaptopBridge.sendPC(action.cmd, { target: action.target || '' });
+          await speak(spokenReply || (res.ok ? (res.message || 'Command sent to your laptop, master.') : 'I could not complete that laptop command, master.'), { enterFollowUp: false });
+          returnToIdle();
+          return true;
+        }
         if (type === 'pause_youtube') {
           YouTubeStreamer.setPaused(true);
           return true;
@@ -2593,6 +2841,74 @@
         // Close YouTube / Return to Flip Clock Standby
         if (/\b(close|stop|exit|quit)\s+(youtube|video|stream|player)\b|\b(go back|original form|back to clock)\b/.test(lower)) {
           YouTubeStreamer.close(true);
+          return;
+        }
+
+        // Full YouTube Music Control (Laptop Extension primary -> Tablet Standalone fallback)
+        const ytmMatch = query.match(/(?:play|put on|listen to)\s+(.+?)\s+(?:on\s+)?(?:youtube\s+music|yt\s+music)$/i);
+        if (ytmMatch && ytmMatch[1]) {
+          await executeAction({ type: 'play_ytmusic', query: ytmMatch[1].trim() });
+          return;
+        }
+
+        // Media & Volume Controls (Controls YT Music on Laptop or active Tablet YouTube)
+        if (/^(pause|resume|play|pause music|resume music|play music|stop music)$/.test(lower)) {
+          await executeAction({ type: 'pc_media', cmd: 'play_pause' }, 'Toggled playback, master.');
+          return;
+        }
+        if (/^(next|next song|next track|skip|skip song|skip track)$/.test(lower)) {
+          await executeAction({ type: 'pc_media', cmd: 'next' }, 'Skipping to next track, master.');
+          return;
+        }
+        if (/^(previous|previous song|previous track|last song|go back track)$/.test(lower)) {
+          await executeAction({ type: 'pc_media', cmd: 'prev' }, 'Returning to previous track, master.');
+          return;
+        }
+        if (/\b(volume up|louder|turn up(?: the)? volume)\b/.test(lower)) {
+          await executeAction({ type: 'pc_media', cmd: 'vol_up' }, 'Volume increased, master.');
+          return;
+        }
+        if (/\b(volume down|quieter|softer|turn down(?: the)? volume)\b/.test(lower)) {
+          await executeAction({ type: 'pc_media', cmd: 'vol_down' }, 'Volume lowered, master.');
+          return;
+        }
+        if (/\b(mute laptop|mute pc|unmute laptop|unmute pc|mute sound|mute volume)\b/.test(lower)) {
+          await executeAction({ type: 'pc_media', cmd: 'vol_mute' }, 'Audio mute toggled, master.');
+          return;
+        }
+        const volSetMatch = lower.match(/(?:laptop|pc)?\s*volume\s+(?:to\s+)?(\d{1,3})\s*%?/);
+        if (volSetMatch) {
+          const lvl = Math.max(0, Math.min(100, parseInt(volSetMatch[1], 10)));
+          await executeAction({ type: 'pc_media', cmd: 'set_volume', level: lvl }, `Laptop volume set to ${lvl} percent, master.`);
+          return;
+        }
+
+        // Laptop PC System & App Control
+        if (/\b(lock (?:my )?(?:pc|laptop|computer|screen))\b/.test(lower)) {
+          await executeAction({ type: 'pc_control', cmd: 'lock_pc' }, 'Locking your laptop, master.');
+          return;
+        }
+        if (/\b(sleep (?:my )?(?:pc|laptop|computer)|put (?:my )?(?:pc|laptop) to sleep)\b/.test(lower)) {
+          await executeAction({ type: 'pc_control', cmd: 'sleep_pc' }, 'Putting your laptop to sleep, master.');
+          return;
+        }
+        const openAppMatch = query.match(/open\s+(.+?)\s+on\s+(?:my\s+)?(?:pc|laptop|computer)$/i);
+        if (openAppMatch && openAppMatch[1]) {
+          await executeAction({ type: 'pc_control', cmd: 'open_app', target: openAppMatch[1].trim() });
+          return;
+        }
+
+        // Switch AI Brain Preference (Cloud + Ollama Backup vs Ollama Primary)
+        if (/\b(use ollama|use local brain|use laptop brain)\b/.test(lower)) {
+          st.config.brainMode = 'ollama';
+          localStorage.setItem(LS.BRAIN_MODE, 'ollama');
+          await speak('Switched to your laptop Ollama brain when connected, with cloud fallback, master.');
+          return;
+        }
+        if (/\b(use cloud brain|auto brain)\b/.test(lower)) {
+          st.config.brainMode = 'auto';
+          localStorage.setItem(LS.BRAIN_MODE, 'auto');
+          await speak('Switched to cloud primary with laptop Ollama backup, master.');
           return;
         }
 
@@ -2786,6 +3102,9 @@ You can autonomously control the desk hardware by choosing one of these action o
 - {"type":"show_tasks"}
 - {"type":"play_youtube","query":"song or video search query"}
 - {"type":"close_youtube"}
+- {"type":"play_ytmusic","query":"song, artist, or playlist name"}
+- {"type":"pc_media","cmd":"play_pause|next|prev|vol_up|vol_down|vol_mute|set_volume","level":50}
+- {"type":"pc_control","cmd":"lock_pc|sleep_pc|open_app","target":"app or site name"}
 - {"type":"open_music_lyrics","song":"song name"}
 - {"type":"show_weather"}
 - {"type":"set_city","city":"City Name"}
@@ -2794,7 +3113,20 @@ You can autonomously control the desk hardware by choosing one of these action o
 - {"type":"standby"}
 - {"type":"none"}
 
-Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? Math.round(st.weather.temp) + 'C ' + st.weather.condition : 'unknown'}, Indian AQI ${st.air?.naqi?.value ?? 'unknown'}, Pomodoro active: ${st.pomodoro.active}, YouTube open: ${st.youtube.active}.`;
+Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? Math.round(st.weather.temp) + 'C ' + st.weather.condition : 'unknown'}, Indian AQI ${st.air?.naqi?.value ?? 'unknown'}, Pomodoro active: ${st.pomodoro.active}, YouTube open: ${st.youtube.active}, Laptop extension online: ${st.bridge.online}.`;
+
+        // Helper to try Laptop Ollama (local 8GB-friendly model via apollo_bridge.py)
+        const tryOllama = async () => {
+          if (!st.bridge.online || !st.bridge.ollamaReady) return null;
+          const out = await LaptopBridge.askOllama(sys, prompt);
+          return out ? parseStructuredAI(out) : null;
+        };
+
+        // If user chose Ollama Primary mode and laptop is awake, use Ollama first
+        if (st.config.brainMode === 'ollama') {
+          const localAns = await tryOllama();
+          if (localAns) return localAns;
+        }
 
         if (st.config.geminiKey) {
           for (const model of ['gemini-3.8-flash', 'gemini-2.5-flash']) {
@@ -2841,8 +3173,14 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
           } catch (_) {}
         }
 
+        // Auto-backup: if Gemini/Groq hit quota or no cloud key is set, seamlessly use Laptop Ollama
+        if (st.config.brainMode !== 'ollama') {
+          const backupAns = await tryOllama();
+          if (backupAns) return backupAns;
+        }
+
         return {
-          speak: 'Please connect a free Gemini or Groq API key via the URL hash or clipboard import in diagnostics, master.',
+          speak: 'Please connect a free Gemini or Groq API key, or turn on your laptop Ollama extension, master.',
           action: { type: 'none' }
         };
       }
@@ -2869,6 +3207,8 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
       return {
         init, speak, summonApollo, returnToIdle, enterDeepSleep, wakeFromDeepSleep, toggleMute,
         stopAudioPlayback, enterFollowUpWindow, ensureMicAmplitude,
+        runExternalAction: executeAction,
+        runExternalCommand: processUserCommand,
         invalidateWakeCache() { if (!wakeClipSourceLabel) wakeClipBuffer = null; }
       };
     })();
@@ -3131,7 +3471,7 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
         }
       }
 
-      return { playByQuery, setPaused, close };
+      return { playByQuery, setPaused, close, resolveVideoId };
     })();
 
     function checkReminders(now) {
@@ -3489,6 +3829,24 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
 
         $('btn-fk-bridge').textContent = `FK Sleep Dimmer: ${st.config.fkBridge ? 'On' : 'Off'}`;
         $('btn-fk-bridge').classList.toggle('selected', st.config.fkBridge);
+
+        // Laptop Extension & Ollama diagnostics
+        const b = st.bridge;
+        const bLine = $('bridge-status-line');
+        if (bLine) {
+          if (!st.config.bridgeUrl) {
+            bLine.textContent = 'Laptop: Standalone Mode (add #bridge=https://...&bkey=... to link)';
+          } else if (b.online) {
+            bLine.textContent = `Laptop: ONLINE (${b.host} · ${b.os}) · Ollama: ${b.ollamaReady ? b.ollamaModel : 'Not running'}`;
+          } else {
+            bLine.textContent = `Laptop: Offline (${b.lastError || 'Standalone active'}) · ${st.config.bridgeUrl}`;
+          }
+        }
+        const brainBtn = $('btn-brain-mode');
+        if (brainBtn) {
+          brainBtn.textContent = st.config.brainMode === 'ollama' ? 'Brain: Ollama Primary' : 'Brain: Cloud + Ollama Backup';
+          brainBtn.classList.toggle('selected', st.config.brainMode === 'ollama');
+        }
       }
 
       function init() {
@@ -3534,6 +3892,7 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
             if (ConfigLoader.applyParamString(txt, cfg)) {
               VoiceEngine.invalidateWakeCache();
               WeatherPollutionService.fetchAll();
+              LaptopBridge.ping(true);
               ApolloStore.setTTSDiag(
                 cfg.geminiKey ? 'warn' : 'err',
                 cfg.geminiKey
@@ -3561,6 +3920,33 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
           ApolloStore.setTTSDiag('err', 'Voice: Saved keys cleared — will fall back to browser speechSynthesis', 'Keys cleared');
           syncUI();
           showToast('Saved keys cleared');
+        };
+
+        $('btn-brain-mode').onclick = () => {
+          const cfg = ApolloStore.get().config;
+          cfg.brainMode = cfg.brainMode === 'ollama' ? 'auto' : 'ollama';
+          localStorage.setItem(LS.BRAIN_MODE, cfg.brainMode);
+          syncUI();
+          showToast(cfg.brainMode === 'ollama' ? 'Brain: Laptop Ollama Primary' : 'Brain: Cloud + Ollama Backup');
+        };
+        $('btn-bridge-ping').onclick = async () => {
+          await LaptopBridge.ping(false);
+          syncUI();
+        };
+        $('btn-bridge-ytm').onclick = async () => {
+          const r = await LaptopBridge.sendPC('play_pause');
+          showToast(r.ok ? 'Sent Play/Pause to laptop' : 'Laptop bridge offline');
+        };
+        $('btn-bridge-clear').onclick = () => {
+          localStorage.removeItem(LS.BRIDGE_URL);
+          localStorage.removeItem(LS.BRIDGE_TOKEN);
+          const cfg = ApolloStore.get().config;
+          cfg.bridgeUrl = ''; cfg.bridgeToken = '';
+          ApolloStore.get().bridge.online = false;
+          ApolloStore.get().bridge.ollamaReady = false;
+          LaptopBridge.updateVisualState();
+          syncUI();
+          showToast('Laptop unlinked — standalone mode');
         };
 
         // Voice Preset selector
@@ -3659,7 +4045,7 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
         });
 
         ApolloStore.subscribe((_, topic) => {
-          if (open && (topic === 'ttsDiag' || topic === 'tod')) syncUI();
+          if (open && (topic === 'ttsDiag' || topic === 'tod' || topic === 'bridge')) syncUI();
         });
       }
 
@@ -3673,6 +4059,7 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
       FlipClockRenderer.init();
       WeatherPollutionService.init();
       VoiceEngine.init();
+      LaptopBridge.init();
       DiagnosticDrawer.init();
       renderWhisperRail();
       ApolloStore.subscribe((_, topic) => {
@@ -3713,6 +4100,13 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
       $('btn-lyric-plus').onclick = () => MusicModeRenderer.nudge(500);
       $('btn-lyric-toggle').onclick = () => MusicModeRenderer.togglePause();
       $('btn-music-wake').onclick = () => VoiceEngine.summonApollo(true);
+
+      // Laptop YouTube Music Hardware Controls (visible only when Laptop Extension is online)
+      $('btn-pc-prev').onclick = () => LaptopBridge.sendPC('prev');
+      $('btn-pc-playpause').onclick = () => LaptopBridge.sendPC('play_pause');
+      $('btn-pc-next').onclick = () => LaptopBridge.sendPC('next');
+      $('btn-pc-voldown').onclick = () => LaptopBridge.sendPC('vol_down');
+      $('btn-pc-volup').onclick = () => LaptopBridge.sendPC('vol_up');
 
       // Deep Sleep Curtain: single tap peeks an ultra-dim hint (never wakes); 2-second hold wakes manually
       let sleepHoldTimer = null;
