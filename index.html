@@ -198,10 +198,10 @@
     .top-left-meta { display: flex; flex-direction: column; justify-content: center; cursor: pointer; padding: 4px 10px 4px 0; }
     .top-left-meta > * + * { margin-top: 6px; }
     .clock-date-strip {
-      font-size: 15px; font-weight: 500;
+      font-size: 17.5px; font-weight: 500;
       letter-spacing: 0.24em; text-transform: uppercase;
-      color: var(--ink-primary); opacity: 0.88; white-space: nowrap;
-      transition: color var(--theme-xfade);
+      color: var(--ink-primary); opacity: 0.9; white-space: nowrap;
+      transition: font-size 0.56s cubic-bezier(0.22, 1, 0.36, 1), line-height 0.56s cubic-bezier(0.22, 1, 0.36, 1), color var(--theme-xfade);
     }
     .clock-date-strip .date-sep { color: var(--tod-accent); margin: 0 10px; opacity: 0.85; }
     .ready-row { display: flex; align-items: center; gap: 14px; }
@@ -242,7 +242,7 @@
 
     /* Compact Animated Weather + Basic AQI Widget */
     .weather-widget {
-      position: relative; width: 248px; height: 86px; border-radius: 18px; overflow: hidden;
+      position: relative; width: 286px; height: 99px; border-radius: 20px; overflow: hidden;
       border: 1px solid var(--hairline); background: var(--surface-card);
       box-shadow: inset 0 1px 0 var(--highlight-top); cursor: pointer; flex-shrink: 0;
       transition: transform 0.18s ease, background-color var(--theme-xfade), border-color var(--theme-xfade);
@@ -250,19 +250,19 @@
     .weather-widget:active { transform: scale(0.975); }
     #weather-sky-canvas { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.9; }
     body[data-tod="night"] #weather-sky-canvas { opacity: 0.22; filter: sepia(0.95) hue-rotate(-34deg) saturate(1.15); }
-    .wx-widget-inner { position: relative; z-index: 1; height: 100%; padding: 9px 13px 8px 12px; display: flex; flex-direction: column; justify-content: space-between; }
-    .wx-widget-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .wx-left-pair { display: flex; align-items: center; gap: 9px; }
-    .wx-svg-slot { width: 34px; height: 34px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-    .wx-temp-val { font-family: 'Barlow Condensed', 'Inter', sans-serif; font-size: 36px; font-weight: 500; line-height: 0.88; color: var(--ink-primary); }
-    .wx-cond-col { display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 2px; min-width: 0; }
-    .wx-cond-text { font-size: 11.5px; font-weight: 500; color: var(--ink-primary); opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 112px; }
-    .wx-hl-text { font-size: 10px; color: var(--ink-secondary); white-space: nowrap; }
-    .wx-widget-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
-    .wx-aqi-basic { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; color: var(--ink-primary); opacity: 0.92; white-space: nowrap; }
-    .aqi-status-dot { width: 6.5px; height: 6.5px; border-radius: 50%; background: #E5B84B; flex-shrink: 0; animation: aqiDotBreathe 3.8s ease-in-out infinite; }
+    .wx-widget-inner { position: relative; z-index: 1; height: 100%; padding: 11px 15px 10px 14px; display: flex; flex-direction: column; justify-content: space-between; }
+    .wx-widget-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .wx-left-pair { display: flex; align-items: center; gap: 10px; }
+    .wx-svg-slot { width: 39px; height: 39px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .wx-temp-val { font-family: 'Barlow Condensed', 'Inter', sans-serif; font-size: 42px; font-weight: 500; line-height: 0.88; color: var(--ink-primary); }
+    .wx-cond-col { display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 3px; min-width: 0; }
+    .wx-cond-text { font-size: 13.5px; font-weight: 500; color: var(--ink-primary); opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 134px; }
+    .wx-hl-text { font-size: 11.5px; color: var(--ink-secondary); white-space: nowrap; }
+    .wx-widget-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+    .wx-aqi-basic { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--ink-primary); opacity: 0.92; white-space: nowrap; }
+    .aqi-status-dot { width: 7.5px; height: 7.5px; border-radius: 50%; background: #E5B84B; flex-shrink: 0; animation: aqiDotBreathe 3.8s ease-in-out infinite; }
     @keyframes aqiDotBreathe { 0%, 100% { transform: scale(0.9); opacity: 0.65; } 50% { transform: scale(1.16); opacity: 1; } }
-    .wx-city-tag { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-secondary); opacity: 0.85; white-space: nowrap; }
+    .wx-city-tag { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-secondary); opacity: 0.85; white-space: nowrap; }
 
     /* Animated Weather SVG Micro-Motion */
     .wx-icon-svg { width: 100%; height: 100%; overflow: visible; }
@@ -294,10 +294,11 @@
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -48%);
       display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
-    .clock-digits-row { display: flex; align-items: center; justify-content: center; }
-    .clock-digits-row > * + * { margin-left: var(--clock-colon-gap, 26px); }
+    .clock-digits-row { display: flex; align-items: flex-end; justify-content: center; }
+    .clock-digits-row > * + * { margin-left: var(--clock-colon-gap, 18px); }
+    .clock-colon { align-self: center; }
     .flip-pair { display: flex; }
-    .flip-pair > * + * { margin-left: var(--clock-pair-gap, 14px); }
+    .flip-pair > * + * { margin-left: var(--clock-pair-gap, 9px); }
     .flip-card {
       position: relative;
       width: var(--clock-card-w, 240px);
@@ -305,7 +306,85 @@
       border-radius: 22px; background: var(--flap-bot-b);
       border: 1px solid var(--hairline); box-shadow: inset 0 1px 0 var(--highlight-top);
       perspective: 1200px; font-variant-numeric: tabular-nums;
-      transition: background-color var(--theme-xfade), border-color var(--theme-xfade);
+      transition: width 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+                  height 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+                  background-color var(--theme-xfade), border-color var(--theme-xfade);
+    }
+
+    /* 60%-Scale Precision Seconds & Milliseconds Module (Baseline-Aligned + Silky 2-Way Transition) */
+    .clock-precision-wrap {
+      display: flex; align-items: flex-end; overflow: hidden;
+      max-width: 0; opacity: 0; margin-left: 0 !important;
+      transform: translate3d(-16px, 0, 0) scale(0.9);
+      pointer-events: none;
+      transition: max-width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.42s ease,
+                  transform 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                  margin-left 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body[data-clock-precision="hms"] .clock-precision-wrap,
+    body[data-clock-precision="hmsms"] .clock-precision-wrap {
+      max-width: 640px; opacity: 1; margin-left: var(--clock-sub-gap, 16px) !important;
+      transform: translate3d(0, 0, 0) scale(1);
+      pointer-events: auto;
+    }
+    .clock-sub-colon {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: var(--clock-sub-h, 252px); margin-right: var(--clock-sub-gap, 14px);
+    }
+    .clock-sub-colon span { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-secondary); opacity: 0.52; }
+    .clock-sub-colon span + span { margin-top: 16px; }
+    .flip-pair.sub-pair > * + * { margin-left: var(--clock-sub-pair-gap, 6px); }
+    .flip-card.sub-card {
+      width: var(--clock-sub-w, 144px);
+      height: var(--clock-sub-h, 252px);
+      border-radius: 15px;
+    }
+    .flip-card.sub-card::before, .flip-card.sub-card::after { width: 3.5px; height: 18px; margin-top: -9px; }
+    .flip-card.sub-card .flip-half {
+      font-size: var(--clock-sub-font, 198px);
+      line-height: var(--clock-sub-h, 252px);
+    }
+    .flip-card.sub-card .flip-half span { line-height: var(--clock-sub-h, 252px); }
+    .clock-ms-wrap {
+      display: flex; align-items: flex-end; overflow: hidden;
+      max-width: 0; opacity: 0; margin-left: 0;
+      transform: translate3d(-12px, 0, 0) scale(0.9);
+      transition: max-width 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.38s ease,
+                  transform 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+                  margin-left 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body[data-clock-precision="hmsms"] .clock-ms-wrap {
+      max-width: 240px; opacity: 1; margin-left: 10px;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    .clock-ms-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--tod-accent);
+      opacity: 0.85; margin-right: 9px; margin-bottom: 18px; flex-shrink: 0;
+    }
+    .ms-readout-card {
+      position: relative;
+      width: var(--clock-ms-w, 152px);
+      height: var(--clock-sub-h, 252px);
+      border-radius: 15px;
+      background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-top-b) 49.5%, var(--flap-bot-a) 50.5%, var(--flap-bot-b) 100%);
+      border: 1px solid var(--hairline);
+      box-shadow: inset 0 1px 0 var(--highlight-top);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Barlow Condensed', 'Inter', sans-serif;
+      font-size: var(--clock-ms-font, 146px); font-weight: 600;
+      color: var(--ink-secondary); font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em; overflow: hidden;
+      transition: width 0.56s cubic-bezier(0.22, 1, 0.36, 1), height 0.56s cubic-bezier(0.22, 1, 0.36, 1), font-size 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ms-readout-card::after {
+      content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 1.5px; margin-top: -0.75px;
+      background: var(--flap-slit); pointer-events: none;
+    }
+    .ms-unit-tag {
+      position: absolute; bottom: 10px; right: 12px; font-size: 10px; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--ink-whisper); pointer-events: none;
     }
     .flip-card::before, .flip-card::after {
       content: ''; position: absolute; top: 50%; width: 4.5px; height: 26px; margin-top: -13px;
@@ -357,11 +436,11 @@
     .whisper-slot { display: flex; flex-direction: column; gap: 5px; max-width: 44%; cursor: pointer; }
     .whisper-slot.hidden-slot { opacity: 0; pointer-events: none; }
     .whisper-slot.right { align-items: flex-end; text-align: right; }
-    .whisper-kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-whisper); }
-    .bell-micro-icon { width: 13px; height: 13px; stroke: var(--tod-accent); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transform-origin: 12px 3px; animation: bellGentleSway 5.2s ease-in-out infinite; }
+    .whisper-kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-whisper); }
+    .bell-micro-icon { width: 15px; height: 15px; stroke: var(--tod-accent); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transform-origin: 12px 3px; animation: bellGentleSway 5.2s ease-in-out infinite; }
     @keyframes bellGentleSway { 0%, 78%, 100% { transform: rotate(0deg); } 84% { transform: rotate(9deg); } 90% { transform: rotate(-7deg); } 95% { transform: rotate(4deg); } }
-    .whisper-line { display: inline-flex; align-items: center; gap: 9px; font-size: 15.5px; color: var(--ink-primary); opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 440px; }
-    .whisper-line.secondary { font-size: 13.5px; color: var(--ink-secondary); opacity: 0.78; }
+    .whisper-line { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; color: var(--ink-primary); opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 500px; }
+    .whisper-line.secondary { font-size: 15.5px; color: var(--ink-secondary); opacity: 0.82; }
     .task-bullet-micro { width: 5px; height: 5px; border-radius: 50%; background: var(--tod-accent); opacity: 0.72; flex-shrink: 0; }
 
     /* =========================================================================
@@ -386,7 +465,7 @@
     .status-pill .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: calmDotBreathe 2.6s ease-in-out infinite; }
 
     .active-middle { flex: 1; width: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: clamp(6px, 2.8vw, 40px); pointer-events: none; }
-    #card-mount { width: min(610px, 56vw); pointer-events: auto; will-change: transform, opacity; opacity: 0; transform: translate3d(26px, 0, 0) scale(0.96); }
+    #card-mount { width: min(690px, 60vw); pointer-events: auto; will-change: transform, opacity; opacity: 0; transform: translate3d(26px, 0, 0) scale(0.96); }
 
     .apollo-card {
       background: var(--surface-card); border: 1px solid var(--hairline);
@@ -407,9 +486,9 @@
     .card-wx-svg { width: 52px; height: 52px; flex-shrink: 0; }
     .card-big-num { font-family: 'Barlow Condensed', 'Inter', sans-serif; font-size: 62px; font-weight: 500; line-height: 0.9; color: var(--ink-primary); }
     .card-sub-col { display: flex; flex-direction: column; gap: 3px; }
-    .card-title { font-size: 20px; font-weight: 500; color: var(--ink-primary); line-height: 1.25; }
-    .card-subtitle { font-size: 13px; color: var(--ink-secondary); }
-    .card-body-text { font-size: 17px; line-height: 1.5; color: var(--ink-primary); opacity: 0.94; }
+    .card-title { font-size: 23px; font-weight: 500; color: var(--ink-primary); line-height: 1.25; }
+    .card-subtitle { font-size: 15px; color: var(--ink-secondary); }
+    .card-body-text { font-size: 19px; line-height: 1.5; color: var(--ink-primary); opacity: 0.94; }
 
     .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
     .metric-cell { background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
@@ -426,10 +505,10 @@
 
     .card-list { display: flex; flex-direction: column; gap: 8px; }
     .card-list-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 12px 14px; border-radius: 12px; background: var(--surface-elevated);
-      border: 1px solid var(--hairline); font-size: 15px; color: var(--ink-primary); cursor: pointer;
-      min-height: 48px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 14px 16px; border-radius: 13px; background: var(--surface-elevated);
+      border: 1px solid var(--hairline); font-size: 17.5px; color: var(--ink-primary); cursor: pointer;
+      min-height: 55px;
     }
     .card-list-row.done { opacity: 0.48; text-decoration: line-through; }
 
@@ -676,6 +755,20 @@
             <div class="flip-card" id="digit-m1"></div>
             <div class="flip-card" id="digit-m2"></div>
           </div>
+          <div class="clock-precision-wrap" id="clock-precision-wrap">
+            <div class="clock-sub-colon" aria-hidden="true"><span></span><span></span></div>
+            <div class="flip-pair sub-pair">
+              <div class="flip-card sub-card" id="digit-s1"></div>
+              <div class="flip-card sub-card" id="digit-s2"></div>
+            </div>
+            <div class="clock-ms-wrap" id="clock-ms-wrap">
+              <span class="clock-ms-dot" aria-hidden="true"></span>
+              <div class="ms-readout-card tabular" id="digit-ms">
+                <span id="digit-ms-val">00</span>
+                <span class="ms-unit-tag mono">MS</span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -816,6 +909,7 @@
         <button class="diag-chip" id="btn-test-yes" type="button">Test "Yes, master."</button>
         <button class="diag-chip" id="btn-test-mic" type="button">Test Mic Now</button>
         <button class="diag-chip" id="btn-mic-mode" type="button">Mic: Auto</button>
+        <button class="diag-chip" id="btn-clock-precision" type="button">Clock: HH:MM</button>
         <button class="diag-chip" id="btn-open-ytm-diag" type="button">Open YouTube Music</button>
         <button class="diag-chip" id="btn-fk-bridge" type="button">FK Sleep Dimmer: On</button>
         <button class="diag-chip" id="btn-import-clip" type="button">Paste Config from Clipboard</button>
@@ -1266,8 +1360,10 @@
        MODULE 5: 3D MECHANICAL SPLIT-FLAP CLOCK + ANTI-RETENTION DRIFT
        ========================================================================= */
     const FlipClockRenderer = (() => {
-      const ids = ['digit-h1', 'digit-h2', 'digit-m1', 'digit-m2'];
-      const prevVals = ['', '', '', ''];
+      const ids = ['digit-h1', 'digit-h2', 'digit-m1', 'digit-m2', 'digit-s1', 'digit-s2'];
+      const prevVals = ['', '', '', '', '', ''];
+      let precisionMode = localStorage.getItem('apollo_clock_precision') || 'hm'; // 'hm' | 'hms' | 'hmsms'
+      let msRafId = null;
       const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
       const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 
@@ -1329,10 +1425,15 @@
         const hh = String(h).padStart(2, '0');
         const mm = String(now.getMinutes()).padStart(2, '0');
 
+        const ss = String(now.getSeconds()).padStart(2, '0');
         setDigit(0, hh[0], animate);
         setDigit(1, hh[1], animate);
         setDigit(2, mm[0], animate);
         setDigit(3, mm[1], animate);
+        if (precisionMode !== 'hm') {
+          setDigit(4, ss[0], animate);
+          setDigit(5, ss[1], animate);
+        }
 
         const ampmEl = $('ampm-badge');
         if (ampmEl) ampmEl.textContent = ampm;
@@ -1347,29 +1448,75 @@
       function fitStandbyClock() {
         const W = window.innerWidth || document.documentElement.clientWidth || 1280;
         const H = window.innerHeight || document.documentElement.clientHeight || 800;
-        const padX = Math.max(24, Math.round(W * 0.03));
+        const padX = Math.max(24, Math.round(W * 0.028));
         const usableW = W - padX * 2;
-        const pairGap = Math.max(10, Math.round(W * 0.013));
-        const colonGap = Math.max(18, Math.round(W * 0.022));
-        const maxCardW = Math.floor((usableW - pairGap * 2 - colonGap * 2 - 14) / 4);
-        const targetH = Math.round(H * 0.56);
-        const cardH = Math.max(180, Math.min(targetH, Math.round(maxCardW * 1.68)));
-        const cardW = Math.max(110, Math.min(maxCardW, Math.round(cardH * 0.62)));
-        const fontSize = Math.round(cardH * 0.78);
+        const pairGap = Math.max(6, Math.round(W * 0.007));
+        const colonGap = Math.max(12, Math.round(W * 0.014));
+        const extraUnits = precisionMode === 'hmsms' ? 2.15 : (precisionMode === 'hms' ? 1.35 : 0);
+        const totalUnits = 4 + extraUnits;
+        const extraGaps = precisionMode === 'hmsms' ? 62 : (precisionMode === 'hms' ? 36 : 0);
+        const maxCardW = Math.floor((usableW - pairGap * 2 - colonGap * 2 - 14 - extraGaps) / totalUnits);
+        const targetH = Math.round(H * (precisionMode === 'hm' ? 0.72 : 0.66));
+        const cardH = Math.max(195, Math.min(targetH, Math.round(maxCardW * 2.08)));
+        const cardW = Math.max(104, Math.min(maxCardW, Math.round(cardH * 0.50)));
+        const fontSize = Math.round(cardH * 0.80);
+        // Exact 60% scale for Seconds & Milliseconds
+        const subH = Math.round(cardH * 0.60);
+        const subW = Math.round(cardW * 0.60);
+        const subFont = Math.round(subH * 0.78);
+        const msW = Math.round(subW * 1.48);
+        const msFont = Math.round(subH * 0.58);
+
         const r = document.documentElement.style;
         r.setProperty('--clock-card-w', cardW + 'px');
         r.setProperty('--clock-card-h', cardH + 'px');
         r.setProperty('--clock-font-size', fontSize + 'px');
         r.setProperty('--clock-pair-gap', pairGap + 'px');
         r.setProperty('--clock-colon-gap', colonGap + 'px');
+        r.setProperty('--clock-sub-w', subW + 'px');
+        r.setProperty('--clock-sub-h', subH + 'px');
+        r.setProperty('--clock-sub-font', subFont + 'px');
+        r.setProperty('--clock-sub-gap', Math.max(10, Math.round(colonGap * 0.85)) + 'px');
+        r.setProperty('--clock-sub-pair-gap', Math.max(5, Math.round(pairGap * 0.75)) + 'px');
+        r.setProperty('--clock-ms-w', msW + 'px');
+        r.setProperty('--clock-ms-font', msFont + 'px');
+      }
+
+      function startMsLoop() {
+        if (msRafId) cancelAnimationFrame(msRafId);
+        if (precisionMode !== 'hmsms') return;
+        const msEl = $('digit-ms-val');
+        const tick = () => {
+          if (precisionMode !== 'hmsms') { msRafId = null; return; }
+          if (msEl && ApolloStore.get().mode === 'AMBIENT_IDLE') {
+            const cs = Math.floor(new Date().getMilliseconds() / 10);
+            msEl.textContent = String(cs).padStart(2, '0');
+          }
+          msRafId = requestAnimationFrame(tick);
+        };
+        msRafId = requestAnimationFrame(tick);
+      }
+
+      function setPrecision(mode) {
+        if (!['hm', 'hms', 'hmsms'].includes(mode)) mode = 'hm';
+        precisionMode = mode;
+        try { localStorage.setItem('apollo_clock_precision', mode); } catch (_) {}
+        document.body.setAttribute('data-clock-precision', mode);
+        fitStandbyClock();
+        update(false);
+        startMsLoop();
+        const btn = $('btn-clock-precision');
+        if (btn) btn.textContent = mode === 'hmsms' ? 'Clock: +Sec & ms' : (mode === 'hms' ? 'Clock: +Seconds' : 'Clock: HH:MM');
       }
 
       function init() {
+        document.body.setAttribute('data-clock-precision', precisionMode);
         fitStandbyClock();
         window.addEventListener('resize', fitStandbyClock);
         window.addEventListener('orientationchange', () => setTimeout(fitStandbyClock, 250));
         ids.forEach(buildCardDOM);
         update(false);
+        startMsLoop();
         setInterval(() => update(true), 1000);
 
         // Subtle LCD anti-retention micro-drift (1–2px every 5 min)
@@ -1382,7 +1529,7 @@
         }, 300000);
       }
 
-      return { init, update };
+      return { init, update, setPrecision, getPrecision: () => precisionMode };
     })();
 
     /* =========================================================================
@@ -2413,17 +2560,16 @@
 
         const isCustomId = /^voice(key)?_/i.test(voiceTarget);
         const gcVoice = isCustomId ? 'Zubenelgenubi' : voiceTarget;
-        // Always prioritize /v1beta/interactions (Gemini 3.8 TTS + APOLLO_STYLE) so answers match "Yes, master." 100%!
+        // Always use /v1beta/interactions (Lite first for 2x faster Zubenelgenubi speech with identical APOLLO_STYLE!)
         const routes = [
-          { kind: 'inter', model: 'gemini-3.8-flash-tts', voice: voiceTarget },
           { kind: 'inter', model: 'gemini-3.8-flash-lite-tts', voice: voiceTarget },
-          { kind: 'gc', model: 'gemini-3.8-flash-tts', voice: gcVoice }
+          { kind: 'inter', model: 'gemini-3.8-flash-tts', voice: voiceTarget }
         ];
 
-        // Prioritize the last known working route immediately!
+        // Only reuse cached 'inter:*' routes so voice NEVER drifts to a different endpoint
         try {
           const savedRoute = localStorage.getItem(LS.TTS_ROUTE);
-          if (savedRoute) {
+          if (savedRoute && savedRoute.startsWith('inter:')) {
             const idx = routes.findIndex((r) => `${r.kind}:${r.model}` === savedRoute);
             if (idx > 0) {
               const [hit] = routes.splice(idx, 1);
@@ -2468,7 +2614,7 @@
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
               body: JSON.stringify(body)
-            }, 10500);
+            }, 25000);
 
             if (!res.ok) {
               const errMsg = await parseErrorBody(res);
@@ -2500,7 +2646,7 @@
             );
             return { buffer: decoded, rawWavBuf: decodeBuf, error: null };
           } catch (netErr) {
-            const msg = netErr?.name === 'AbortError' ? 'Timeout (10.5s)' : (netErr?.message || String(netErr));
+            const msg = netErr?.name === 'AbortError' ? 'Timeout (25s)' : (netErr?.message || String(netErr));
             attempts.push(`${r.model} (${r.kind}) → ${msg}`);
           }
         }
@@ -2661,24 +2807,53 @@
           return;
         }
 
-        const { buffer, rawWavBuf } = await synthesizeGeminiTTS(clean);
-        if (mySeq !== speakingSeq) return;
-
-        if (buffer) {
-          if (opts.isWakeAck) {
-            wakeClipBuffer = buffer;
-            if (rawWavBuf && rawWavBuf.byteLength < 350000) {
-              try {
-                localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
-                  voice: ConfigLoader.activeVoiceName(ApolloStore.get().config),
-                  b64: arrayBufferToB64(rawWavBuf)
-                }));
-              } catch (_) {}
-            }
+        // Gemini Live pipelined sentence streaming: synthesize & play sentence 1 while sentence 2 generates in parallel!
+        const rawParts = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
+        const sentences = [];
+        for (const p of rawParts) {
+          const t = p.trim();
+          if (!t) continue;
+          if (sentences.length && (sentences[sentences.length - 1].length + t.length < 75)) {
+            sentences[sentences.length - 1] += ' ' + t;
+          } else {
+            sentences.push(t);
           }
-          await playAudioBuffer(buffer, mySeq);
+        }
+
+        if (sentences.length > 1 && !opts.isWakeAck) {
+          let nextPromise = synthesizeGeminiTTS(sentences[0]);
+          for (let i = 0; i < sentences.length; i++) {
+            const { buffer } = await nextPromise;
+            if (mySeq !== speakingSeq) return;
+            if (i + 1 < sentences.length) {
+              nextPromise = synthesizeGeminiTTS(sentences[i + 1]);
+            }
+            if (buffer) {
+              await playAudioBuffer(buffer, mySeq);
+            } else {
+              await speakBrowserFallback(sentences[i], mySeq);
+            }
+            if (mySeq !== speakingSeq) return;
+          }
         } else {
-          await speakBrowserFallback(clean, mySeq);
+          const { buffer, rawWavBuf } = await synthesizeGeminiTTS(clean);
+          if (mySeq !== speakingSeq) return;
+          if (buffer) {
+            if (opts.isWakeAck) {
+              wakeClipBuffer = buffer;
+              if (rawWavBuf && rawWavBuf.byteLength < 350000) {
+                try {
+                  localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
+                    voice: ConfigLoader.activeVoiceName(ApolloStore.get().config),
+                    b64: arrayBufferToB64(rawWavBuf)
+                  }));
+                } catch (_) {}
+              }
+            }
+            await playAudioBuffer(buffer, mySeq);
+          } else {
+            await speakBrowserFallback(clean, mySeq);
+          }
         }
 
         if (mySeq === speakingSeq && opts.enterFollowUp !== false && ApolloStore.get().mode === 'SPEAKING') {
@@ -2693,6 +2868,8 @@
         if (followUpTimer) { clearTimeout(followUpTimer); followUpTimer = null; }
       }
 
+      let conversationHistory = [];
+
       function enterFollowUpWindow() {
         clearFollowUpTimer();
         if (ApolloStore.get().isMuted) {
@@ -2704,11 +2881,16 @@
         $('transcript-line').classList.add('muted-hint');
         $('transcript-line').textContent = 'Listening for follow-up…';
         UIMotion.syncTargets();
-        safeStartRecognition();
 
-        followUpTimer = setTimeout(() => {
-          if (ApolloStore.get().mode === 'FOLLOW_UP') returnToIdle();
-        }, 10000);
+        if (useRecorderFallback) {
+          // Automatically listen for follow-up speech in Recorder mode (Gemini Live style!)
+          startFallbackVoiceCapture({ isFollowUp: true });
+        } else {
+          safeStartRecognition();
+          followUpTimer = setTimeout(() => {
+            if (ApolloStore.get().mode === 'FOLLOW_UP') returnToIdle();
+          }, 10000);
+        }
       }
 
       function returnToIdle() {
@@ -2716,12 +2898,16 @@
         clearTimeout(thinkingPillTimer);
         stopAudioPlayback();
         commandCaptureActive = false;
+        conversationHistory = [];
         ApolloStore.get().activeCard = null;
         $('status-pill').classList.remove('visible');
         $('transcript-line').textContent = '';
         ApolloStore.setMode('AMBIENT_IDLE');
         UIMotion.syncTargets();
-        if (!ApolloStore.get().isMuted) safeStartRecognition();
+        if (!ApolloStore.get().isMuted) {
+          if (useRecorderFallback) ensureMicAmplitude(true);
+          else safeStartRecognition();
+        }
       }
 
       async function enterDeepSleep(silent = false) {
@@ -2805,9 +2991,12 @@
           const loop = () => {
             micRaf = requestAnimationFrame(loop);
             const st = ApolloStore.get();
-            if (!micAnalyser || st.isMuted || st.mode === 'YOUTUBE_MODE') return;
-            const wantVad = useRecorderFallback && (st.mode === 'AMBIENT_IDLE' || st.mode === 'DEEP_SLEEP');
-            if (wantVad || st.mode === 'LISTENING' || st.mode === 'FOLLOW_UP' || st.mode === 'MUSIC_MODE') {
+            if (!micAnalyser || st.isMuted) return;
+            const wantVad = useRecorderFallback && (
+              st.mode === 'AMBIENT_IDLE' || st.mode === 'DEEP_SLEEP' ||
+              st.mode === 'YOUTUBE_MODE' || st.mode === 'MUSIC_MODE' || st.mode === 'ALERT'
+            );
+            if (wantVad || st.mode === 'LISTENING' || st.mode === 'FOLLOW_UP') {
               micAnalyser.getByteTimeDomainData(buf);
               let sum = 0;
               for (let i = 0; i < buf.length; i++) {
@@ -2899,7 +3088,7 @@
         if (vadWakeBusy || activeRecorder || now - lastVadAt < 2800) return;
         const st = ApolloStore.get();
         if (st.isMuted || !micStream || typeof MediaRecorder === 'undefined') return;
-        if (st.mode !== 'AMBIENT_IDLE' && st.mode !== 'DEEP_SLEEP') return;
+        if (st.mode === 'LISTENING' || st.mode === 'THINKING' || st.mode === 'SPEAKING' || st.mode === 'FOLLOW_UP') return;
 
         vadWakeBusy = true;
         lastVadAt = now;
@@ -2912,7 +3101,7 @@
           rec.onstop = async () => {
             try {
               const curMode = ApolloStore.get().mode;
-              if (curMode !== 'AMBIENT_IDLE' && curMode !== 'DEEP_SLEEP') { vadWakeBusy = false; return; }
+              if (curMode === 'LISTENING' || curMode === 'THINKING' || curMode === 'SPEAKING' || curMode === 'FOLLOW_UP') { vadWakeBusy = false; return; }
               const blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' });
               if (blob.size < 1400) { vadWakeBusy = false; return; }
               const text = await transcribeAudioBlob(blob);
@@ -2924,6 +3113,7 @@
                   await wakeFromDeepSleep(false);
                 }
               } else if (lower.includes('apollo')) {
+                if (curMode === 'YOUTUBE_MODE') YouTubeStreamer.setPaused(true);
                 const after = text.slice(lower.indexOf('apollo') + 6).replace(/^[,.\s]+/, '').trim();
                 if (after.length > 2) {
                   playWakeChime();
@@ -2950,7 +3140,8 @@
         }
       }
 
-      async function startFallbackVoiceCapture() {
+      async function startFallbackVoiceCapture(opts = {}) {
+        const isFollowUp = Boolean(opts.isFollowUp);
         if (activeRecorder && activeRecorder.state === 'recording') return;
         safeStopRecognition();
         await ensureMicAmplitude(true);
@@ -2973,22 +3164,29 @@
             const recMime = (activeRecorder && activeRecorder.mimeType) || mime || 'audio/webm';
             const blob = new Blob(chunks, { type: recMime });
             activeRecorder = null;
-            if (blob.size < 1200 || ApolloStore.get().mode === 'AMBIENT_IDLE') return;
+            const curMode = ApolloStore.get().mode;
+            if (blob.size < 1200 || curMode === 'AMBIENT_IDLE' || curMode === 'DEEP_SLEEP') return;
+            if (isFollowUp && !heardSpeech) {
+              if (ApolloStore.get().mode === 'FOLLOW_UP') returnToIdle();
+              return;
+            }
             showThinking('Transcribing…');
             const text = await transcribeAudioBlob(blob);
             hideThinking();
-            if (text) {
+            if (text && text.replace(/[^a-z0-9]/gi, '').length > 0) {
               $('transcript-line').classList.remove('muted-hint');
               $('transcript-line').textContent = text;
               commandCaptureActive = false;
               const cleaned = text.replace(/^apollo[,.\s]*/i, '').trim();
               if (cleaned) processUserCommand(cleaned);
+            } else if (isFollowUp) {
+              if (ApolloStore.get().mode === 'FOLLOW_UP') returnToIdle();
             } else {
               $('transcript-line').classList.add('muted-hint');
               $('transcript-line').textContent = ApolloStore.get().config.geminiKey || ApolloStore.get().config.groqKey
-                ? 'Did not catch that — tap Clock or press Spacebar'
-                : 'Add Gemini/Groq API key for Brave mic transcription';
-              setTimeout(() => { if (ApolloStore.get().mode === 'LISTENING') returnToIdle(); }, 3000);
+                ? 'Did not catch that — tap Clock or say "Apollo"'
+                : 'Add Gemini/Groq API key for mic transcription';
+              setTimeout(() => { if (ApolloStore.get().mode === 'LISTENING') returnToIdle(); }, 2500);
             }
           };
 
@@ -2998,16 +3196,19 @@
             'Mic: Recording now (tap Listen to send, or pause speaking)'
           );
           $('transcript-line').classList.add('muted-hint');
-          $('transcript-line').textContent = 'Listening… Speak now (tap Listen when done)';
+          $('transcript-line').textContent = isFollowUp
+            ? 'Listening for follow-up… (speak now)'
+            : 'Listening… Speak now (tap Listen when done)';
 
           let elapsed = 0;
+          const maxMs = isFollowUp ? 6800 : 6200;
           clearInterval(recorderStopTimer);
           recorderStopTimer = setInterval(() => {
             elapsed += 200;
             const lvl = ApolloStore.get().audioLevel || 0;
-            if (lvl > 0.03) { heardSpeech = true; silentTicks = 0; }
+            if (lvl > 0.035) { heardSpeech = true; silentTicks = 0; }
             else if (heardSpeech) { silentTicks += 200; }
-            if ((heardSpeech && silentTicks >= 1100) || elapsed >= 5500) {
+            if ((heardSpeech && silentTicks >= 1000) || elapsed >= maxMs) {
               if (activeRecorder && activeRecorder.state === 'recording') activeRecorder.stop();
             }
           }, 200);
@@ -3488,7 +3689,7 @@
           await speak('All systems are running smoothly, master. How can I help?');
           return;
         }
-        if (/^(thanks|thank you|thank you apollo|thanks apollo)[!.?]*$/.test(lower)) {
+        if (/^(thanks|thank you|thank you apollo|thanks apollo|that'?s all|nothing else|never ?mind|dismiss|goodbye|bye)[!.?]*$/.test(lower)) {
           await speak('Always a pleasure, master.', { enterFollowUp: false });
           returnToIdle();
           return;
@@ -3537,6 +3738,26 @@
         if (st.ringingAlarm) {
           if (/\bsnooze\b/.test(lower)) { AlarmEngine.snooze(5); return; }
           if (/\b(stop|dismiss|off|cancel|wake)\b/.test(lower)) { AlarmEngine.dismiss(); return; }
+        }
+
+        // Clock Precision Voice Commands ("show seconds and milliseconds" / "show seconds" / "hide seconds")
+        if (/\b(hide|remove|turn off|disable|no)\b.*\b(second|seconds|millisecond|milliseconds|ms)\b|\b(normal|simple|minimal)\s+clock\b/.test(lower)) {
+          FlipClockRenderer.setPrecision('hm');
+          await speak('Back to hours and minutes, master.', { enterFollowUp: false });
+          returnToIdle();
+          return;
+        }
+        if (/\b(show|turn on|enable|add|display)\b.*\b(millisecond|milliseconds|ms)\b|\bprecision\s+clock\b/.test(lower)) {
+          FlipClockRenderer.setPrecision('hmsms');
+          await speak('Showing seconds and milliseconds on the clock, master.', { enterFollowUp: false });
+          returnToIdle();
+          return;
+        }
+        if (/\b(show|turn on|enable|add|display)\b.*\b(second|seconds)\b/.test(lower)) {
+          FlipClockRenderer.setPrecision('hms');
+          await speak('Showing seconds on the clock, master.', { enterFollowUp: false });
+          returnToIdle();
+          return;
         }
 
         // Open YouTube Music directly
@@ -3782,6 +4003,9 @@
         // Autonomous Programmable Cloud AI Brain (Gemini 3.8 Flash -> Groq Backup)
         showThinking('Thinking…');
         const aiResult = await askCloudBrain(query);
+        conversationHistory.push({ role: 'user', text: query });
+        if (aiResult?.speak) conversationHistory.push({ role: 'assistant', text: aiResult.speak });
+        if (conversationHistory.length > 12) conversationHistory = conversationHistory.slice(-12);
         hideThinking();
 
         if (aiResult.action && aiResult.action.type && aiResult.action.type !== 'none') {
@@ -3849,6 +4073,9 @@ You can autonomously control the desk hardware by choosing one of these action o
 - {"type":"standby"}
 - {"type":"none"}
 
+Style: Speak like Gemini Live / Google Assistant — warm, natural, crisp, and direct (1–2 short spoken sentences under 28 words unless asked for a deeper explanation). Remember recent turns below for follow-up questions.
+Recent conversation:
+${conversationHistory.slice(-6).map((t) => `${t.role === 'user' ? 'User' : 'Apollo'}: ${t.text}`).join('\n') || '(new conversation)'}
 Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? Math.round(st.weather.temp) + 'C ' + st.weather.condition : 'unknown'}, Indian AQI ${st.air?.naqi?.value ?? 'unknown'}, Pomodoro active: ${st.pomodoro.active}, YouTube open: ${st.youtube.active}, Laptop extension online: ${st.bridge.online}.`;
 
         // Helper to try Laptop Ollama (local 8GB-friendly model via apollo_bridge.py)
@@ -5032,6 +5259,20 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
             VoiceEngine.toggleMicMode();
             $('btn-mic-mode').textContent = VoiceEngine.getMicModeLabel();
             syncUI();
+          };
+        }
+        if ($('btn-clock-precision')) {
+          const syncClockBtn = () => {
+            const pm = FlipClockRenderer.getPrecision();
+            $('btn-clock-precision').textContent = pm === 'hmsms' ? 'Clock: +Sec & ms' : (pm === 'hms' ? 'Clock: +Seconds' : 'Clock: HH:MM');
+          };
+          syncClockBtn();
+          $('btn-clock-precision').onclick = () => {
+            const order = ['hm', 'hms', 'hmsms'];
+            const next = order[(order.indexOf(FlipClockRenderer.getPrecision()) + 1) % order.length];
+            FlipClockRenderer.setPrecision(next);
+            syncClockBtn();
+            showToast(next === 'hmsms' ? 'Clock: Hours, Minutes, Seconds & ms' : (next === 'hms' ? 'Clock: Hours, Minutes & Seconds' : 'Clock: Hours & Minutes'));
           };
         }
         $('btn-open-ytm-diag').onclick = () => { setOpen(false); openYouTubeMusicDirect(); };
