@@ -228,17 +228,83 @@
     .presence-dot.muted { background: var(--ink-whisper); opacity: 0.38; animation: none; }
     @keyframes calmDotBreathe { 0%, 100% { transform: scale(0.86); opacity: 0.34; } 50% { transform: scale(1.18); opacity: 0.88; } }
 
-    .mini-timer-chip {
-      display: none; align-items: center; height: 28px; padding: 0 11px;
-      border-radius: var(--radius-pill); background: var(--surface-card);
-      border: 1px solid var(--hairline); font-size: 11px; color: var(--ink-primary); cursor: pointer;
+    /* StandBy / Braun-inspired Live Activity Desk Widgets (top-center of Standby Clock) */
+    .live-activity-dock {
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: auto; z-index: 4; max-width: 560px; flex-wrap: nowrap;
     }
-    .mini-timer-chip > * + * { margin-left: 7px; }
-    .mini-timer-chip.visible { display: inline-flex; }
-    .mini-timer-ring {
-      width: 12px; height: 12px; border-radius: 50%;
-      border: 1.5px solid rgba(var(--tod-accent-rgb), 0.25); border-top-color: var(--tod-accent);
-      animation: gentleSpin 3.4s linear infinite;
+    .live-activity-dock > .live-widget + .live-widget { margin-left: 12px; }
+    .live-activity-dock.compact > .live-widget + .live-widget { margin-left: 6px; }
+    .live-activity-dock.compact .live-widget { height: 58px; padding: 0 9px 0 8px; border-radius: 16px; }
+    .live-activity-dock.compact .live-widget > * + * { margin-left: 7px; }
+    .live-activity-dock.compact .lw-ring-wrap,
+    .live-activity-dock.compact .lw-ring-svg { width: 32px; height: 32px; }
+    .live-activity-dock.compact .lw-ring-center { font-size: 8px; }
+    .live-activity-dock.compact .lw-meta { min-width: 60px; }
+    .live-activity-dock.compact .lw-kicker { font-size: 8.5px; max-width: 78px; letter-spacing: 0.10em; }
+    .live-activity-dock.compact .lw-value { font-size: 18px; }
+    .live-activity-dock.compact .lw-ctrl-btn { width: 26px; height: 26px; font-size: 10px; }
+
+    .live-widget {
+      display: none; align-items: center; height: 68px; padding: 0 14px 0 12px;
+      border-radius: 20px; background: var(--surface-card);
+      border: 1.5px solid rgba(var(--tod-accent-rgb), 0.34);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      color: var(--ink-primary); cursor: pointer;
+      transition: transform 0.22s var(--ease-out), border-color 0.25s ease;
+    }
+    .live-widget.visible { display: inline-flex; animation: liveWidgetIn 0.35s var(--ease-out) both; }
+    .live-widget:active { transform: scale(0.97); }
+    .live-widget > * + * { margin-left: 12px; }
+    @keyframes liveWidgetIn { from { opacity: 0; transform: translateY(-8px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+    .live-widget.kind-pomo { border-color: rgba(244, 162, 97, 0.48); }
+    .live-widget.kind-timer { border-color: rgba(100, 210, 255, 0.48); }
+    .live-widget.kind-sw { border-color: rgba(94, 194, 138, 0.48); }
+    .live-widget.paused { opacity: 0.78; }
+
+    .lw-ring-wrap { position: relative; width: 44px; height: 44px; flex-shrink: 0; }
+    .lw-ring-svg { width: 44px; height: 44px; transform: rotate(-90deg); display: block; }
+    .lw-ring-track { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 3.4; }
+    .lw-ring-prog { fill: none; stroke: var(--tod-accent); stroke-width: 3.6; stroke-linecap: round; transition: stroke-dashoffset 0.35s linear; }
+    .live-widget.kind-pomo .lw-ring-prog { stroke: #F4A261; }
+    .live-widget.kind-timer .lw-ring-prog { stroke: #64D2FF; }
+    .live-widget.kind-sw .lw-ring-prog { stroke: #5EC28A; transition: none; }
+    .lw-ring-center {
+      position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; color: var(--ink-secondary);
+    }
+
+    .lw-meta { display: flex; flex-direction: column; justify-content: center; text-align: left; min-width: 82px; }
+    .lw-kicker {
+      font-size: 10px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+      color: var(--ink-secondary); line-height: 1.15; white-space: nowrap; max-width: 132px;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .live-widget.kind-pomo .lw-kicker { color: #F4A261; }
+    .live-widget.kind-timer .lw-kicker { color: #64D2FF; }
+    .live-widget.kind-sw .lw-kicker { color: #5EC28A; }
+    .lw-value {
+      font-size: 26px; font-weight: 600; line-height: 1.08; letter-spacing: -0.02em;
+      color: var(--ink-primary); margin-top: 2px;
+    }
+
+    .lw-ctrl-btn {
+      width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(255, 255, 255, 0.08); border: 1px solid var(--hairline);
+      color: var(--ink-primary); font-size: 12px; cursor: pointer;
+    }
+    .lw-ctrl-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.16); }
+
+    /* Google Calendar Card Badges */
+    .cal-meta-row { display: flex; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+    .cal-meta-row > * + * { margin-left: 8px; }
+    .cal-badge {
+      display: inline-flex; align-items: center; padding: 5px 11px; border-radius: var(--radius-pill);
+      background: rgba(var(--tod-accent-rgb), 0.14); border: 1px solid rgba(var(--tod-accent-rgb), 0.34);
+      font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-primary);
     }
     @keyframes gentleSpin { to { transform: rotate(360deg); } }
 
@@ -815,11 +881,54 @@
               <span class="bridge-pill-dot"></span>
               <span id="bridge-pill-text">PC LINKED</span>
             </div>
-            <div id="mini-chips-wrap" style="display:flex;align-items:center;">
-              <button class="mini-timer-chip mono" id="mini-pomo-chip" type="button"><span class="mini-timer-ring"></span><span id="mini-pomo-val">25:00</span></button>
-              <button class="mini-timer-chip mono" id="mini-timer-chip" type="button" style="margin-left:8px;"><span class="mini-timer-ring"></span><span id="mini-timer-val">00:00</span></button>
-              <button class="mini-timer-chip mono" id="mini-sw-chip" type="button" style="margin-left:8px;"><span class="mini-timer-ring"></span><span id="mini-sw-val">00:00</span></button>
+          </div>
+        </div>
+
+        <!-- StandBy Live Activity Desk Widgets (visible when minimized to main clock) -->
+        <div class="live-activity-dock" id="live-activity-dock">
+          <div class="live-widget kind-pomo" id="mini-pomo-chip" role="button" tabindex="0">
+            <div class="lw-ring-wrap">
+              <svg class="lw-ring-svg" viewBox="0 0 44 44">
+                <circle class="lw-ring-track" cx="22" cy="22" r="18"/>
+                <circle class="lw-ring-prog" id="lw-pomo-ring" cx="22" cy="22" r="18" stroke-dasharray="113.10" stroke-dashoffset="0"/>
+              </svg>
+              <div class="lw-ring-center mono" id="lw-pomo-pct">100%</div>
             </div>
+            <div class="lw-meta">
+              <span class="lw-kicker mono" id="lw-pomo-kicker">POMODORO · 1/4</span>
+              <span class="lw-value tabular mono" id="mini-pomo-val">25:00</span>
+            </div>
+            <button class="lw-ctrl-btn" id="btn-lw-pomo-toggle" type="button" title="Pause / Resume">❚❚</button>
+          </div>
+
+          <div class="live-widget kind-timer" id="mini-timer-chip" role="button" tabindex="0">
+            <div class="lw-ring-wrap">
+              <svg class="lw-ring-svg" viewBox="0 0 44 44">
+                <circle class="lw-ring-track" cx="22" cy="22" r="18"/>
+                <circle class="lw-ring-prog" id="lw-timer-ring" cx="22" cy="22" r="18" stroke-dasharray="113.10" stroke-dashoffset="0"/>
+              </svg>
+              <div class="lw-ring-center mono" id="lw-timer-pct">100%</div>
+            </div>
+            <div class="lw-meta">
+              <span class="lw-kicker mono" id="lw-timer-kicker">TIMER</span>
+              <span class="lw-value tabular mono" id="mini-timer-val">00:00</span>
+            </div>
+            <button class="lw-ctrl-btn" id="btn-lw-timer-toggle" type="button" title="Pause / Resume">❚❚</button>
+          </div>
+
+          <div class="live-widget kind-sw" id="mini-sw-chip" role="button" tabindex="0">
+            <div class="lw-ring-wrap">
+              <svg class="lw-ring-svg" viewBox="0 0 44 44">
+                <circle class="lw-ring-track" cx="22" cy="22" r="18"/>
+                <circle class="lw-ring-prog" id="lw-sw-ring" cx="22" cy="22" r="18" stroke-dasharray="113.10" stroke-dashoffset="113.10"/>
+              </svg>
+              <div class="lw-ring-center mono">60s</div>
+            </div>
+            <div class="lw-meta">
+              <span class="lw-kicker mono" id="lw-sw-kicker">STOPWATCH</span>
+              <span class="lw-value tabular mono" id="mini-sw-val">00:00</span>
+            </div>
+            <button class="lw-ctrl-btn" id="btn-lw-sw-toggle" type="button" title="Pause / Resume">❚❚</button>
           </div>
         </div>
 
@@ -1117,12 +1226,12 @@
       } catch (_) { return false; }
     }
 
-    async function fetchWithTimeout(url, opts = {}, timeoutMs = 8000) {
+    async function fetchWithTimeout(url, opts = {}, timeoutMs = 8000, externalSignal = null) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false && !/^(http:\/\/(127\.0\.0\.1|localhost|192\.168\.|10\.|172\.))/.test(url)) {
         throw new Error('offline');
       }
       const ctrl = new AbortController();
-      const externalSig = opts.signal;
+      const externalSig = externalSignal || opts.signal;
       const onExternalAbort = () => ctrl.abort();
       if (externalSig) {
         if (externalSig.aborted) { ctrl.abort(); throw new DOMException('Aborted', 'AbortError'); }
@@ -2573,6 +2682,7 @@
       let activeSource = null;
       let analyserRaf = null;
       let wakeClipBuffer = null;
+      let wakeClipRawWavBuf = null;
       let wakeClipSourceLabel = '';
       let micStream = null;
       let micSourceNode = null;
@@ -2608,7 +2718,11 @@
       let lastProcessedFinalAt = 0;
 
       const APOLLO_STYLE = 'warm, calm, resonant lyric baritone, unhurried, crystalline diction';
-      const WAKE_WORD_RE = /\b(apollo|a\s*polo|apolo|appollo|opolo)\b/i;
+      const WAKE_WORD_RE = /\b(apollo|a\s*polo|apolo|appolo|appollo|opolo|apallo|up\s*polo|hey\s+polo)\b/i;
+      let askedAnythingElse = false;
+      let interimCommitTimer = null;
+      let lastInterimText = '';
+      let activeHtmlAudio = null;
 
       function cancelActiveTurn() {
         turnSeq++;
@@ -2821,16 +2935,6 @@
         } catch (_) {}
       }
 
-      async function fetchWithTimeout(url, options, timeoutMs = 4500) {
-        const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), timeoutMs);
-        try {
-          return await fetch(url, { ...options, signal: ctrl.signal });
-        } finally {
-          clearTimeout(tid);
-        }
-      }
-
       function arrayBufferToB64(buf) {
         const bytes = new Uint8Array(buf);
         let bin = '';
@@ -2841,90 +2945,167 @@
         return btoa(bin);
       }
 
-      // Fast cached-route Gemini TTS: remembers the first working route so there's NEVER a 10s waterfall
+      // 100% Zubenelgenubi-locked Gemini TTS across verified REST routes (remembers working route for <0.7s latency)
       async function synthesizeGeminiTTS(rawText) {
         const st = ApolloStore.get();
         const apiKey = (st.config.geminiKey || '').trim();
-        const voiceTarget = ConfigLoader.activeVoiceName(st.config);
         const cleanText = sanitizeSpeechText(rawText);
 
         if (!apiKey) {
-          const reason = 'No Gemini API key saved (import via #key=... or Clipboard)';
+          const reason = 'No Gemini API key saved (import via #key=... or Settings)';
           ApolloStore.setTTSDiag('err', `Voice: Fallback (speechSynthesis) — ${reason}`, 'Attempt trace: skipped (missing key)');
           return { buffer: null, rawWavBuf: null, error: reason };
         }
 
-        // Hard-lock 100% identically to gemini-3.8-flash-tts (/v1beta/interactions) with Zubenelgenubi + APOLLO_STYLE
         const lockedVoice = 'Zubenelgenubi';
+        const sig = activeTurnAbort ? activeTurnAbort.signal : undefined;
+        const routes = [
+          {
+            id: 'interactions:gemini-3.8-flash-tts',
+            url: 'https://generativelanguage.googleapis.com/v1beta/interactions',
+            parser: extractInteractionsAudio,
+            body: {
+              model: 'gemini-3.8-flash-tts',
+              input: [{
+                type: 'user_input',
+                content: [{
+                  type: 'text',
+                  text: cleanText,
+                  annotations: [{ type: 'speech_metadata', style: APOLLO_STYLE }]
+                }]
+              }],
+              response_format: { type: 'audio' },
+              generation_config: { speech_config: [{ voice: lockedVoice }] }
+            }
+          },
+          {
+            id: 'interactions:gemini-3.8-flash-lite-tts',
+            url: 'https://generativelanguage.googleapis.com/v1beta/interactions',
+            parser: extractInteractionsAudio,
+            body: {
+              model: 'gemini-3.8-flash-lite-tts',
+              input: [{
+                type: 'user_input',
+                content: [{
+                  type: 'text',
+                  text: cleanText,
+                  annotations: [{ type: 'speech_metadata', style: APOLLO_STYLE }]
+                }]
+              }],
+              response_format: { type: 'audio' },
+              generation_config: { speech_config: [{ voice: lockedVoice }] }
+            }
+          },
+          {
+            id: 'generateContent:gemini-2.5-flash-preview-tts',
+            url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',
+            parser: extractGenerateContentAudio,
+            body: {
+              contents: [{
+                parts: [{ text: `Speak in a ${APOLLO_STYLE} tone: ${cleanText}` }]
+              }],
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: { prebuiltVoiceConfig: { voiceName: lockedVoice } }
+                }
+              }
+            }
+          },
+          {
+            id: 'generateContent:gemini-3.8-flash-tts',
+            url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent',
+            parser: extractGenerateContentAudio,
+            body: {
+              contents: [{
+                parts: [{ text: `Speak in a ${APOLLO_STYLE} tone: ${cleanText}` }]
+              }],
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: { prebuiltVoiceConfig: { voiceName: lockedVoice } }
+                }
+              }
+            }
+          }
+        ];
+
+        // Put the last working Zubenelgenubi route first for near-instant response
+        try {
+          const cachedRoute = localStorage.getItem('apollo_tts_route');
+          if (cachedRoute) {
+            const idx = routes.findIndex((r) => r.id === cachedRoute);
+            if (idx > 0) {
+              const [hit] = routes.splice(idx, 1);
+              routes.unshift(hit);
+            }
+          }
+        } catch (_) {}
+
         const attempts = [];
         const t0 = performance.now();
-        const endpoint = 'https://generativelanguage.googleapis.com/v1beta/interactions';
-        const body = {
-          model: 'gemini-3.8-flash-tts',
-          input: [{
-            type: 'user_input',
-            content: [{
-              type: 'text',
-              text: cleanText,
-              annotations: [{ type: 'speech_metadata', style: APOLLO_STYLE }]
-            }]
-          }],
-          response_format: { type: 'audio' },
-          generation_config: { speech_config: [{ voice: lockedVoice }] }
-        };
 
-        for (let attempt = 0; attempt < 3; attempt++) {
-          if (attempt > 0) {
-            await new Promise((r) => setTimeout(r, 450 + Math.floor(Math.random() * 250)));
-          }
-          try {
-            const res = await fetchWithTimeout(endpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-              body: JSON.stringify(body),
-              signal: activeTurnAbort ? activeTurnAbort.signal : undefined
-            }, 9500);
-
-            if (!res.ok) {
-              const errMsg = await parseErrorBody(res);
-              attempts.push(`try ${attempt + 1} → ${errMsg}`);
-              if (res.status === 401 || res.status === 403 || res.status === 400) break;
-              continue;
+        for (const route of routes) {
+          const maxTries = route.id === routes[0].id ? 2 : 1;
+          for (let attempt = 0; attempt < maxTries; attempt++) {
+            if (sig && sig.aborted) return { buffer: null, rawWavBuf: null, error: 'aborted' };
+            if (attempt > 0) {
+              await new Promise((r) => setTimeout(r, 400 + Math.floor(Math.random() * 200)));
             }
+            try {
+              const res = await fetchWithTimeout(route.url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+                body: JSON.stringify(route.body)
+              }, 9500, sig);
 
-            const json = await res.json();
-            const audioObj = extractInteractionsAudio(json);
-            if (!audioObj?.data) {
-              attempts.push(`try ${attempt + 1} → HTTP 200 but no audio data`);
-              continue;
+              if (!res.ok) {
+                const errMsg = await parseErrorBody(res);
+                attempts.push(`${route.id} → ${errMsg}`);
+                if (res.status === 401 || res.status === 403) {
+                  ApolloStore.setTTSDiag('err', `Voice: API Key rejected (${res.status})`, `Trace: ${attempts.join(' | ')}`);
+                  return { buffer: null, rawWavBuf: null, error: errMsg };
+                }
+                if (res.status === 400 || res.status === 404) break; // try next route immediately
+                continue;
+              }
+
+              const json = await res.json();
+              const audioObj = route.parser(json) || extractGenerateContentAudio(json) || extractInteractionsAudio(json);
+              if (!audioObj?.data) {
+                attempts.push(`${route.id} → HTTP 200 no audio`);
+                break;
+              }
+
+              const rawBuf = b64ToArrayBuffer(audioObj.data);
+              const isWav = hasRiffHeader(rawBuf) || /wav/i.test(audioObj.mimeType || '');
+              const decodeBuf = isWav ? rawBuf : wrapPcmAsWav(rawBuf, 24000, 1);
+              let decoded = null;
+              try {
+                decoded = await getAudioContext().decodeAudioData(decodeBuf.slice(0));
+              } catch (_) {}
+
+              try { localStorage.setItem('apollo_tts_route', route.id); } catch (_) {}
+              const ms = ((performance.now() - t0) / 1000).toFixed(2);
+              const kb = Math.round(rawBuf.byteLength / 1024);
+              ApolloStore.setTTSDiag(
+                'ok',
+                `Voice: Gemini ${lockedVoice} OK · ${ms}s · ${kb} KB`,
+                `Active route: ${route.id}`
+              );
+              return { buffer: decoded, rawWavBuf: decodeBuf, error: null };
+            } catch (netErr) {
+              if (sig && sig.aborted) return { buffer: null, rawWavBuf: null, error: 'aborted' };
+              const msg = netErr?.name === 'AbortError' ? 'Timeout (9.5s)' : (netErr?.message || String(netErr));
+              attempts.push(`${route.id} → ${msg}`);
             }
-
-            const rawBuf = b64ToArrayBuffer(audioObj.data);
-            const isWav = hasRiffHeader(rawBuf) || /wav/i.test(audioObj.mimeType || '');
-            const decodeBuf = isWav ? rawBuf : wrapPcmAsWav(rawBuf, 24000, 1);
-            const decoded = await getAudioContext().decodeAudioData(decodeBuf.slice(0));
-            const ms = ((performance.now() - t0) / 1000).toFixed(2);
-            const kb = Math.round(rawBuf.byteLength / 1024);
-
-            ApolloStore.setTTSDiag(
-              'ok',
-              `Voice: Gemini ${lockedVoice} OK · ${ms}s · ${kb} KB ${isWav ? 'WAV' : 'PCM'}`,
-              attempts.length ? `Succeeded on retry (${attempts.join(' | ')})` : `Locked route: gemini-3.8-flash-tts`
-            );
-            return { buffer: decoded, rawWavBuf: decodeBuf, error: null };
-          } catch (netErr) {
-            if (activeTurnAbort && activeTurnAbort.signal.aborted) {
-              return { buffer: null, rawWavBuf: null, error: 'aborted' };
-            }
-            const msg = netErr?.name === 'AbortError' ? 'Timeout (9.5s)' : (netErr?.message || String(netErr));
-            attempts.push(`try ${attempt + 1} → ${msg}`);
           }
         }
 
         const primaryError = attempts[0] || 'Unknown TTS failure';
         ApolloStore.setTTSDiag(
           'err',
-          `Voice: Gemini ${lockedVoice} failed (browser voice locked off) — ${primaryError}`,
+          `Voice: Gemini ${lockedVoice} failed — ${primaryError}`,
           `Trace: ${attempts.join(' | ')}`
         );
         return { buffer: null, rawWavBuf: null, error: primaryError };
@@ -2937,6 +3118,7 @@
             const res = await fetch(path, { cache: 'force-cache' });
             if (res.ok) {
               const buf = await res.arrayBuffer();
+              wakeClipRawWavBuf = buf.slice(0);
               wakeClipBuffer = await getAudioContext().decodeAudioData(buf);
               wakeClipSourceLabel = path;
               return;
@@ -2949,6 +3131,7 @@
           const cached = JSON.parse(localStorage.getItem(LS.WAKE_CACHE) || 'null');
           if (cached && cached.voice === voiceName && cached.b64) {
             const buf = b64ToArrayBuffer(cached.b64);
+            wakeClipRawWavBuf = buf.slice(0);
             wakeClipBuffer = await getAudioContext().decodeAudioData(buf);
             return;
           }
@@ -2959,8 +3142,9 @@
           setTimeout(async () => {
             if (wakeClipBuffer) return;
             const { buffer, rawWavBuf } = await synthesizeGeminiTTS('Yes, master.');
-            if (buffer) {
+            if (buffer || rawWavBuf) {
               wakeClipBuffer = buffer;
+              wakeClipRawWavBuf = rawWavBuf || null;
               if (rawWavBuf && rawWavBuf.byteLength < 350000) {
                 try {
                   localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
@@ -2983,13 +3167,59 @@
           try { activeSource.stop(); activeSource.disconnect(); } catch (_) {}
           activeSource = null;
         }
+        if (activeHtmlAudio) {
+          try { activeHtmlAudio.pause(); activeHtmlAudio.src = ''; } catch (_) {}
+          activeHtmlAudio = null;
+        }
         if (analyserRaf) { cancelAnimationFrame(analyserRaf); analyserRaf = null; }
         if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (_) {} }
         activeUtterance = null;
         ApolloStore.get().audioLevel = 0;
       }
 
-      async function playAudioBuffer(buffer, seq) {
+      function playRawWavElement(rawWavBuf, seq) {
+        return new Promise((resolve) => {
+          if (seq !== speakingSeq || !rawWavBuf) return resolve(false);
+          let settled = false;
+          const blob = new Blob([rawWavBuf], { type: 'audio/wav' });
+          const url = URL.createObjectURL(blob);
+          const audio = new Audio(url);
+          audio.volume = appVolume;
+          activeHtmlAudio = audio;
+          let fakeTimer = null;
+          let watchdog = null;
+
+          const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            clearInterval(fakeTimer);
+            clearTimeout(watchdog);
+            if (cancelActivePlay === cancelFn) cancelActivePlay = null;
+            if (activeHtmlAudio === audio) activeHtmlAudio = null;
+            try { audio.pause(); } catch (_) {}
+            try { URL.revokeObjectURL(url); } catch (_) {}
+            ApolloStore.get().audioLevel = 0;
+            resolve(ok);
+          };
+          const cancelFn = () => finish(false);
+          cancelActivePlay = cancelFn;
+
+          fakeTimer = setInterval(() => {
+            if (seq !== speakingSeq) { finish(false); return; }
+            ApolloStore.get().audioLevel = 0.25 + Math.random() * 0.35;
+          }, 85);
+          watchdog = setTimeout(() => finish(true), 25000);
+
+          audio.onended = () => finish(true);
+          audio.onerror = () => finish(false);
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => finish(false));
+          }
+        });
+      }
+
+      async function playAudioBuffer(buffer, seq, rawWavBuf = null) {
         if (seq !== speakingSeq) return;
         const ctx = getAudioContext();
         if (ctx.state === 'suspended') {
@@ -2997,7 +3227,14 @@
             await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 450))]);
           } catch (_) {}
         }
-        if (seq !== speakingSeq || ctx.state !== 'running') return;
+        if (seq !== speakingSeq) return;
+        // If WebAudio is still suspended or decode failed, play the exact same Zubenelgenubi WAV via HTMLAudioElement!
+        if (!buffer || ctx.state !== 'running') {
+          if (rawWavBuf) {
+            await playRawWavElement(rawWavBuf, seq);
+          }
+          return;
+        }
 
         return new Promise((resolve) => {
           let settled = false;
@@ -3122,78 +3359,85 @@
           suspendAudioIfIdle(2200);
         };
 
-        // Fast cached wake-clip path for "Yes, master."
-        if (opts.isWakeAck && wakeClipBuffer) {
-          ApolloStore.setTTSDiag(
-            'ok',
-            wakeClipSourceLabel
-              ? `Voice: Local Wake Clip OK (${wakeClipSourceLabel})`
-              : `Voice: Gemini 3.8 Zubenelgenubi OK (Cached Wake Clip)`,
-            'Zero-latency cached AudioBuffer'
-          );
-          await playAudioBuffer(wakeClipBuffer, mySeq);
-          finishTTS();
-          return mySeq === speakingSeq;
-        }
-
-        // Gemini Live pipelined sentence streaming: NEVER merge sentence 1 so first audio starts ASAP!
-        const rawParts = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
-        const sentences = [];
-        for (const p of rawParts) {
-          const t = p.trim();
-          if (!t) continue;
-          if (sentences.length >= 2 && (sentences[sentences.length - 1].length + t.length < 90)) {
-            sentences[sentences.length - 1] += ' ' + t;
-          } else {
-            sentences.push(t);
+        try {
+          // Fast cached wake-clip path for "Yes, master."
+          if (opts.isWakeAck && (wakeClipBuffer || wakeClipRawWavBuf)) {
+            ApolloStore.setTTSDiag(
+              'ok',
+              wakeClipSourceLabel
+                ? `Voice: Local Wake Clip OK (${wakeClipSourceLabel})`
+                : `Voice: Gemini 3.8 Zubenelgenubi OK (Cached Wake Clip)`,
+              'Zero-latency cached AudioBuffer'
+            );
+            await playAudioBuffer(wakeClipBuffer, mySeq, wakeClipRawWavBuf);
+            return mySeq === speakingSeq;
           }
-        }
 
-        let anyPlayed = false;
-        if (sentences.length > 1 && !opts.isWakeAck) {
-          let nextPromise = synthesizeGeminiTTS(sentences[0]);
-          for (let i = 0; i < sentences.length; i++) {
-            const { buffer } = await nextPromise;
-            if (mySeq !== speakingSeq) { finishTTS(); return false; }
-            if (i + 1 < sentences.length) {
-              nextPromise = synthesizeGeminiTTS(sentences[i + 1]);
+          // Gemini Live pipelined sentence streaming: NEVER merge sentence 1 so first audio starts ASAP!
+          const rawParts = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
+          const sentences = [];
+          for (const p of rawParts) {
+            const t = p.trim();
+            if (!t) continue;
+            if (sentences.length >= 2 && (sentences[sentences.length - 1].length + t.length < 90)) {
+              sentences[sentences.length - 1] += ' ' + t;
+            } else {
+              sentences.push(t);
             }
-            if (buffer) {
+          }
+
+          let anyPlayed = false;
+          let lastTtsErr = '';
+          if (sentences.length > 1 && !opts.isWakeAck) {
+            let nextPromise = synthesizeGeminiTTS(sentences[0]);
+            for (let i = 0; i < sentences.length; i++) {
+              const { buffer, rawWavBuf, error } = await nextPromise;
+              if (error) lastTtsErr = error;
+              if (mySeq !== speakingSeq) return false;
+              if (i + 1 < sentences.length) {
+                nextPromise = synthesizeGeminiTTS(sentences[i + 1]);
+              }
+              if (buffer || rawWavBuf) {
+                anyPlayed = true;
+                await playAudioBuffer(buffer, mySeq, rawWavBuf);
+              } else if (!ApolloStore.get().config.geminiKey) {
+                anyPlayed = true;
+                await speakBrowserFallback(sentences[i], mySeq);
+              }
+              if (mySeq !== speakingSeq) return false;
+            }
+          } else {
+            const { buffer, rawWavBuf, error } = await synthesizeGeminiTTS(clean);
+            if (error) lastTtsErr = error;
+            if (mySeq !== speakingSeq) return false;
+            if (buffer || rawWavBuf) {
               anyPlayed = true;
-              await playAudioBuffer(buffer, mySeq);
+              if (opts.isWakeAck) {
+                wakeClipBuffer = buffer;
+                wakeClipRawWavBuf = rawWavBuf || null;
+                if (rawWavBuf && rawWavBuf.byteLength < 350000) {
+                  try {
+                    localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
+                      voice: 'Zubenelgenubi',
+                      b64: arrayBufferToB64(rawWavBuf)
+                    }));
+                  } catch (_) {}
+                }
+              }
+              await playAudioBuffer(buffer, mySeq, rawWavBuf);
             } else if (!ApolloStore.get().config.geminiKey) {
               anyPlayed = true;
-              await speakBrowserFallback(sentences[i], mySeq);
+              await speakBrowserFallback(clean, mySeq);
             }
-            if (mySeq !== speakingSeq) { finishTTS(); return false; }
           }
-        } else {
-          const { buffer, rawWavBuf } = await synthesizeGeminiTTS(clean);
-          if (mySeq !== speakingSeq) { finishTTS(); return false; }
-          if (buffer) {
-            anyPlayed = true;
-            if (opts.isWakeAck) {
-              wakeClipBuffer = buffer;
-              if (rawWavBuf && rawWavBuf.byteLength < 350000) {
-                try {
-                  localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
-                    voice: 'Zubenelgenubi',
-                    b64: arrayBufferToB64(rawWavBuf)
-                  }));
-                } catch (_) {}
-              }
-            }
-            await playAudioBuffer(buffer, mySeq);
-          } else if (!ApolloStore.get().config.geminiKey) {
-            anyPlayed = true;
-            await speakBrowserFallback(clean, mySeq);
-          }
-        }
 
-        if (!anyPlayed && mySeq === speakingSeq && ApolloStore.get().config.geminiKey) {
-          playErrorCue();
+          if (!anyPlayed && mySeq === speakingSeq && ApolloStore.get().config.geminiKey) {
+            playErrorCue();
+            showToast(`Voice error: ${String(lastTtsErr || 'check Gemini key').slice(0, 48)}`);
+          }
+        } finally {
+          if (mySeq === speakingSeq) finishTTS();
         }
-        finishTTS();
 
         const completed = mySeq === speakingSeq;
         if (completed && opts.enterFollowUp !== false && ApolloStore.get().mode === 'SPEAKING') {
@@ -3211,26 +3455,52 @@
 
       let conversationHistory = [];
 
-      function enterFollowUpWindow() {
+      function getActiveToolCardType() {
+        const st = ApolloStore.get();
+        if (st.pomodoro && st.pomodoro.active) return 'pomodoro';
+        if (st.timer && st.timer.active) return 'timer';
+        if (st.stopwatch && (st.stopwatch.running || st.stopwatch.elapsedMs > 0)) return 'stopwatch';
+        return null;
+      }
+
+      async function handleFollowUpSilence() {
+        if (ApolloStore.get().mode !== 'FOLLOW_UP') return;
+        if (!askedAnythingElse) {
+          askedAnythingElse = true;
+          commandCaptureActive = false;
+          const completed = await speak('Anything else, master?', { enterFollowUp: false });
+          if (completed && ApolloStore.get().mode === 'SPEAKING') {
+            enterFollowUpWindow(true);
+          }
+        } else {
+          askedAnythingElse = false;
+          returnToIdle(false);
+        }
+      }
+
+      function enterFollowUpWindow(isSecondPass = false) {
         clearFollowUpTimer();
+        clearTimeout(interimCommitTimer);
+        lastInterimText = '';
+        if (!isSecondPass) askedAnythingElse = false;
         if (ApolloStore.get().isMuted) {
-          followUpTimer = setTimeout(() => returnToIdle(), 6000);
+          followUpTimer = setTimeout(() => returnToIdle(false), 5000);
           return;
         }
         ApolloStore.setMode('FOLLOW_UP');
         commandCaptureActive = true;
         $('transcript-line').classList.add('muted-hint');
-        $('transcript-line').textContent = 'Listening for follow-up…';
+        $('transcript-line').textContent = isSecondPass ? 'Anything else, master?' : 'Listening for follow-up…';
         UIMotion.syncTargets();
 
+        const silenceMs = isSecondPass ? 6000 : 5000;
         if (useRecorderFallback) {
-          // Automatically listen for follow-up speech in Recorder mode (Gemini Live style!)
-          startFallbackVoiceCapture({ isFollowUp: true });
+          startFallbackVoiceCapture({ isFollowUp: true, silenceTimeoutMs: silenceMs });
         } else {
           safeStartRecognition();
           followUpTimer = setTimeout(() => {
-            if (ApolloStore.get().mode === 'FOLLOW_UP') returnToIdle();
-          }, 10000);
+            handleFollowUpSilence();
+          }, silenceMs);
         }
       }
 
@@ -3243,6 +3513,7 @@
       function stopAllMicCapture() {
         clearTimeout(wakeCommitTimer);
         clearTimeout(interimWatchdog);
+        clearTimeout(interimCommitTimer);
         clearInterval(recorderStopTimer);
         if (activeRecorder && activeRecorder.state === 'recording') {
           try { activeRecorder.onstop = null; activeRecorder.stop(); } catch (_) {}
@@ -3252,18 +3523,22 @@
         stopMicStream();
       }
 
-      function returnToIdle() {
+      function returnToIdle(forceClock = false) {
         cancelActiveTurn();
         clearFollowUpTimer();
         clearTimeout(thinkingPillTimer);
         clearTimeout(wakeCommitTimer);
         clearTimeout(interimWatchdog);
+        clearTimeout(interimCommitTimer);
+        lastInterimText = '';
+        askedAnythingElse = false;
         stopAudioPlayback();
         if (ApolloStore.get().ringingAlarm) AlarmEngine.stopRinging();
         if (ApolloStore.get().youtube.active) YouTubeStreamer.close(false);
         MusicModeRenderer.stop();
         commandCaptureActive = false;
         wakeAckPlaying = false;
+        speechMutedForTTS = false;
         vadWakeBusy = false;
         lastVadAt = 0;
         clearInterval(recorderStopTimer);
@@ -3271,10 +3546,20 @@
           try { activeRecorder.onstop = null; activeRecorder.stop(); } catch (_) {}
         }
         activeRecorder = null;
-        conversationHistory = [];
-        ApolloStore.get().activeCard = null;
         $('status-pill').classList.remove('visible');
         $('transcript-line').textContent = '';
+
+        // Stay on active Timer / Stopwatch / Pomodoro tab unless the user explicitly demands the main clock!
+        const activeTool = !forceClock ? getActiveToolCardType() : null;
+        if (activeTool) {
+          ApolloStore.setMode('SPEAKING');
+          CardRenderer.show({ type: activeTool });
+          resumeIdleListening();
+          return;
+        }
+
+        conversationHistory = [];
+        ApolloStore.get().activeCard = null;
         ApolloStore.setMode('AMBIENT_IDLE');
         UIMotion.syncTargets();
         resumeIdleListening();
@@ -3583,9 +3868,13 @@
             const blob = new Blob(chunks, { type: recMime });
             activeRecorder = null;
             const curMode = ApolloStore.get().mode;
-            if (myTurn !== turnSeq || blob.size < 1200 || curMode === 'AMBIENT_IDLE' || curMode === 'DEEP_SLEEP') return;
+            if (myTurn !== turnSeq || curMode === 'AMBIENT_IDLE' || curMode === 'DEEP_SLEEP') return;
             if (isFollowUp && !heardSpeech) {
-              if (ApolloStore.get().mode === 'FOLLOW_UP') returnToIdle();
+              if (ApolloStore.get().mode === 'FOLLOW_UP') handleFollowUpSilence();
+              return;
+            }
+            if (blob.size < 1200) {
+              if (isFollowUp && curMode === 'FOLLOW_UP') handleFollowUpSilence();
               return;
             }
             showThinking('Transcribing…');
@@ -3600,7 +3889,7 @@
               const cleaned = text.replace(/^(apollo|a\s*polo|apolo|appollo)[,.\s]*/i, '').trim();
               if (cleaned) processUserCommand(cleaned);
             } else if (isFollowUp) {
-              if (ApolloStore.get().mode === 'FOLLOW_UP') returnToIdle();
+              if (ApolloStore.get().mode === 'FOLLOW_UP') handleFollowUpSilence();
             } else {
               $('transcript-line').classList.add('muted-hint');
               $('transcript-line').textContent = ApolloStore.get().config.geminiKey || ApolloStore.get().config.groqKey
@@ -3621,7 +3910,7 @@
             : 'Listening… Speak now (tap Listen when done)';
 
           let elapsed = 0;
-          const noSpeechTimeout = isFollowUp ? 5500 : 5800;
+          const noSpeechTimeout = isFollowUp ? (opts.silenceTimeoutMs || 5000) : 6000;
           const maxUtteranceMs = 12000;
           clearInterval(recorderStopTimer);
           recorderStopTimer = setInterval(() => {
@@ -3666,6 +3955,7 @@
           recognition = new SpeechRec();
           recognition.continuous = !isAndroidDevice;
           recognition.interimResults = true;
+          recognition.maxAlternatives = 3;
           recognition.lang = 'en-US';
 
           recognition.onstart = () => {
@@ -3717,13 +4007,13 @@
         try {
           clearTimeout(speechStartWatchdog);
           speechStartWatchdog = setTimeout(() => {
-            if (!recognitionRunning && !useRecorderFallback && !speechMutedForTTS) {
-              useRecorderFallback = true;
-              ApolloStore.setMicDiag('Recorder Fallback', 'Mic: WebSpeech stalled — auto-switched to Hands-Free Recorder');
-              if (ApolloStore.get().mode === 'LISTENING') startFallbackVoiceCapture();
-              else ensureMicAmplitude(true);
+            if (!recognitionRunning && !useRecorderFallback && !speechMutedForTTS && !recognitionBlocked && !ApolloStore.get().isMuted) {
+              // Do NOT permanently kill WebSpeech on a slow boot; retry cleanly so hands-free "Apollo" wake stays alive!
+              ApolloStore.setMicDiag('Waiting for Mic', 'Mic: Tap once anywhere if browser paused autoplay mic');
+              clearTimeout(restartRecTimer);
+              restartRecTimer = setTimeout(() => safeStartRecognition(), 1800);
             }
-          }, 2200);
+          }, 3200);
           const maybePromise = recognition.start();
           if (maybePromise && typeof maybePromise.catch === 'function') {
             maybePromise.catch(() => { recognitionRunning = false; });
@@ -3770,30 +4060,30 @@
         $('transcript-line').textContent = wakeClipBuffer ? 'Yes, master.' : 'Listening…';
         UIMotion.syncTargets();
 
-        if (wakeClipBuffer) {
-          const completed = await speak('Yes, master.', { isWakeAck: true, keepMode: true, hideTranscript: true, enterFollowUp: false });
-          if (!completed || myTurn !== turnSeq || ApolloStore.get().mode !== 'LISTENING') {
-            wakeAckPlaying = false;
-            return;
-          }
-          await new Promise((r) => setTimeout(r, 200));
-        } else if (ApolloStore.get().config.geminiKey) {
-          synthesizeGeminiTTS('Yes, master.').then(({ buffer, rawWavBuf }) => {
-            if (buffer) {
-              wakeClipBuffer = buffer;
-              if (rawWavBuf && rawWavBuf.byteLength < 350000) {
-                try {
-                  localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
-                    voice: 'Zubenelgenubi',
-                    b64: arrayBufferToB64(rawWavBuf)
-                  }));
-                } catch (_) {}
+        try {
+          if (wakeClipBuffer || wakeClipRawWavBuf) {
+            const completed = await speak('Yes, master.', { isWakeAck: true, keepMode: true, hideTranscript: true, enterFollowUp: false });
+            if (!completed || myTurn !== turnSeq || ApolloStore.get().mode !== 'LISTENING') return;
+            await new Promise((r) => setTimeout(r, 200));
+          } else if (ApolloStore.get().config.geminiKey) {
+            synthesizeGeminiTTS('Yes, master.').then(({ buffer, rawWavBuf }) => {
+              if (buffer || rawWavBuf) {
+                wakeClipBuffer = buffer;
+                wakeClipRawWavBuf = rawWavBuf || null;
+                if (rawWavBuf && rawWavBuf.byteLength < 350000) {
+                  try {
+                    localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
+                      voice: 'Zubenelgenubi',
+                      b64: arrayBufferToB64(rawWavBuf)
+                    }));
+                  } catch (_) {}
+                }
               }
-            }
-          });
+            });
+          }
+        } finally {
+          wakeAckPlaying = false;
         }
-
-        wakeAckPlaying = false;
         if (myTurn !== turnSeq || ApolloStore.get().mode !== 'LISTENING') return;
 
         commandCaptureActive = true;
@@ -3820,26 +4110,63 @@
         return (hits / words.length) >= 0.35;
       }
 
+      function commitCapturedCommand(rawText) {
+        clearTimeout(interimCommitTimer);
+        clearTimeout(interimWatchdog);
+        clearFollowUpTimer();
+        lastInterimText = '';
+        const cleaned = String(rawText || '').replace(/^(?:(?:hey|up)\s+)?(?:apollo|a\s*polo|apolo|appolo|appollo|opolo|apallo|polo)[,.\s]*/i, '').trim();
+        if (!cleaned) return;
+        commandCaptureActive = false;
+        processUserCommand(cleaned);
+      }
+
       function handleSpeechResult(ev) {
         if (wakeAckPlaying || speechMutedForTTS) return;
-        let text = '';
-        let isFinal = false;
-        let startIdx = typeof ev.resultIndex === 'number' ? ev.resultIndex : Math.max(0, ev.results.length - 1);
+        const startIdx = typeof ev.resultIndex === 'number' ? ev.resultIndex : Math.max(0, ev.results.length - 1);
+        let finalParts = [];
+        let interimParts = [];
+        let allAlts = [];
+        let hasFinal = false;
+
         for (let i = startIdx; i < ev.results.length; i++) {
           const r = ev.results[i];
           if (!r || !r[0]) continue;
-          text = (r[0].transcript || '').trim();
-          isFinal = Boolean(r.isFinal);
-          if (isFinal) break;
+          const seg = (r[0].transcript || '').trim();
+          if (!seg) continue;
+          if (r.isFinal) {
+            finalParts.push(seg);
+            hasFinal = true;
+          } else {
+            interimParts.push(seg);
+          }
+          for (let k = 0; k < Math.min(r.length, 3); k++) {
+            const alt = (r[k]?.transcript || '').trim();
+            if (alt) allAlts.push(alt);
+          }
         }
+
+        const text = [...finalParts, ...interimParts].join(' ').trim();
+        const isFinal = hasFinal && interimParts.length === 0;
         if (!text) return;
         const lower = text.toLowerCase();
+
         if (isFinal) {
           const fKey = `${startIdx}:${lower}`;
           const now = Date.now();
-          if (fKey === lastProcessedFinalKey && now - lastProcessedFinalAt < 1500) return;
+          if (fKey === lastProcessedFinalKey && now - lastProcessedFinalAt < 1400) return;
           lastProcessedFinalKey = fKey;
           lastProcessedFinalAt = now;
+        }
+
+        // Check top transcript AND alternatives for wake word ("Apollo")
+        let wakeMatch = lower.match(WAKE_WORD_RE);
+        let wakeSourceText = text;
+        if (!wakeMatch) {
+          for (const alt of allAlts) {
+            const am = alt.toLowerCase().match(WAKE_WORD_RE);
+            if (am) { wakeMatch = am; wakeSourceText = alt; break; }
+          }
         }
 
         const st = ApolloStore.get();
@@ -3857,10 +4184,9 @@
 
         // DEEP SLEEP WAKE
         if (st.mode === 'DEEP_SLEEP') {
-          const wm = lower.match(WAKE_WORD_RE);
-          const isWakePhrase = Boolean(wm) || /\b(wake up|wake|good morning|rise and shine|get up|turn on|i'm back|i am back)\b/i.test(lower);
+          const isWakePhrase = Boolean(wakeMatch) || /\b(wake up|wake|good morning|rise and shine|get up|turn on|i'm back|i am back)\b/i.test(lower);
           if (isWakePhrase) {
-            const afterApollo = wm ? text.slice(wm.index + wm[0].length).replace(/^[,.\s]+/, '').trim() : '';
+            const afterApollo = wakeMatch ? wakeSourceText.slice(wakeMatch.index + wakeMatch[0].length).replace(/^[,.\s]+/, '').trim() : '';
             const hasExtraCmd = isFinal && afterApollo.length > 2 && !/^(wake up|wake|good morning|rise and shine|get up|turn on)$/i.test(afterApollo);
             if (hasExtraCmd) {
               wakeFromDeepSleep(true).then(() => {
@@ -3876,9 +4202,8 @@
 
         // YOUTUBE STREAMING MODE
         if (st.mode === 'YOUTUBE_MODE' && !commandCaptureActive) {
-          const wm = lower.match(WAKE_WORD_RE);
-          if (wm && isFinal) {
-            const afterRaw = text.slice(wm.index + wm[0].length).replace(/^[,.\s]+/, '').trim();
+          if (wakeMatch && isFinal) {
+            const afterRaw = wakeSourceText.slice(wakeMatch.index + wakeMatch[0].length).replace(/^[,.\s]+/, '').trim();
             const afterWake = afterRaw.toLowerCase();
             if (/close|exit|stop|quit|go back|standby|original|clock/.test(afterWake)) {
               YouTubeStreamer.close(true);
@@ -3898,35 +4223,40 @@
           return;
         }
 
-        // Echo-proof Barge-In while Apollo is speaking
+        // Echo-proof Barge-In while Apollo is speaking (or sticky Timer/Stopwatch/Pomodoro card is open)
         if (st.mode === 'SPEAKING') {
-          if (isAndroidDevice || isEchoOfSpoken(lower)) return;
-          if (/\b(apollo|a\s*polo|apolo|stop|quiet|cancel|never ?mind)\b/i.test(lower)) {
-            stopAudioPlayback();
-            if (/\b(stop|quiet|cancel|never ?mind)\b/i.test(lower) && !WAKE_WORD_RE.test(lower)) {
-              returnToIdle();
+          const isActuallyTalking = Boolean(activeSource || activeHtmlAudio || activeUtterance);
+          if (isActuallyTalking && (isAndroidDevice || isEchoOfSpoken(lower))) return;
+          if (wakeMatch || (isActuallyTalking && /\b(stop|quiet|cancel|never ?mind)\b/i.test(lower))) {
+            if (isActuallyTalking) stopAudioPlayback();
+            if (!wakeMatch && /\b(stop|quiet|cancel|never ?mind)\b/i.test(lower)) {
+              returnToIdle(false);
               return;
             }
-            ApolloStore.setMode('LISTENING');
-            commandCaptureActive = true;
-            UIMotion.syncTargets();
+            // Fall through to wake-word handling below so "Apollo, ..." works seamlessly on sticky Timer/Pomodoro tabs!
           } else {
             return;
           }
         }
 
-        // Wake word detection in Standby or Music Mode (550ms interim commit protects one-shot commands)
+        // Wake word detection in Standby, Music Mode, or sticky Timer/Pomodoro/Stopwatch card
         if (!commandCaptureActive) {
-          const wm = lower.match(WAKE_WORD_RE);
-          if (wm) {
-            const afterWake = text.slice(wm.index + wm[0].length).replace(/^[,.\s]+/, '').trim();
+          if (wakeMatch) {
+            const afterWake = wakeSourceText.slice(wakeMatch.index + wakeMatch[0].length).replace(/^[,.\s]+/, '').trim();
             if (afterWake.length > 0) clearTimeout(wakeCommitTimer);
             if (afterWake && /\b(go to sleep|deep sleep|sleep mode|good ?night|lights out|turn off(?: the)? screen)\b/i.test(afterWake)) {
-              if (isFinal) enterDeepSleep(false);
+              if (isFinal) {
+                clearTimeout(wakeCommitTimer);
+                clearTimeout(interimCommitTimer);
+                lastInterimText = '';
+                enterDeepSleep(false);
+              }
               return;
             }
-            if (isFinal && afterWake.length > 2) {
+            if (isFinal && afterWake.length > 1) {
               clearTimeout(wakeCommitTimer);
+              clearTimeout(interimCommitTimer);
+              lastInterimText = '';
               playWakeChime();
               processUserCommand(afterWake);
             } else if (!afterWake) {
@@ -3934,39 +4264,61 @@
                 clearTimeout(wakeCommitTimer);
                 if (Date.now() - lastWakeAt > 1200) { lastWakeAt = Date.now(); summonApollo(false); }
               } else {
+                // Wait 1050ms before waking on bare "Apollo" so one-shot "Apollo <command>" isn't cut off
                 clearTimeout(wakeCommitTimer);
                 wakeCommitTimer = setTimeout(() => {
                   if (!commandCaptureActive && Date.now() - lastWakeAt > 1200) {
                     lastWakeAt = Date.now();
                     summonApollo(false);
                   }
-                }, 550);
+                }, 1050);
               }
+            } else if (afterWake.length > 2) {
+              // User said "Apollo <command>" in interim; auto-commit after 1.6s if browser stalls on isFinal
+              clearTimeout(interimCommitTimer);
+              lastInterimText = afterWake;
+              interimCommitTimer = setTimeout(() => {
+                if (!commandCaptureActive && lastInterimText) {
+                  const toRun = lastInterimText;
+                  lastInterimText = '';
+                  playWakeChime();
+                  processUserCommand(toRun);
+                }
+              }, 1600);
             }
           }
           return;
         }
 
-        // Active command or 10-second follow-up capture (with 7s interim watchdog)
+        // Active command or follow-up capture
         clearFollowUpTimer();
         clearTimeout(interimWatchdog);
+        clearTimeout(interimCommitTimer);
         if (st.mode === 'FOLLOW_UP') {
           ApolloStore.setMode('LISTENING');
           UIMotion.syncTargets();
         }
         $('transcript-line').classList.remove('muted-hint');
         $('transcript-line').textContent = text;
+        lastInterimText = text;
 
         if (isFinal) {
-          const cleaned = text.replace(/^(apollo|a\s*polo|apolo|appollo)[,.\s]*/i, '').trim();
-          if (!cleaned) return;
-          commandCaptureActive = false;
-          processUserCommand(cleaned);
+          commitCapturedCommand(text);
         } else {
+          // If Edge/Chrome pauses on interim without firing isFinal, commit the captured speech after 1.7s of silence!
+          interimCommitTimer = setTimeout(() => {
+            if (commandCaptureActive && lastInterimText && lastInterimText.trim().length > 1) {
+              commitCapturedCommand(lastInterimText);
+            }
+          }, 1700);
           interimWatchdog = setTimeout(() => {
             if (ApolloStore.get().mode === 'LISTENING' && commandCaptureActive) {
-              commandCaptureActive = false;
-              returnToIdle();
+              if (lastInterimText && lastInterimText.trim().length > 1) {
+                commitCapturedCommand(lastInterimText);
+              } else {
+                commandCaptureActive = false;
+                returnToIdle(false);
+              }
             }
           }, 7000);
         }
@@ -4024,6 +4376,97 @@
         if (conversationHistory.length > 12) conversationHistory = conversationHistory.slice(-12);
       }
 
+      function buildGoogleCalendarEvent(action) {
+        const title = String(action.title || action.text || 'Apollo Event').trim();
+        const recurRaw = String(action.recurrence || 'NONE').toUpperCase();
+        const details = String(action.details || 'Created via Apollo Desk Assistant').trim();
+        const now = new Date();
+
+        // Parse today/tomorrow, YYYY-MM-DD, or natural date (e.g. "16 June", "June 16", "2027-06-16")
+        let year = now.getFullYear(), month = now.getMonth() + 1, day = now.getDate();
+        const rawDate = String(action.date || '').trim();
+        const isoM = rawDate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (/^tomorrow$/i.test(rawDate)) {
+          const tmr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+          year = tmr.getFullYear(); month = tmr.getMonth() + 1; day = tmr.getDate();
+        } else if (/^today$/i.test(rawDate)) {
+          // keep today
+        } else if (isoM) {
+          year = parseInt(isoM[1], 10);
+          month = parseInt(isoM[2], 10);
+          day = parseInt(isoM[3], 10);
+        } else if (rawDate) {
+          const months = { jan:1, january:1, feb:2, february:2, mar:3, march:3, apr:4, april:4, may:5, jun:6, june:6, jul:7, july:7, aug:8, august:8, sep:9, sept:9, september:9, oct:10, october:10, nov:11, november:11, dec:12, december:12 };
+          const dm = rawDate.match(/(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([a-z]+)(?:\s+(\d{4}))?/i)
+            || rawDate.match(/([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*,?\s*(\d{4}))?/i);
+          if (dm) {
+            const isDayFirst = /^\d/.test(dm[1]);
+            const dNum = parseInt(isDayFirst ? dm[1] : dm[2], 10);
+            const mKey = (isDayFirst ? dm[2] : dm[1]).toLowerCase();
+            if (months[mKey] && dNum >= 1 && dNum <= 31) {
+              month = months[mKey];
+              day = dNum;
+              if (dm[3]) {
+                year = parseInt(dm[3], 10);
+              } else {
+                const candidate = new Date(year, month - 1, day);
+                const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                if (candidate < todayStart) year += 1;
+              }
+            }
+          }
+        }
+
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const startTimeStr = String(action.start_time || '').trim();
+        const durMin = Math.max(15, Math.min(720, Number(action.duration_minutes) || 60));
+        let datesParam = '';
+        let timeLabel = 'All Day';
+
+        const tm = startTimeStr.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
+        if (tm) {
+          let hh = parseInt(tm[1], 10);
+          const mm = parseInt(tm[2] || '0', 10);
+          const ap = (tm[3] || '').toLowerCase();
+          if (ap === 'pm' && hh < 12) hh += 12;
+          if (ap === 'am' && hh === 12) hh = 0;
+          const startDt = new Date(year, month - 1, day, hh, mm, 0);
+          const endDt = new Date(startDt.getTime() + durMin * 60000);
+          const fmtDT = (d) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}T${pad2(d.getHours())}${pad2(d.getMinutes())}00`;
+          datesParam = `${fmtDT(startDt)}/${fmtDT(endDt)}`;
+          timeLabel = startDt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        } else {
+          const startDt = new Date(year, month - 1, day);
+          const nextDt = new Date(year, month - 1, day + 1);
+          const fmtD = (d) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+          datesParam = `${fmtD(startDt)}/${fmtD(nextDt)}`;
+        }
+
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+        const params = new URLSearchParams({
+          action: 'TEMPLATE',
+          text: title,
+          dates: datesParam,
+          details,
+          ctz: tz
+        });
+        const validRecur = ['YEARLY', 'MONTHLY', 'WEEKLY', 'DAILY'];
+        const recur = validRecur.includes(recurRaw) ? recurRaw : 'NONE';
+        if (recur !== 'NONE') params.set('recur', `RRULE:FREQ=${recur}`);
+
+        const displayDate = new Date(year, month - 1, day).toLocaleDateString('en-US', {
+          weekday: 'short', month: 'long', day: 'numeric', year: 'numeric'
+        });
+        return {
+          title,
+          displayDate,
+          timeLabel,
+          recurrence: recur,
+          details,
+          url: `https://calendar.google.com/calendar/render?${params.toString()}`
+        };
+      }
+
       async function executeAction(action, spokenReply, myTurn) {
         const st = ApolloStore.get();
         const type = action?.type || 'none';
@@ -4041,7 +4484,14 @@
             const completed = await speak(spokenReply, { enterFollowUp: false });
             if (!completed || isStale()) return true;
           }
-          returnToIdle();
+          returnToIdle(true);
+          return true;
+        }
+        if (type === 'add_calendar_event') {
+          const ev = buildGoogleCalendarEvent(action);
+          CardRenderer.show({ type: 'calendar_event', data: ev });
+          const recurText = ev.recurrence !== 'NONE' ? `, repeating ${ev.recurrence.toLowerCase()}` : '';
+          await speak(spokenReply || `I have prepared ${ev.title} for ${ev.displayDate}${recurText}. Tap Add to Google Calendar to save it, master.`);
           return true;
         }
         if (type === 'show_help') {
@@ -4393,6 +4843,51 @@
         if (/^(?:what can you do|help|show help|list commands|your commands|commands)[?.!]*$/.test(lower)) {
           await executeAction({ type: 'show_help' }, null, myTurn);
           return;
+        }
+
+        askedAnythingElse = false;
+
+        // Explicit command to return to the main default Flip Clock (overrides sticky Timer/Stopwatch/Pomodoro)
+        if (/^(?:go\s+back\s+to\s+(?:the\s+)?clock|back\s+to\s+(?:the\s+)?clock|show\s+(?:the\s+)?(?:main\s+)?clock|standby|minimize|hide\s+(?:timer|stopwatch|pomodoro))[!.?]*$/.test(lower)) {
+          if (st.youtube.active) { YouTubeStreamer.close(true); return; }
+          const completed = await speak('Returning to the main clock, master.', { enterFollowUp: false });
+          if (completed && myTurn === turnSeq) returnToIdle(true);
+          return;
+        }
+
+        // Polite decline after "Anything else, master?" (respects sticky Timer/Stopwatch/Pomodoro)
+        if (/^(no|nope|nah|nothing|no thanks|no thank you|all good|i'?m good|im good)[!.?]*$/.test(lower)) {
+          const completed = await speak('Very well, master.', { enterFollowUp: false });
+          if (completed && myTurn === turnSeq) returnToIdle(false);
+          return;
+        }
+
+        // Google Calendar Event fast-path (including recurring yearly/monthly/weekly/daily events!)
+        if (/\bgoogle\s+calendar\b|\bcalendar\s+event\b|\badd\s+(?:an?\s+)?event\b|\bmake\s+(?:an?\s+)?event\b|\bcreate\s+(?:an?\s+)?event\b/.test(lower)) {
+          const recur = /\b(every\s+year|yearly|annually|each\s+year)\b/i.test(lower) ? 'YEARLY'
+            : /\b(every\s+month|monthly)\b/i.test(lower) ? 'MONTHLY'
+            : /\b(every\s+week|weekly)\b/i.test(lower) ? 'WEEKLY'
+            : /\b(every\s+day|daily)\b/i.test(lower) ? 'DAILY' : 'NONE';
+          const dateM = query.match(/\b(\d{4}-\d{1,2}-\d{1,2})\b/)
+            || query.match(/\b(\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+\d{4})?)\b/i)
+            || query.match(/\b((?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:\s*,?\s*\d{4})?)\b/i)
+            || query.match(/\b(today|tomorrow)\b/i);
+          const timeM = query.match(/\bat\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))\b/i);
+          const calledM = query.match(/(?:called|named|titled|for)\s+["']?([^"']+?)["']?(?:\s+(?:on|at|for\s+every|every|in\s+google|on\s+my\s+google)|$)/i);
+          if (dateM) {
+            const rawCalled = calledM && calledM[1] ? calledM[1].trim() : '';
+            const isDateEcho = !rawCalled || rawCalled.toLowerCase() === dateM[1].trim().toLowerCase() || /^\d{1,2}\s/.test(rawCalled);
+            let title = !isDateEcho ? rawCalled : `Event (${dateM[1].trim()})`;
+            title = title.replace(/\b(?:on\s+my\s+)?google\s+calendar\b/gi, '').replace(/\bfor\s+every\s+year\b/gi, '').trim() || `Event (${dateM[1].trim()})`;
+            await executeAction({
+              type: 'add_calendar_event',
+              title,
+              date: dateM[1].trim(),
+              start_time: timeM ? timeM[1].trim() : '',
+              recurrence: recur
+            }, null, myTurn);
+            return;
+          }
         }
 
         // 3. 0ms Instant Local Fast-Paths
@@ -4907,6 +5402,7 @@ Always respond with STRICT JSON only in this exact schema:
 {"speak":"1-2 natural spoken sentences max, no markdown","action":{"type":"none"}}
 
 You can autonomously control the desk hardware by choosing one of these action objects when the user's intent matches:
+- {"type":"add_calendar_event","title":"Event Name","date":"YYYY-MM-DD","start_time":"HH:MM or empty for all-day","duration_minutes":60,"recurrence":"YEARLY|MONTHLY|WEEKLY|DAILY|NONE","details":""}
 - {"type":"set_reminder","text":"...","time":"7:30 PM","in_minutes":0}
 - {"type":"show_reminders"}
 - {"type":"delete_reminder","query":"keyword"}
@@ -4942,7 +5438,7 @@ You can autonomously control the desk hardware by choosing one of these action o
 - {"type":"standby"}
 - {"type":"none"}
 
-Style: Speak like Gemini Live / Google Assistant — warm, natural, crisp, and direct (1–2 short spoken sentences under 28 words unless asked for a deeper explanation). Never claim you performed an action unless you return the matching action object.
+Style: Speak like Gemini Live / Google Assistant — warm, natural, crisp, and direct (1–2 short spoken sentences under 28 words unless asked for a deeper explanation). Never claim you performed an action unless you return the matching action object. You CAN create Google Calendar events (including yearly/monthly/weekly/daily recurring events) using the "add_calendar_event" action — never say you cannot access Google Calendar. Today's date is ${new Date().toISOString().slice(0, 10)}.
 Recent conversation:
 ${conversationHistory.slice(-6).map((t) => `${t.role === 'user' ? 'User' : 'Apollo'}: ${t.text}`).join('\n') || '(new conversation)'}
 Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? Math.round(st.weather.temp) + 'C ' + st.weather.condition : 'unknown'}, Indian AQI ${st.air?.naqi?.value ?? 'unknown'}, Brightness ${appBrightness}%, Volume ${Math.round(appVolume * 100)}%, Timer: ${timerCtx}, Stopwatch: ${swCtx}, Pomodoro active: ${st.pomodoro.active}, YouTube open: ${st.youtube.active}, Laptop extension online: ${st.bridge.online}, Active alarms: ${activeAlarms.join('; ') || 'none'}, Pending tasks: ${pendingTasks.join('; ') || 'none'}, Upcoming reminders: ${activeRems.join('; ') || 'none'}.`;
@@ -5178,26 +5674,68 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
       }
     }
 
+    const LW_CIRC = 2 * Math.PI * 18;
+
     function syncMiniChip() {
       const st = ApolloStore.get();
       const pomoChip = $('mini-pomo-chip');
       const timerChip = $('mini-timer-chip');
       const swChip = $('mini-sw-chip');
+
+      const visibleCount = (st.pomodoro.active ? 1 : 0) + (st.timer.active ? 1 : 0) + ((st.stopwatch.running || st.stopwatch.elapsedMs > 0) ? 1 : 0);
+      const dock = $('live-activity-dock');
+      if (dock) dock.classList.toggle('compact', visibleCount >= 3);
+
       if (pomoChip) {
-        pomoChip.classList.toggle('visible', Boolean(st.pomodoro.active));
-        if (st.pomodoro.active) {
+        const on = Boolean(st.pomodoro.active);
+        pomoChip.classList.toggle('visible', on);
+        pomoChip.classList.toggle('paused', Boolean(st.pomodoro.paused));
+        if (on) {
           const tag = st.pomodoro.phase === 'focus' ? 'FOCUS' : 'BREAK';
-          $('mini-pomo-val').textContent = `${tag} ${formatMMSS(st.pomodoro.remainSec)}`;
+          const totalSec = Math.max(1, Number(st.pomodoro.phase === 'focus' ? st.pomodoro.focusSec : st.pomodoro.breakSec) || 1500);
+          const frac = Math.max(0, Math.min(1, st.pomodoro.remainSec / totalSec));
+          $('lw-pomo-kicker').textContent = `POMODORO · ${tag} ${st.pomodoro.cycle}/${st.pomodoro.totalCycles}`;
+          $('mini-pomo-val').textContent = formatMMSS(st.pomodoro.remainSec);
+          const ring = $('lw-pomo-ring');
+          if (ring) ring.style.strokeDashoffset = (LW_CIRC * (1 - frac)).toFixed(2);
+          const pct = $('lw-pomo-pct');
+          if (pct) pct.textContent = `${Math.round(frac * 100)}%`;
+          const btn = $('btn-lw-pomo-toggle');
+          if (btn) btn.textContent = st.pomodoro.paused ? '▶' : '❚❚';
         }
       }
+
       if (timerChip) {
-        timerChip.classList.toggle('visible', Boolean(st.timer.active));
-        if (st.timer.active) $('mini-timer-val').textContent = formatMMSS(st.timer.remainSec);
+        const on = Boolean(st.timer.active);
+        timerChip.classList.toggle('visible', on);
+        timerChip.classList.toggle('paused', Boolean(st.timer.paused));
+        if (on) {
+          const frac = st.timer.totalSec > 0 ? Math.max(0, Math.min(1, st.timer.remainSec / st.timer.totalSec)) : 1;
+          $('lw-timer-kicker').textContent = (st.timer.label || 'TIMER').toUpperCase();
+          $('mini-timer-val').textContent = formatMMSS(st.timer.remainSec);
+          const ring = $('lw-timer-ring');
+          if (ring) ring.style.strokeDashoffset = (LW_CIRC * (1 - frac)).toFixed(2);
+          const pct = $('lw-timer-pct');
+          if (pct) pct.textContent = `${Math.round(frac * 100)}%`;
+          const btn = $('btn-lw-timer-toggle');
+          if (btn) btn.textContent = st.timer.paused ? '▶' : '❚❚';
+        }
       }
+
       if (swChip) {
-        const swVis = Boolean(st.stopwatch.running || st.stopwatch.elapsedMs > 0);
-        swChip.classList.toggle('visible', swVis);
-        if (swVis) $('mini-sw-val').textContent = `SW ${formatStopwatch(StopwatchEngine.getElapsedMs()).slice(0, 5)}`;
+        const swOn = Boolean(st.stopwatch.running || st.stopwatch.elapsedMs > 0);
+        swChip.classList.toggle('visible', swOn);
+        swChip.classList.toggle('paused', !st.stopwatch.running);
+        if (swOn) {
+          const ms = StopwatchEngine.getElapsedMs();
+          const frac = ((ms / 1000) % 60) / 60;
+          $('lw-sw-kicker').textContent = st.stopwatch.running ? 'STOPWATCH · LIVE' : 'STOPWATCH · PAUSED';
+          $('mini-sw-val').textContent = formatStopwatch(ms).slice(0, 7);
+          const ring = $('lw-sw-ring');
+          if (ring) ring.style.strokeDashoffset = (LW_CIRC * (1 - frac)).toFixed(2);
+          const btn = $('btn-lw-sw-toggle');
+          if (btn) btn.textContent = st.stopwatch.running ? '❚❚' : '▶';
+        }
       }
     }
 
@@ -5991,7 +6529,7 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
           $('btn-al-dismiss').onclick = () => AlarmEngine.dismiss();
         } else if (card.type === 'pomodoro') {
           const p = st.pomodoro;
-          const totalPhaseSec = Math.max(1, (p.phase === 'focus' ? p.focusMin : p.breakMin) * 60);
+          const totalPhaseSec = Math.max(1, Number(p.phase === 'focus' ? p.focusSec : p.breakSec) || 1500);
           const frac = Math.max(0, Math.min(1, p.remainSec / totalPhaseSec));
           const dashOff = (RING_CIRC * (1 - frac)).toFixed(2);
           const dots = Array.from({ length: p.totalCycles }, (_, i) => {
@@ -6102,6 +6640,38 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
               render(card);
             };
           });
+        } else if (card.type === 'calendar_event') {
+          const ev = card.data || { title: 'Event', displayDate: '', timeLabel: 'All Day', recurrence: 'NONE', url: 'https://calendar.google.com' };
+          const safeCalUrl = /^https:\/\/calendar\.google\.com\//i.test(String(ev.url || '')) ? ev.url : 'https://calendar.google.com';
+          mount.innerHTML = `
+            <div class="apollo-card">
+              <div class="card-header stagger-item stagger-1">
+                <div class="card-kicker mono"><span class="dot pulse"></span><span>GOOGLE CALENDAR EVENT</span></div>
+                <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
+              </div>
+              <div class="card-title stagger-item stagger-2">${escHTML(ev.title)}</div>
+              <div class="cal-meta-row stagger-item stagger-2">
+                <span class="cal-badge mono">${escHTML(ev.displayDate)}</span>
+                <span class="cal-badge mono">${escHTML(ev.timeLabel)}</span>
+                ${ev.recurrence && ev.recurrence !== 'NONE' ? `<span class="cal-badge mono">REPEATS ${escHTML(ev.recurrence)}</span>` : ''}
+              </div>
+              <div class="card-actions stagger-item stagger-3">
+                <a class="hw-btn accent" id="btn-cal-open" href="${escHTML(safeCalUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Add to Google Calendar</a>
+                <button class="hw-btn" id="btn-cal-local" type="button">Save Local Reminder</button>
+              </div>
+            </div>`;
+          const localBtn = $('btn-cal-local');
+          if (localBtn) localBtn.onclick = () => {
+            st.reminders.unshift({
+              id: Date.now(),
+              time: `${ev.displayDate}${ev.recurrence !== 'NONE' ? ' (' + ev.recurrence + ')' : ''}`,
+              dueAt: null,
+              text: ev.title,
+              fired: false
+            });
+            ApolloStore.saveReminders();
+            showToast('Saved to Apollo reminders');
+          };
         } else if (card.type === 'reminder') {
           const d = card.data || { time: 'Upcoming', text: 'Reminder' };
           mount.innerHTML = `
@@ -6174,7 +6744,7 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
         }
 
         const dismissBtn = $('btn-card-dismiss');
-        if (dismissBtn) dismissBtn.onclick = () => VoiceEngine.returnToIdle();
+        if (dismissBtn) dismissBtn.onclick = () => VoiceEngine.returnToIdle(true);
       }
 
       return { show, render };
@@ -6623,9 +7193,16 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
         ApolloStore.setMode('SPEAKING');
         CardRenderer.show({ type: 'weather' });
       };
-      // Unlock Web Audio on first user gesture (prevents silent TTS deadlock on Android/Chrome)
+      // Unlock Web Audio + ensure hands-free wake recognition is running on first user gesture
+      let firstGestureDone = false;
       ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => {
-        window.addEventListener(ev, () => VoiceEngine.unlockAudio(), { passive: true });
+        window.addEventListener(ev, () => {
+          VoiceEngine.unlockAudio();
+          if (!firstGestureDone) {
+            firstGestureDone = true;
+            VoiceEngine.resumeIdleListening();
+          }
+        }, { passive: true });
       });
 
       // Automatically recover speech recognition & weather when Wi-Fi reconnects
@@ -6671,7 +7248,17 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
         if (ApolloStore.get().mode === 'LISTENING' && VoiceEngine.finishRecordingNow()) return;
         VoiceEngine.summonApollo(true);
       };
-      $('btn-return-idle').onclick = () => VoiceEngine.returnToIdle();
+      $('btn-return-idle').onclick = () => VoiceEngine.returnToIdle(true);
+      const lwPomoBtn = $('btn-lw-pomo-toggle');
+      if (lwPomoBtn) lwPomoBtn.onclick = (e) => { e.stopPropagation(); PomodoroEngine.togglePause(); syncMiniChip(); };
+      const lwTimerBtn = $('btn-lw-timer-toggle');
+      if (lwTimerBtn) lwTimerBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (ApolloStore.get().timer.paused) TimerEngine.resume(); else TimerEngine.pause();
+        syncMiniChip();
+      };
+      const lwSwBtn = $('btn-lw-sw-toggle');
+      if (lwSwBtn) lwSwBtn.onclick = (e) => { e.stopPropagation(); StopwatchEngine.toggle(); syncMiniChip(); };
       const btnHelp = $('btn-show-help');
       if (btnHelp) btnHelp.onclick = () => {
         ApolloStore.setMode('SPEAKING');
