@@ -1257,6 +1257,11 @@
     const LS = {
       GEMINI_KEY: 'apollo_gemini_key',
       GROQ_KEY: 'apollo_groq_key',
+      OPENROUTER_KEY: 'apollo_openrouter_key',
+      OLLAMA_URL: 'apollo_ollama_url',
+      CALENDAR_URL: 'apollo_calendar_url',
+      CALENDAR_SECRET: 'apollo_calendar_secret',
+      CALENDAR_CACHE: 'apollo_calendar_cache_v1',
       VOICE_ID: 'apollo_voice_id',
       VOICE_PRESET: 'apollo_voice_preset',
       CITY: 'apollo_city',
@@ -1284,6 +1289,10 @@
         const cfg = {
           geminiKey: (localStorage.getItem(LS.GEMINI_KEY) || '').trim(),
           groqKey: (localStorage.getItem(LS.GROQ_KEY) || '').trim(),
+          openrouterKey: (localStorage.getItem(LS.OPENROUTER_KEY) || '').trim(),
+          ollamaUrl: (localStorage.getItem(LS.OLLAMA_URL) || '').trim().replace(/\/+$/, ''),
+          calendarUrl: (localStorage.getItem(LS.CALENDAR_URL) || '').trim(),
+          calendarSecret: (localStorage.getItem(LS.CALENDAR_SECRET) || '').trim(),
           voiceId: (localStorage.getItem(LS.VOICE_ID) || '').trim(),
           voicePreset: localStorage.getItem(LS.VOICE_PRESET) || 'Zubenelgenubi',
           city: localStorage.getItem(LS.CITY) || 'Ahmedabad',
@@ -1323,6 +1332,16 @@
           localStorage.setItem(LS.GROQ_KEY, str);
           return true;
         }
+        if (!str.includes('=') && /^sk-or-v1-[0-9A-Za-z_-]{20,}$/.test(str)) {
+          cfg.openrouterKey = str;
+          localStorage.setItem(LS.OPENROUTER_KEY, str);
+          return true;
+        }
+        if (/^https:\/\/(calendar\.google\.com\/calendar\/ical\/|script\.google\.com\/macros\/s\/)/i.test(str) || (/^https?:\/\/.+\.ics(\?.*)?$/i.test(str))) {
+          cfg.calendarUrl = str;
+          localStorage.setItem(LS.CALENDAR_URL, str);
+          return true;
+        }
         if (!str.includes('=') && /^voice(key)?_[0-9A-Za-z_-]+$/.test(str)) {
           cfg.voiceId = str;
           localStorage.setItem(LS.VOICE_ID, str);
@@ -1332,6 +1351,10 @@
         const params = new URLSearchParams(str);
         const key = (params.get('key') || params.get('gemini') || params.get('apikey') || '').trim();
         const groq = (params.get('groq') || '').trim();
+        const openrouter = (params.get('openrouter') || params.get('or') || '').trim();
+        const ollama = (params.get('ollama') || '').trim().replace(/\/+$/, '');
+        const calUrl = (params.get('cal') || params.get('calurl') || params.get('cal_url') || params.get('calendar') || params.get('ics') || params.get('ical') || params.get('gcal') || params.get('calendar_url') || '').trim();
+        const calSecret = (params.get('calsecret') || params.get('cal_secret') || params.get('calkey') || '').trim();
         const voice = (params.get('voice') || '').trim();
         const city = (params.get('city') || '').trim();
         const lat = params.get('lat');
@@ -1344,6 +1367,10 @@
 
         if (key) { cfg.geminiKey = key; localStorage.setItem(LS.GEMINI_KEY, key); changed = true; }
         if (groq) { cfg.groqKey = groq; localStorage.setItem(LS.GROQ_KEY, groq); changed = true; }
+        if (openrouter) { cfg.openrouterKey = openrouter; localStorage.setItem(LS.OPENROUTER_KEY, openrouter); changed = true; }
+        if (ollama && /^https?:\/\/.+/.test(ollama)) { cfg.ollamaUrl = ollama; localStorage.setItem(LS.OLLAMA_URL, ollama); changed = true; }
+        if (calUrl && /^https?:\/\/.+/.test(calUrl)) { cfg.calendarUrl = calUrl; localStorage.setItem(LS.CALENDAR_URL, calUrl); changed = true; }
+        if (calSecret) { cfg.calendarSecret = calSecret; localStorage.setItem(LS.CALENDAR_SECRET, calSecret); changed = true; }
         if (voice) {
           if (/^voice(key)?_/i.test(voice)) {
             cfg.voiceId = voice; localStorage.setItem(LS.VOICE_ID, voice);
@@ -1980,6 +2007,191 @@
       }
 
       return { apply, setOverride, resolveAtmosphere };
+    })();
+
+    /* =========================================================================
+       MODULE 4B: GOOGLE CALENDAR FEED SERVICE (READS .ICS / APPS SCRIPT URL)
+       ========================================================================= */
+    const CalendarFeedService = (() => {
+      let events = [];
+      let lastSyncAt = 0;
+      let lastError = '';
+
+      function loadCache() {
+        try {
+          const cached = JSON.parse(localStorage.getItem(LS.CALENDAR_CACHE) || 'null');
+          if (cached && Array.isArray(cached.events)) {
+            events = cached.events;
+            lastSyncAt = cached.ts || 0;
+          }
+        } catch (_) {}
+      }
+
+      function parseIcsDate(raw) {
+        const s = String(raw || '').trim();
+        // YYYYMMDD
+        let m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+        if (m) return { date: new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0), allDay: true };
+        // YYYYMMDDTHHMMSS(Z)?
+        m = s.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/);
+        if (m) {
+          const yr = Number(m[1]), mo = Number(m[2]) - 1, dy = Number(m[3]);
+          const hh = Number(m[4]), mm = Number(m[5]), ss = Number(m[6] || 0);
+          const d = m[7] === 'Z' ? new Date(Date.UTC(yr, mo, dy, hh, mm, ss)) : new Date(yr, mo, dy, hh, mm, ss);
+          return { date: d, allDay: false };
+        }
+        const fallback = new Date(s);
+        return isNaN(fallback.getTime()) ? null : { date: fallback, allDay: false };
+      }
+
+      function unescapeIcs(str) {
+        return String(str || '').replace(/\\n/gi, ' ').replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\\\/g, '\\').trim();
+      }
+
+      function parseICS(text) {
+        const unfolded = String(text || '').replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '');
+        const lines = unfolded.split(/\r?\n/);
+        const out = [];
+        let cur = null;
+        for (const line of lines) {
+          if (line === 'BEGIN:VEVENT') { cur = {}; continue; }
+          if (line === 'END:VEVENT') {
+            if (cur && cur.title && cur.startTs) out.push(cur);
+            cur = null;
+            continue;
+          }
+          if (!cur) continue;
+          const colon = line.indexOf(':');
+          if (colon < 0) continue;
+          const key = line.slice(0, colon).split(';')[0].toUpperCase();
+          const val = line.slice(colon + 1);
+          if (key === 'SUMMARY') cur.title = unescapeIcs(val);
+          else if (key === 'LOCATION') cur.location = unescapeIcs(val);
+          else if (key === 'DTSTART') {
+            const p = parseIcsDate(val);
+            if (p) { cur.startTs = p.date.getTime(); cur.allDay = p.allDay; }
+          } else if (key === 'DTEND') {
+            const p = parseIcsDate(val);
+            if (p) cur.endTs = p.date.getTime();
+          }
+        }
+        return out;
+      }
+
+      function formatEventLabel(ev) {
+        const d = new Date(ev.startTs);
+        const dateStr = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+        const timeStr = ev.allDay ? 'All day' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        return `${dateStr} (${timeStr}): ${ev.title}${ev.location ? ' @ ' + ev.location : ''}`;
+      }
+
+      async function fetchFeed(force = false) {
+        const cfg = ApolloStore.get().config;
+        let url = (cfg.calendarUrl || '').trim();
+        const secret = (cfg.calendarSecret || '').trim();
+        if (!url) { lastError = 'No calendar URL saved'; return events; }
+        if (!force && lastSyncAt && Date.now() - lastSyncAt < 10 * 60 * 1000 && events.length) return events;
+
+        const isAppsScript = /script\.google\.com\/macros\/s\//i.test(url);
+        let reqUrl = url;
+        if (isAppsScript) {
+          const sep = reqUrl.includes('?') ? '&' : '?';
+          const q = [];
+          if (secret && !/[?&](secret|calsecret|key|token)=/i.test(reqUrl)) {
+            q.push(`secret=${encodeURIComponent(secret)}`);
+            q.push(`calsecret=${encodeURIComponent(secret)}`);
+            q.push(`key=${encodeURIComponent(secret)}`);
+          }
+          if (!/[?&]days=/i.test(reqUrl)) q.push('days=120');
+          if (q.length) reqUrl = reqUrl + sep + q.join('&');
+        }
+
+        const candidates = isAppsScript
+          ? [reqUrl]
+          : [
+              reqUrl,
+              `https://api.allorigins.win/raw?url=${encodeURIComponent(reqUrl)}`,
+              `https://corsproxy.io/?url=${encodeURIComponent(reqUrl)}`
+            ];
+
+        let rawText = '';
+        let parsed = null;
+        for (const target of candidates) {
+          try {
+            const res = await fetchWithTimeout(target, { method: 'GET' }, 11000);
+            if (!res.ok) continue;
+            rawText = await res.text();
+            if (rawText && rawText.includes('BEGIN:VCALENDAR')) {
+              parsed = parseICS(rawText);
+              break;
+            }
+            const trimmed = (rawText || '').trim();
+            if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+              try {
+                const j = JSON.parse(trimmed);
+                if (j && j.error) { lastError = String(j.error); continue; }
+                const arr = Array.isArray(j)
+                  ? j
+                  : (Array.isArray(j.events) ? j.events : (Array.isArray(j.items) ? j.items : (Array.isArray(j.data) ? j.data : null)));
+                if (arr) {
+                  parsed = arr.map((e) => {
+                    const startVal = e.start?.dateTime || e.start?.date || e.start || e.startTime || e.startDate || e.date;
+                    const d = new Date(startVal);
+                    return isNaN(d.getTime()) ? null : {
+                      title: String(e.title || e.summary || e.name || 'Event'),
+                      startTs: d.getTime(),
+                      allDay: Boolean(e.allDay || e.isAllDay || (typeof startVal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startVal))),
+                      location: String(e.location || '')
+                    };
+                  }).filter(Boolean);
+                  break;
+                }
+              } catch (_) {}
+            }
+          } catch (_) {}
+        }
+
+        if (!parsed) {
+          lastError = 'Could not read Calendar feed (make sure it is a Secret iCal .ics URL or Apps Script URL)';
+          return events;
+        }
+
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+        const horizon = startOfToday.getTime() + 120 * 24 * 60 * 60 * 1000;
+        events = parsed
+          .filter((e) => e.startTs >= startOfToday.getTime() && e.startTs <= horizon)
+          .sort((a, b) => a.startTs - b.startTs)
+          .slice(0, 40);
+        lastSyncAt = Date.now();
+        lastError = '';
+        try { localStorage.setItem(LS.CALENDAR_CACHE, JSON.stringify({ ts: lastSyncAt, events })); } catch (_) {}
+        return events;
+      }
+
+      function getUpcoming(limit = 12) {
+        const nowFloor = new Date();
+        nowFloor.setHours(0, 0, 0, 0);
+        return events.filter((e) => e.startTs >= nowFloor.getTime()).slice(0, limit);
+      }
+
+      function getPromptSummary() {
+        const cfg = ApolloStore.get().config;
+        if (!cfg.calendarUrl) return 'none (no Google Calendar link configured)';
+        const list = getUpcoming(15);
+        if (!list.length) return lastError ? `configured but failed to sync (${lastError})` : 'connected (no upcoming events in next 120 days)';
+        return list.map(formatEventLabel).join(' | ');
+      }
+
+      function init() {
+        loadCache();
+        if (ApolloStore.get().config.calendarUrl) {
+          fetchFeed(true);
+          setInterval(() => fetchFeed(true), 15 * 60 * 1000);
+        }
+      }
+
+      return { init, fetchFeed, getUpcoming, getPromptSummary, formatEventLabel, getLastError: () => lastError };
     })();
 
     /* =========================================================================
@@ -4310,6 +4522,23 @@
       }
 
       // Live microphone amplitude monitor (skipped on Android during WebSpeech so we NEVER steal Android's single hardware mic!)
+      let micRequestInFlight = null;
+      function setPresenceVisual(state, text) {
+        const dot = $('presence-dot');
+        const lbl = $('presence-label');
+        const ps = $('presence-status');
+        if (dot) {
+          dot.classList.remove('live', 'needs-tap', 'muted');
+          if (state) dot.classList.add(state);
+        }
+        if (ps) {
+          ps.classList.remove('is-live', 'is-needs-tap');
+          if (state === 'live') ps.classList.add('is-live');
+          else if (state === 'needs-tap') ps.classList.add('is-needs-tap');
+        }
+        if (lbl && text && !ApolloStore.get().isMuted) lbl.textContent = text;
+      }
+
       async function ensureMicAmplitude(force = false) {
         if (isAndroidDevice && !useRecorderFallback && !force) {
           stopMicStream();
@@ -4318,19 +4547,28 @@
         const hasLiveTrack = micStream && micStream.getAudioTracks && micStream.getAudioTracks().some((t) => t.readyState === 'live');
         if (hasLiveTrack) {
           try { const ctx = getAudioContext(); if (ctx.state === 'suspended') await ctx.resume(); } catch (_) {}
+          if (useRecorderFallback) setPresenceVisual('live', 'MIC LIVE · SAY "APOLLO"');
           return;
         }
+        if (micRequestInFlight) return micRequestInFlight;
         if (micStream) stopMicStream();
         if (!navigator.mediaDevices?.getUserMedia) {
+          setPresenceVisual('needs-tap', 'MIC BLOCKED · CHECK FREEKIOSK');
           ApolloStore.setMicDiag('Unavailable', 'Mic: WebView has no getUserMedia — enable Microphone in FreeKiosk Settings');
           return;
         }
+        micRequestInFlight = (async () => {
         try {
-          micStream = await navigator.mediaDevices.getUserMedia({
+          const gumPromise = navigator.mediaDevices.getUserMedia({
             audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
           });
+          const timeoutPromise = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Mic permission timed out — allow Microphone in FreeKiosk Settings')), 2500)
+          );
+          micStream = await Promise.race([gumPromise, timeoutPromise]);
           const ctx = getAudioContext();
           if (ctx.state === 'suspended') await ctx.resume();
+          if (useRecorderFallback) setPresenceVisual('live', 'MIC LIVE · SAY "APOLLO"');
           micSourceNode = ctx.createMediaStreamSource(micStream);
           micAnalyser = ctx.createAnalyser();
           micAnalyser.fftSize = 256;
@@ -4370,7 +4608,14 @@
             }
           };
           micRaf = requestAnimationFrame(loop);
-        } catch (_) {}
+        } catch (err) {
+          if (useRecorderFallback) setPresenceVisual('needs-tap', 'TAP ONCE TO ENABLE MIC');
+          ApolloStore.setMicDiag('Blocked', `Mic: ${err?.message || 'Permission denied'}`);
+        } finally {
+          micRequestInFlight = null;
+        }
+        })();
+        return micRequestInFlight;
       }
 
       // Universal Mic Engine: Mutual exclusion between WebSpeech & MediaRecorder on Android!
@@ -4741,17 +4986,17 @@
         }
         activeRecorder = null;
         recognitionBlocked = false;
-        playWakeChime();
-        await ensureMicAmplitude();
-        if (myTurn !== turnSeq) return;
-
+        // Wake UI IMMEDIATELY on tap (0ms) so Android WebView never feels frozen while mic opens
         ApolloStore.get().activeCard = null;
         ApolloStore.setMode('LISTENING');
         commandCaptureActive = false;
         wakeAckPlaying = true;
         $('transcript-line').classList.remove('muted-hint');
-        $('transcript-line').textContent = wakeClipBuffer ? 'Yes, master.' : 'Listening…';
+        $('transcript-line').textContent = (wakeClipBuffer || wakeClipRawWavBuf) ? 'Yes, master.' : 'Listening…';
         UIMotion.syncTargets();
+        playWakeChime();
+        await ensureMicAmplitude();
+        if (myTurn !== turnSeq) return;
 
         try {
           if (wakeClipBuffer || wakeClipRawWavBuf) {
@@ -6289,26 +6534,126 @@ You can autonomously control the desk hardware by choosing one of these action o
 - {"type":"standby"}
 - {"type":"none"}
 
-Style: Speak like Gemini Live / Google Assistant — warm, natural, crisp, and direct (1–2 short spoken sentences under 28 words unless asked for a deeper explanation). Never claim you performed an action unless you return the matching action object. You CAN create Google Calendar events (including yearly/monthly/weekly/daily recurring events) using the "add_calendar_event" action — never say you cannot access Google Calendar. Today's date is ${new Date().toISOString().slice(0, 10)}.
+Style: Speak like Gemini Live / Google Assistant — warm, natural, crisp, and direct (1–2 short spoken sentences under 28 words for quick questions, or up to 4 clear spoken sentences for complex/study questions). Never say "I am not connected to any API". If asked about the user's personal exam dates or schedule and they are not in Master memory or reminders yet, ask them to share the dates so you can remember them. Never claim you performed an action unless you return the matching action object. You CAN create Google Calendar events (including yearly/monthly/weekly/daily recurring events) using the "add_calendar_event" action — never say you cannot access Google Calendar. Today's date is ${new Date().toISOString().slice(0, 10)}.
 Master memory & learned habits: ${MasterMemoryEngine.getPromptSummary()}
 If the user shares enduring personal facts or preferences (name, goals, hobbies, routines), save them using "save_memory" when natural, and tailor replies subtly to their habits.
 Recent conversation:
 ${conversationHistory.slice(-6).map((t) => `${t.role === 'user' ? 'User' : 'Apollo'}: ${t.text}`).join('\n') || '(new conversation)'}
-Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? Math.round(st.weather.temp) + 'C ' + st.weather.condition : 'unknown'}, Indian AQI ${st.air?.naqi?.value ?? 'unknown'}, Brightness ${appBrightness}%, Volume ${Math.round(appVolume * 100)}%, Timer: ${timerCtx}, Stopwatch: ${swCtx}, Pomodoro active: ${st.pomodoro.active}, YouTube open: ${st.youtube.active}, Laptop extension online: ${st.bridge.online}, Active alarms: ${activeAlarms.join('; ') || 'none'}, Pending tasks: ${pendingTasks.join('; ') || 'none'}, Upcoming reminders: ${activeRems.join('; ') || 'none'}.`;
+Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? Math.round(st.weather.temp) + 'C ' + st.weather.condition : 'unknown'}, Indian AQI ${st.air?.naqi?.value ?? 'unknown'}, Brightness ${appBrightness}%, Volume ${Math.round(appVolume * 100)}%, Timer: ${timerCtx}, Stopwatch: ${swCtx}, Pomodoro active: ${st.pomodoro.active}, YouTube open: ${st.youtube.active}, Laptop extension online: ${st.bridge.online}, Active alarms: ${activeAlarms.join('; ') || 'none'}, Pending tasks: ${pendingTasks.join('; ') || 'none'}, Upcoming reminders: ${activeRems.join('; ') || 'none'}, Google Calendar events: ${CalendarFeedService.getPromptSummary()}.`;
 
-        const tryOllama = async () => {
-          if (!st.bridge.online || !st.bridge.ollamaReady) return null;
-          const out = await LaptopBridge.askOllama(sys, prompt);
-          return out ? parseStructuredAI(out) : null;
+        // Smart Difficulty & Live-Web Router ("Quick Sorting System")
+        const pLower = String(prompt || '').toLowerCase();
+        if (st.config.calendarUrl && /\b(calendar|schedule|board|exam|test|class|meeting|event|timetable|date\s*sheet|tomorrow|today|week)\b/i.test(pLower) && !CalendarFeedService.getUpcoming(1).length) {
+          await CalendarFeedService.fetchFeed(true);
+        }
+        const wordCount = pLower.trim().split(/\s+/).filter(Boolean).length;
+        const needsLive = /\b(board\s*(exam|schedule|date|timetable)|date\s*sheet|time\s*table|latest|today'?s?\s+news|current|live|score|price|stock|exchange\s+rate|who\s+won|2026|2027|release\s+date|weather\s+in)\b/i.test(pLower);
+        const isHard = needsLive || wordCount >= 14 || /\b(explain|derive|derivation|solve|prove|proof|calculate|numerical|compare|difference\s+between|mechanism|write\s+(a\s+)?code|program|debug|essay|summarize|analyze|analyse|plan|strategy|why\s+does|how\s+does|step\s+by\s+step|isc|syllabus|formula|equation|integration|differentiation|chemistry|physics|calculus|organic)\b/i.test(pLower);
+        const maxTok = isHard ? 640 : 280;
+
+        const rateLimited = new Set();
+        const authFailed = new Set();
+        let lastCloudErr = '';
+
+        const notifyFallbackIfLimited = (winnerLabel) => {
+          if (rateLimited.size > 0) {
+            showToast(`${[...rateLimited].join(' & ')} limit hit — answered via ${winnerLabel}`);
+          }
         };
 
-        if (st.config.brainMode === 'ollama') {
-          const localAns = await tryOllama();
-          if (localAns) return localAns;
-        }
+        // 1. Ollama helper: tries Laptop Bridge first, then direct local Ollama (/api/tags + /api/chat)
+        const tryOllama = async () => {
+          if (st.bridge.online && st.bridge.ollamaReady) {
+            const out = await LaptopBridge.askOllama(sys, prompt);
+            if (out) return parseStructuredAI(out);
+          }
+          const directBase = st.config.ollamaUrl || (!isAndroidDevice ? 'http://127.0.0.1:11434' : '');
+          if (!directBase) return null;
+          try {
+            const tagsRes = await fetchWithTimeout(`${directBase}/api/tags`, { method: 'GET' }, 1400, signal);
+            if (!tagsRes.ok) return null;
+            const tagsJson = await tagsRes.json();
+            const models = (tagsJson?.models || []).map((m) => ({ name: m.name, size: m.size || 0 })).filter((m) => m.name);
+            if (!models.length) return null;
+            // Pick larger model for hard questions, smaller/faster model for quick questions
+            models.sort((a, b) => isHard ? (b.size - a.size) : (a.size - b.size));
+            const chosen = models[0].name;
+            const chatRes = await fetchWithTimeout(`${directBase}/api/chat`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model: chosen,
+                stream: false,
+                format: 'json',
+                messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }]
+              })
+            }, 22000, signal);
+            if (!chatRes.ok) return null;
+            const chatJson = await chatRes.json();
+            const out = chatJson?.message?.content;
+            if (out) {
+              notifyFallbackIfLimited(`Ollama (${chosen})`);
+              return parseStructuredAI(out);
+            }
+          } catch (_) {}
+          return null;
+        };
 
-        if (st.config.groqKey) {
-          for (const gModel of ['llama-3.1-8b-instant', 'llama-3.3-70b-versatile']) {
+        // 2. Gemini helper (with live Google Search grounding when needsLive is true!)
+        const tryGemini = async (heavy) => {
+          if (!st.config.geminiKey) return null;
+          const gModels = heavy
+            ? ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite']
+            : ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
+          for (const model of gModels) {
+            if (signal?.aborted) return { speak: '', action: { type: 'none' } };
+            const callModel = async (useSearch, useJsonMime, zeroThink) => {
+              const genCfg = { maxOutputTokens: maxTok };
+              if (useJsonMime && !useSearch) genCfg.responseMimeType = 'application/json';
+              if (zeroThink) genCfg.thinkingConfig = { thinkingBudget: 0 };
+              const body = {
+                systemInstruction: { parts: [{ text: sys }] },
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                generationConfig: genCfg
+              };
+              if (useSearch) body.tools = [{ google_search: {} }];
+              return fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.config.geminiKey },
+                body: JSON.stringify(body)
+              }, heavy ? 14000 : 8500, signal);
+            };
+            try {
+              let res = await callModel(needsLive, !needsLive, !heavy);
+              if (res.status === 400) res = await callModel(false, true, false);
+              if (res.ok) {
+                const j = await res.json();
+                const parts = j?.candidates?.[0]?.content?.parts || [];
+                const out = parts.map((p) => p?.text || '').join('').trim();
+                if (out) {
+                  notifyFallbackIfLimited(`Gemini (${model})`);
+                  return parseStructuredAI(out);
+                }
+              } else {
+                lastCloudErr = `Gemini ${model} HTTP ${res.status}`;
+                if (res.status === 429) rateLimited.add('Gemini');
+                if (res.status === 401 || res.status === 403) { authFailed.add('Gemini'); break; }
+              }
+            } catch (e) {
+              if (e?.name === 'AbortError' && signal?.aborted) return { speak: '', action: { type: 'none' } };
+              lastCloudErr = `Gemini ${model} ${e?.name === 'AbortError' ? 'timeout' : (e?.message || 'error')}`;
+            }
+          }
+          return null;
+        };
+
+        // 3. Groq helper (2026 free flagship GPT-OSS 120B for hard, GPT-OSS 20B for fast)
+        const tryGroq = async (heavy) => {
+          if (!st.config.groqKey) return null;
+          const groqModels = heavy
+            ? ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b']
+            : ['openai/gpt-oss-20b', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b'];
+          for (const gModel of groqModels) {
             if (signal?.aborted) return { speak: '', action: { type: 'none' } };
             try {
               const res = await fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
@@ -6318,68 +6663,84 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
                   model: gModel,
                   response_format: { type: 'json_object' },
                   messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }],
-                  max_tokens: 260,
-                  temperature: 0.4
+                  max_tokens: maxTok,
+                  temperature: heavy ? 0.35 : 0.45
                 })
-              }, 5500, signal);
+              }, heavy ? 12000 : 6500, signal);
               if (res.ok) {
                 const j = await res.json();
                 const out = j?.choices?.[0]?.message?.content;
-                if (out) return parseStructuredAI(out);
-              }
-            } catch (e) {
-              if (e?.name === 'AbortError' && signal?.aborted) return { speak: '', action: { type: 'none' } };
-            }
-          }
-        }
-
-        let lastCloudErr = '';
-        if (st.config.geminiKey) {
-          const gModels = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.8-flash'];
-          try {
-            const cachedBrain = localStorage.getItem('apollo_brain_model');
-            if (cachedBrain) {
-              const idx = gModels.indexOf(cachedBrain);
-              if (idx > 0) { gModels.splice(idx, 1); gModels.unshift(cachedBrain); }
-            }
-          } catch (_) {}
-          for (const model of gModels) {
-            if (signal?.aborted) return { speak: '', action: { type: 'none' } };
-            const callModel = async (withThinkingZero) => {
-              const genCfg = {
-                maxOutputTokens: 320,
-                responseMimeType: 'application/json'
-              };
-              if (withThinkingZero) genCfg.thinkingConfig = { thinkingBudget: 0 };
-              return fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.config.geminiKey },
-                body: JSON.stringify({
-                  systemInstruction: { parts: [{ text: sys }] },
-                  contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                  generationConfig: genCfg
-                })
-              }, 8500, signal);
-            };
-            try {
-              let res = await callModel(true);
-              if (res.status === 400) res = await callModel(false);
-              if (res.ok) {
-                const j = await res.json();
-                const out = j?.candidates?.[0]?.content?.parts?.[0]?.text;
                 if (out) {
-                  try { localStorage.setItem('apollo_brain_model', model); } catch (_) {}
+                  notifyFallbackIfLimited(`Groq (${gModel})`);
                   return parseStructuredAI(out);
                 }
               } else {
-                lastCloudErr = `${model} HTTP ${res.status}`;
-                if (res.status === 401 || res.status === 403) break;
+                lastCloudErr = `Groq ${gModel} HTTP ${res.status}`;
+                if (res.status === 429) rateLimited.add('Groq');
+                if (res.status === 401 || res.status === 403) { authFailed.add('Groq'); break; }
               }
             } catch (e) {
               if (e?.name === 'AbortError' && signal?.aborted) return { speak: '', action: { type: 'none' } };
-              lastCloudErr = `${model} ${e?.name === 'AbortError' ? 'timeout' : (e?.message || 'error')}`;
+              lastCloudErr = `Groq ${gModel} ${e?.name === 'AbortError' ? 'timeout' : (e?.message || 'error')}`;
             }
           }
+          return null;
+        };
+
+        // 4. OpenRouter free backup API (auto-selects strongest active :free model)
+        const tryOpenRouter = async () => {
+          if (!st.config.openrouterKey) return null;
+          if (signal?.aborted) return { speak: '', action: { type: 'none' } };
+          try {
+            const res = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${st.config.openrouterKey}`,
+                'HTTP-Referer': location.origin || 'https://dwij00.github.io',
+                'X-Title': 'Apollo Desk Assistant'
+              },
+              body: JSON.stringify({
+                model: 'openrouter/free',
+                messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }],
+                max_tokens: maxTok,
+                temperature: isHard ? 0.35 : 0.45
+              })
+            }, 14000, signal);
+            if (res.ok) {
+              const j = await res.json();
+              const out = j?.choices?.[0]?.message?.content;
+              if (out) {
+                notifyFallbackIfLimited('OpenRouter Free');
+                return parseStructuredAI(out);
+              }
+            } else {
+              lastCloudErr = `OpenRouter HTTP ${res.status}`;
+              if (res.status === 429) rateLimited.add('OpenRouter');
+              if (res.status === 401 || res.status === 403) authFailed.add('OpenRouter');
+            }
+          } catch (e) {
+            if (e?.name === 'AbortError' && signal?.aborted) return { speak: '', action: { type: 'none' } };
+            lastCloudErr = `OpenRouter ${e?.name === 'AbortError' ? 'timeout' : (e?.message || 'error')}`;
+          }
+          return null;
+        };
+
+        // Execute smart routing order
+        if (st.config.brainMode === 'ollama') {
+          const localAns = await tryOllama();
+          if (localAns) return localAns;
+        }
+
+        const pipeline = needsLive
+          ? [() => tryGemini(true), () => tryGroq(true), () => tryOpenRouter()]
+          : isHard
+            ? [() => tryGemini(true), () => tryGroq(true), () => tryOpenRouter()]
+            : [() => tryGroq(false), () => tryGemini(false), () => tryOpenRouter()];
+
+        for (const step of pipeline) {
+          const ans = await step();
+          if (ans) return ans;
         }
 
         if (st.config.brainMode !== 'ollama') {
@@ -6387,15 +6748,35 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
           if (backupAns) return backupAns;
         }
 
-        if (st.config.geminiKey || st.config.groqKey) {
+        // Explicit spoken & visual feedback whenever APIs hit limits or auth errors — never ignore!
+        if (rateLimited.size > 0) {
+          const names = [...rateLimited].join(' and ');
+          showToast(`Rate limit reached on ${names}`);
           return {
-            speak: `My cloud brain hit a temporary snag (${lastCloudErr || 'network error'}), master. Please try again in a moment.`,
+            speak: `${names} reached its API rate limit right now, master. Please wait a minute, add a free OpenRouter backup key, or start Ollama on your laptop.`,
+            action: { type: 'none' }
+          };
+        }
+
+        if (authFailed.size > 0) {
+          const names = [...authFailed].join(' and ');
+          showToast(`Invalid API key for ${names}`);
+          return {
+            speak: `Your ${names} API key was rejected, master. Please re-import a valid key in Settings.`,
+            action: { type: 'none' }
+          };
+        }
+
+        if (st.config.geminiKey || st.config.groqKey || st.config.openrouterKey) {
+          showToast(`Cloud brain error: ${lastCloudErr || 'offline'}`);
+          return {
+            speak: `All connected AI APIs failed right now (${lastCloudErr || 'network error'}), master. Please check your Wi-Fi or start Ollama.`,
             action: { type: 'none' }
           };
         }
 
         return {
-          speak: 'Connect a free Gemini API key in Settings to unlock my full voice brain, master.',
+          speak: 'No AI API key is connected yet, master. Add a free Gemini, Groq, or OpenRouter key in Settings.',
           action: { type: 'setup_guide' }
         };
       }
@@ -6428,7 +6809,7 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
       async function testMicNow() {
         unlockAudio();
         recognitionBlocked = false;
-        if (!useRecorderFallback && isAndroid) {
+        if (!useRecorderFallback && isAndroidDevice) {
           // On Android WebView, SpeechRecognition owns the single mic HAL; do not fight it with getUserMedia
           safeStartRecognition();
           showToast('Mic OK (Android Web Speech active)');
@@ -7953,9 +8334,10 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
         $('btn-clear-keys').onclick = () => {
           localStorage.removeItem(LS.GEMINI_KEY);
           localStorage.removeItem(LS.GROQ_KEY);
+          localStorage.removeItem(LS.OPENROUTER_KEY);
           localStorage.removeItem(LS.VOICE_ID);
           const cfg = ApolloStore.get().config;
-          cfg.geminiKey = ''; cfg.groqKey = ''; cfg.voiceId = '';
+          cfg.geminiKey = ''; cfg.groqKey = ''; cfg.openrouterKey = ''; cfg.voiceId = '';
           VoiceEngine.invalidateWakeCache();
           ApolloStore.setTTSDiag('err', 'Voice: Saved keys cleared — will fall back to browser speechSynthesis', 'Keys cleared');
           syncUI();
@@ -8106,9 +8488,17 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
     /* =========================================================================
        MODULE 12: BOOTSTRAP & INTERACTION WIRING
        ========================================================================= */
+    window.addEventListener('error', (ev) => {
+      try {
+        const msg = ev?.message || 'Unknown script error';
+        if (typeof showToast === 'function') showToast('Apollo error: ' + msg.slice(0, 70));
+      } catch (_) {}
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       FlipClockRenderer.init();
       WeatherPollutionService.init();
+      CalendarFeedService.init();
       VoiceEngine.init();
       LaptopBridge.init();
       DiagnosticDrawer.init();
