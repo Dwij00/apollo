@@ -11282,6 +11282,7 @@
           hideThinking();
           returnToIdle(false);
         }
+        if (myTurn === turnSeq) activeTurnAbort = null;
       }
 
       let thinkingPulseTimer = null;
@@ -11389,7 +11390,7 @@
           try {
             const parsed = JSON.parse(attempt);
             if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-              const sp = sanitizeSpeechText(parsed.speak || parsed.reply || '');
+              const sp = sanitizeSpeechText(parsed.speak || parsed.reply || parsed.answer || parsed.response || parsed.text || parsed.message || '');
               const dp = parsed.display ? String(parsed.display).trim() : '';
               const act = parsed.action && typeof parsed.action === 'object' && !Array.isArray(parsed.action) ? parsed.action : { type: 'none' };
               if (sp || dp || (act.type && act.type !== 'none')) {
@@ -11402,9 +11403,9 @@
             }
           } catch (_) {}
         }
-        // Rescue complete OR truncated "speak"/"reply" and "display" fields from cut-off JSON
-        const speakComplete = cleaned.match(/"(?:speak|reply)"\s*:\s*"((?:\\.|[^"\\])*)"/);
-        const speakTrunc = !speakComplete ? cleaned.match(/"(?:speak|reply)"\s*:\s*"([\s\S]*)$/) : null;
+        // Rescue complete OR truncated "speak"/"reply"/"answer"/"response"/"text" and "display" fields from cut-off JSON
+        const speakComplete = cleaned.match(/"(?:speak|reply|answer|response|text|message)"\s*:\s*"((?:\\.|[^"\\])*)"/);
+        const speakTrunc = !speakComplete ? cleaned.match(/"(?:speak|reply|answer|response|text|message)"\s*:\s*"([\s\S]*)$/) : null;
         const dispComplete = cleaned.match(/"display"\s*:\s*"((?:\\.|[^"\\])*)"/);
         const dispTrunc = !dispComplete ? cleaned.match(/"display"\s*:\s*"([\s\S]*)$/) : null;
 
@@ -11429,7 +11430,7 @@
         return { speak: sanitizeSpeechText(cleaned), display: '', action: { type: 'none' } };
       }
 
-      const BACKOFF_MS = [45000, 120000, 300000];
+      const BACKOFF_MS = [15000, 45000, 120000];
       const ProviderHealth = (() => {
         const table = {};
         const ALL_IDS = ['gateway', 'gemini', 'groq', 'nim', 'cloudflare', 'openrouter', 'zai', 'cohere', 'ollama'];
@@ -11492,13 +11493,13 @@
             p.lastStatus = `${kind.toUpperCase()} (${Math.round(waitMs / 1000)}s)`;
           } else if (kind === 'timeout') {
             p.consecTimeouts++;
-            if (p.consecTimeouts >= 2 || p.state === 'HALF_OPEN') {
+            if (p.consecTimeouts >= 3 || p.state === 'HALF_OPEN') {
               const waitMs = BACKOFF_MS[0];
               p.state = 'OPEN';
               p.cooldownUntil = Date.now() + waitMs;
-              p.lastStatus = '2x timeout (45s)';
+              p.lastStatus = '3x timeout (15s)';
             } else {
-              p.lastStatus = 'Timeout (1/2)';
+              p.lastStatus = `Timeout (${p.consecTimeouts}/3)`;
             }
           } else {
             p.lastStatus = detail || 'Error';
@@ -11529,6 +11530,19 @@
           syncDiag();
         }
 
+        function clearSoftCooldowns() {
+          ALL_IDS.forEach((id) => {
+            const p = ensure(id);
+            if (p.state === 'OPEN' || p.state === 'HALF_OPEN') {
+              p.state = 'CLOSED';
+              p.cooldownUntil = 0;
+              p.consecTimeouts = 0;
+              p.lastStatus = 'PATIENT RETRY';
+            }
+          });
+          syncDiag();
+        }
+
         function syncDiag() {
           const st = ApolloStore.get();
           if (st.routerDiag) {
@@ -11537,7 +11551,7 @@
           }
         }
 
-        return { ensure, canAttempt, recordSuccess, recordFailure, resetAll, clearAuthQuarantine, snapshot: () => table };
+        return { ensure, canAttempt, recordSuccess, recordFailure, resetAll, clearAuthQuarantine, clearSoftCooldowns, snapshot: () => table };
       })();
 
       const ACTION_CATALOG = [
@@ -11894,7 +11908,7 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
             lane: reqOpts?.system ? 'fast' : lane.key,
             max_tokens: maxTok,
             needs_live: reqOpts ? false : needsLive
-          }, isHard ? 14000 : 8500, effSig);
+          }, isHard ? 26000 : 18000, effSig);
           if (!res) {
             if (!effSig?.aborted) ProviderHealth.recordFailure('gateway', 'timeout');
             return null;
@@ -11955,10 +11969,10 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.config.geminiKey },
                 body: JSON.stringify(body)
-              }, heavy ? 14000 : 8500, effSig);
+              }, heavy ? 28000 : 18000, effSig);
             };
             try {
-              const canStream = typeof ReadableStream !== 'undefined';
+              const canStream = typeof ReadableStream !== 'undefined' && !(reqOpts && reqOpts.noStream);
               let streamed = canStream;
               let res = await callModel(allowLiveSearch && supportsSearch, !(allowLiveSearch && supportsSearch), !heavy, canStream);
               if (res.status === 400 && !allowLiveSearch) {
@@ -11988,6 +12002,20 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
                     if (streamSources.length) liveWebSources = WebSearchService.dedupeSources([...liveWebSources, ...streamSources]);
                     return win;
                   }
+                  // Stream ended empty/malformed: retry this model once cleanly without streaming!
+                  const nonStreamRes = await callModel(allowLiveSearch && supportsSearch, !(allowLiveSearch && supportsSearch), false, false).catch(() => null);
+                  if (nonStreamRes && nonStreamRes.ok) {
+                    const nj = await nonStreamRes.json().catch(() => null);
+                    const ncand = nj?.candidates?.[0];
+                    const nparts = ncand?.content?.parts || [];
+                    const nout = nparts.filter((p) => !p?.thought).map((p) => p?.text || '').join('').trim();
+                    const nsrc = extractGroundingSources(ncand);
+                    if (nsrc.length) liveWebSources = WebSearchService.dedupeSources([...liveWebSources, ...nsrc]);
+                    if (nout) {
+                      const nwin = recordWin('gemini', `Gemini (${model})`, parseStructuredAI(nout), startedAt);
+                      if (nwin) return nwin;
+                    }
+                  }
                 } else {
                   const j = await res.json();
                   const cand = j?.candidates?.[0];
@@ -11995,7 +12023,10 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
                   const out = parts.filter((p) => !p?.thought).map((p) => p?.text || '').join('').trim();
                   const jsonSrc = extractGroundingSources(cand);
                   if (jsonSrc.length) liveWebSources = WebSearchService.dedupeSources([...liveWebSources, ...jsonSrc]);
-                  if (out) return recordWin('gemini', `Gemini (${model})`, parseStructuredAI(out), startedAt);
+                  if (out) {
+                    const win = recordWin('gemini', `Gemini (${model})`, parseStructuredAI(out), startedAt);
+                    if (win) return win;
+                  }
                 }
               } else {
                 lastCloudErr = `Gemini ${model} HTTP ${res.status}`;
@@ -12032,21 +12063,24 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
           const sysText = (reqOpts && reqOpts.system) ? reqOpts.system : buildSys();
           const usrPrompt = (reqOpts && reqOpts.prompt) ? reqOpts.prompt : prompt;
           const groqModels = heavy
-            ? ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b']
-            : ['openai/gpt-oss-20b', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b'];
+            ? ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant', 'openai/gpt-oss-20b']
+            : ['llama-3.1-8b-instant', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b'];
+          const groqTimeoutMs = heavy ? 24000 : 15000;
           for (const gModel of groqModels) {
             if (effSig?.aborted) return null;
             const startedAt = performance.now();
             try {
-              const useStream = typeof ReadableStream !== 'undefined';
+              const useStream = typeof ReadableStream !== 'undefined' && !(reqOpts && reqOpts.noStream);
+              const isReasoningModel = /gpt-oss/.test(gModel);
               const makeBody = (withStream, withJsonFmt) => {
                 const b = {
                   model: gModel,
                   stream: withStream,
                   messages: [{ role: 'system', content: sysText }, { role: 'user', content: usrPrompt }],
-                  max_tokens: maxTok,
+                  max_tokens: isReasoningModel ? Math.max(maxTok, 1200) : maxTok,
                   temperature: heavy ? 0.35 : 0.45
                 };
+                if (isReasoningModel) b.reasoning_effort = 'low';
                 if (withJsonFmt) b.response_format = { type: 'json_object' };
                 return b;
               };
@@ -12057,22 +12091,22 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
                 method: 'POST',
                 headers: groqHeaders,
                 body: JSON.stringify(bodyObj)
-              }, heavy ? 12000 : 6500, effSig).catch(() => null);
+              }, groqTimeoutMs, effSig).catch(() => null);
               if (res && res.status === 400) {
                 bodyObj = makeBody(false, false);
                 res = await fetchWithTimeout(groqUrl, {
                   method: 'POST',
                   headers: groqHeaders,
                   body: JSON.stringify(bodyObj)
-                }, heavy ? 12000 : 6500, effSig).catch(() => null);
+                }, groqTimeoutMs, effSig).catch(() => null);
               }
               if (!res && st.gateway.online) {
                 bodyObj = makeBody(false, false);
-                res = await CloudGateway.proxyLLM(groqUrl, groqHeaders, bodyObj, heavy ? 12000 : 6500, effSig);
+                res = await CloudGateway.proxyLLM(groqUrl, groqHeaders, bodyObj, groqTimeoutMs, effSig);
               }
               if (!res && st.bridge.online) {
                 bodyObj = makeBody(false, false);
-                res = await LaptopBridge.proxyLLM(groqUrl, groqHeaders, bodyObj, heavy ? 12000 : 6500, effSig);
+                res = await LaptopBridge.proxyLLM(groqUrl, groqHeaders, bodyObj, groqTimeoutMs, effSig);
               }
               if (!res) {
                 if (effSig?.aborted) return null;
@@ -12090,10 +12124,27 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
                   }, effSig);
                   const win = watcher.finalize('groq', `Groq (${gModel.split('/').pop()})`, startedAt);
                   if (win) return win;
+                  // Stream returned empty or malformed JSON (e.g. reasoning cutoff): retry once non-stream without strict json_format
+                  const nRes = await fetchWithTimeout(groqUrl, {
+                    method: 'POST',
+                    headers: groqHeaders,
+                    body: JSON.stringify(makeBody(false, false))
+                  }, groqTimeoutMs, effSig).catch(() => null);
+                  if (nRes && nRes.ok) {
+                    const nj = await nRes.json().catch(() => null);
+                    const nout = nj?.choices?.[0]?.message?.content;
+                    if (nout) {
+                      const nwin = recordWin('groq', `Groq (${gModel.split('/').pop()})`, parseStructuredAI(nout), startedAt);
+                      if (nwin) return nwin;
+                    }
+                  }
                 } else {
                   const j = await res.json();
                   const out = j?.choices?.[0]?.message?.content;
-                  if (out) return recordWin('groq', `Groq (${gModel.split('/').pop()})`, parseStructuredAI(out), startedAt);
+                  if (out) {
+                    const win = recordWin('groq', `Groq (${gModel.split('/').pop()})`, parseStructuredAI(out), startedAt);
+                    if (win) return win;
+                  }
                 }
               } else {
                 lastCloudErr = `Groq ${gModel} HTTP ${res.status}`;
@@ -12133,7 +12184,7 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
             models: heavy
               ? ['meta/llama-3.3-70b-instruct', 'qwen/qwen2.5-72b-instruct']
               : ['meta/llama-3.1-8b-instruct', 'meta/llama-3.3-70b-instruct'],
-            timeoutMs: heavy ? 14000 : 8000,
+            timeoutMs: heavy ? 24000 : 16000,
             useJsonFormat: false,
             allowProxyFallback: true
           }, localSig, reqOpts);
@@ -12407,6 +12458,18 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
         } else {
           for (const c of candidates) {
             finalAns = await c.run(signal);
+            if (finalAns) break;
+          }
+        }
+
+        if (!finalAns && !signal?.aborted) {
+          // Patient last-resort pass: un-trip soft timeouts/rate cooldowns and wait patiently rather than failing!
+          showThinking('Still working on it…');
+          ProviderHealth.clearSoftCooldowns();
+          const patientCandidates = buildCandidates();
+          for (const c of patientCandidates) {
+            if (signal?.aborted) break;
+            finalAns = await c.run(signal, { noStream: true });
             if (finalAns) break;
           }
         }
