@@ -450,9 +450,9 @@
     .flip-card.sub-card::before, .flip-card.sub-card::after { width: 3.5px; height: 18px; margin-top: -9px; }
     .flip-card.sub-card .flip-half {
       font-size: var(--clock-sub-font, 198px);
-      line-height: var(--clock-sub-h, 252px);
+      line-height: 1;
     }
-    .flip-card.sub-card .flip-half span { line-height: var(--clock-sub-h, 252px); }
+    .flip-card.sub-card .flip-half span { height: var(--clock-sub-h, 252px); line-height: 1; }
     .clock-ms-wrap {
       display: flex; align-items: flex-end; overflow: hidden;
       max-width: 0; opacity: 0; margin-left: 0;
@@ -509,23 +509,25 @@
 
     .flip-half {
       position: absolute; left: 0; width: 100%; height: 50%; overflow: hidden;
-      display: flex; justify-content: center;
       font-family: 'Barlow Condensed', 'Inter', sans-serif;
       font-size: var(--clock-font-size, 330px); font-weight: 600;
-      line-height: var(--clock-card-h, 420px); color: var(--ink-primary);
+      line-height: 1; color: var(--ink-primary);
       letter-spacing: -0.015em; backface-visibility: hidden;
       font-variant-numeric: tabular-nums;
       transition: font-size 0.56s cubic-bezier(0.22, 1, 0.36, 1),
-                  line-height 0.56s cubic-bezier(0.22, 1, 0.36, 1),
                   color var(--theme-xfade);
     }
-    .flip-upper-static, .flip-leaf-upper { top: 0; align-items: flex-start; background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-top-b) 100%); border-radius: 0; }
-    .flip-lower-static, .flip-leaf-lower { bottom: 0; align-items: flex-end; background: linear-gradient(180deg, var(--flap-bot-a) 0%, var(--flap-bot-b) 100%); border-radius: 0; }
+    .flip-upper-static, .flip-leaf-upper { top: 0; background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-top-b) 100%); border-radius: 0; }
+    .flip-lower-static, .flip-leaf-lower { bottom: 0; background: linear-gradient(180deg, var(--flap-bot-a) 0%, var(--flap-bot-b) 100%); border-radius: 0; }
     .flip-half span {
-      display: block; height: 200%; line-height: var(--clock-card-h, 420px);
-      transform: scaleY(1.20); transform-origin: center center;
-      transition: line-height 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+      position: absolute; left: 0; right: 0;
+      height: var(--clock-card-h, 420px);
+      display: flex; align-items: center; justify-content: center;
+      line-height: 1;
+      transform: scaleY(1.12); transform-origin: center center;
     }
+    .flip-upper-static span, .flip-leaf-upper span { top: 0; }
+    .flip-lower-static span, .flip-leaf-lower span { bottom: 0; }
     .flip-card.is-flipping .flip-leaf-upper,
     .flip-card.is-flipping .flip-leaf-lower { will-change: transform; }
     .flip-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; opacity: 0; }
@@ -3611,6 +3613,42 @@
             }
           },
           {
+            id: 'interactions:gemini-3.8-flash-tts',
+            url: 'https://generativelanguage.googleapis.com/v1beta/interactions',
+            parser: extractInteractionsAudio,
+            body: {
+              model: 'gemini-3.8-flash-tts',
+              input: [{
+                type: 'user_input',
+                content: [{
+                  type: 'text',
+                  text: cleanText,
+                  annotations: [{ type: 'speech_metadata', style: APOLLO_STYLE }]
+                }]
+              }],
+              response_format: { type: 'audio' },
+              generation_config: { speech_config: [{ voice: lockedVoice }] }
+            }
+          },
+          {
+            id: 'interactions:gemini-3.8-flash-lite-tts',
+            url: 'https://generativelanguage.googleapis.com/v1beta/interactions',
+            parser: extractInteractionsAudio,
+            body: {
+              model: 'gemini-3.8-flash-lite-tts',
+              input: [{
+                type: 'user_input',
+                content: [{
+                  type: 'text',
+                  text: cleanText,
+                  annotations: [{ type: 'speech_metadata', style: APOLLO_STYLE }]
+                }]
+              }],
+              response_format: { type: 'audio' },
+              generation_config: { speech_config: [{ voice: lockedVoice }] }
+            }
+          },
+          {
             id: 'generateContent:gemini-2.5-pro-preview-tts',
             url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro-preview-tts:generateContent',
             parser: extractGenerateContentAudio,
@@ -3668,6 +3706,7 @@
                   return { buffer: null, rawWavBuf: null, error: errMsg };
                 }
                 if (res.status === 429) {
+                  if (/exceeded your current quota|plan and billing/i.test(errMsg)) break; // daily quota exhausted; move to next route immediately
                   const ra = parseFloat(res.headers.get('Retry-After') || '');
                   if (!isNaN(ra) && ra > 0 && ra <= 6) retryDelayMs = Math.round(ra * 1000);
                 }
@@ -3927,10 +3966,17 @@
           const utter = new SpeechSynthesisUtterance(clean);
           activeUtterance = utter;
           const voices = window.speechSynthesis.getVoices() || [];
-          const pick = voices.find((v) => /en/i.test(v.lang) && /daniel|arthur|oliver|george|male|google uk english male/i.test(v.name))
+          const pick =
+            voices.find((v) => /en/i.test(v.lang) && /online\s*\(natural\)/i.test(v.name) && /ryan|brian|andrew|christopher|guy|steffan|prabhat|liam|eric|roger/i.test(v.name))
+            || voices.find((v) => /en/i.test(v.lang) && /google uk english male|daniel|arthur|oliver|george/i.test(v.name))
+            || voices.find((v) => /en/i.test(v.lang) && /online\s*\(natural\)/i.test(v.name))
+            || voices.find((v) => /en/i.test(v.lang) && /male/i.test(v.name))
             || voices.find((v) => /en/i.test(v.lang))
             || voices[0];
-          if (pick) utter.voice = pick;
+          if (pick) {
+            utter.voice = pick;
+            ApolloStore.setTTSDiag('warn', `Voice: Gemini quota hit (429) — using ${pick.name}`, 'Natural neural fallback active until Gemini quota resets');
+          }
           utter.rate = Math.max(0.75, Math.min(1.35, 0.96 * speechRate));
           utter.pitch = 0.95;
           utter.volume = appVolume;
