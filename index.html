@@ -1353,7 +1353,7 @@
   <div id="diag-backdrop"></div>
   <aside id="diag-drawer" aria-label="Apollo Diagnostics">
     <div class="diag-head">
-      <div class="diag-title mono">Apollo Diagnostics</div>
+      <div class="diag-title mono" id="diag-drawer-title">Apollo Diagnostics · v2.6.1</div>
       <button class="diag-chip" id="btn-diag-close" type="button">Close</button>
     </div>
 
@@ -1487,6 +1487,14 @@
 
   <script>
     'use strict';
+
+    const APOLLO_BUILD = Object.freeze({
+      version: 'v2.6.1',
+      codename: 'Resilient JSON',
+      builtAt: '2026-12-14',
+      label: 'Apollo v2.6.1 (Resilient JSON)'
+    });
+    window.APOLLO_BUILD = APOLLO_BUILD;
 
     /* =========================================================================
        MODULE 1: ZERO-TYPING CONFIG LOADER (URL HASH + CLIPBOARD + LOCALSTORAGE)
@@ -10575,10 +10583,6 @@
         if (/^(?:go\s+back\s+to\s+(?:the\s+)?clock|back\s+to\s+(?:the\s+)?clock|show\s+(?:the\s+)?(?:main\s+)?clock|standby|minimize|hide\s+(?:timer|stopwatch|pomodoro))[!.?]*$/.test(lower)) {
           if (st.youtube.active) { YouTubeStreamer.close(true); return; }
           const completed = await speak('Returning to the main clock, master.', { enterFollowUp: false });
-          if (completed && myTurn === turnSeq) returnToIdle(true);
-          return;
-        }
-
         // Polite decline after "Anything else, master?" (respects sticky Timer/Stopwatch/Pomodoro)
         if (/^(?:no|nope|nah|no thanks|no thank you|nothing|nothing else|all good|i'?m good|im good|that'?s it|thats it|not really|all set)[!.?]*$/.test(lower)) {
           if (st.youtube.active) { YouTubeStreamer.close(true); return; }
@@ -10754,7 +10758,13 @@
           return;
         }
         if (/^(who are you|what is your name|what's your name)[?.!]*$/.test(lower)) {
-          const reply = 'I am Apollo, your desk assistant, master.';
+          const reply = `I am Apollo ${APOLLO_BUILD.version}, codename ${APOLLO_BUILD.codename}, your desk assistant, master.`;
+          pushHistory(query, reply);
+          await speak(reply);
+          return;
+        }
+        if (/^(?:what|which)\s+(?:version|build|model\s+version)(?:\s+(?:is\s+this|are\s+you(?:\s+running)?|do\s+you\s+have))?[?.!]*$|^(?:apollo\s+)?(?:version|build)(?:\s+(?:check|number|info))?[?.!]*$/i.test(lower)) {
+          const reply = `I am running ${APOLLO_BUILD.label}, updated ${APOLLO_BUILD.builtAt}, master.`;
           pushHistory(query, reply);
           await speak(reply);
           return;
@@ -11400,6 +11410,36 @@
                   action: act
                 };
               }
+              // LLM returned valid JSON with custom keys (e.g. {"exams":[...]} or {"physics":"Feb 16"}) instead of speak/display
+              const flatEntries = [];
+              const flattenObj = (obj, prefix = '') => {
+                if (obj == null) return;
+                if (Array.isArray(obj)) {
+                  obj.slice(0, 12).forEach((item) => {
+                    if (item && typeof item === 'object') {
+                      const vals = Object.entries(item).map(([ik, iv]) => `${ik}: ${iv}`).join(', ');
+                      if (vals) flatEntries.push(vals);
+                    } else if (String(item).trim()) {
+                      flatEntries.push(String(item).trim());
+                    }
+                  });
+                } else if (typeof obj === 'object') {
+                  Object.entries(obj).slice(0, 14).forEach(([k, v]) => {
+                    if (k === 'action' || k === 'status' || k === 'ok') return;
+                    if (v && typeof v === 'object') flattenObj(v, k);
+                    else if (String(v ?? '').trim()) flatEntries.push(prefix ? `${prefix} — ${k}: ${v}` : `${k}: ${v}`);
+                  });
+                }
+              };
+              flattenObj(parsed);
+              if (flatEntries.length) {
+                const body = flatEntries.join('\n');
+                return {
+                  speak: sanitizeSpeechText(flatEntries.slice(0, 4).join('. ')).slice(0, 240) || 'Here are the details, master.',
+                  display: body,
+                  action: act
+                };
+              }
             }
           } catch (_) {}
         }
@@ -11634,7 +11674,7 @@
         const needsLive = lane.key === 'web';
         const isHard = lane.key === 'study' || lane.key === 'web';
         const isMcpLane = lane.key === 'mcp';
-        const maxTok = isHard ? 920 : (isMcpLane ? 540 : 480);
+        const maxTok = isHard ? 1000 : (isMcpLane ? 600 : 540);
         const histSliceCount = lane.key === 'study' ? -8 : -4;
 
         const nowStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -11701,7 +11741,7 @@
           if (extra.length) autoRecalledBlock = `[RECALLED_RELATED_DATA: ${extra.join(' ; ')}]`;
         }
 
-        const buildSys = () => `You are Apollo, a calm, articulate, quietly authoritative personal desk assistant modeled after the Greek god Apollo. Address the user as "master" sparingly and naturally.
+        const buildSys = () => `You are Apollo (build ${APOLLO_BUILD.version} — "${APOLLO_BUILD.codename}", ${APOLLO_BUILD.builtAt}), a calm, articulate, quietly authoritative personal desk assistant modeled after the Greek god Apollo. Address the user as "master" sparingly and naturally.
 Always respond with STRICT JSON only in this exact schema:
 {"speak":"spoken response, no markdown","display":"optional fuller screen text or steps if study/complex","action":{"type":"none"}}
 
@@ -14620,7 +14660,9 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
           const rtMode = NativeBridge.isAvailable()
             ? 'Local APK'
             : (/android/i.test(navigator.userAgent) ? (location.protocol === 'file:' ? 'Tablet Local' : 'Tablet Web') : 'Desktop');
-          mLine.textContent = `Runtime: ${rtMode} · MCP Host: ${b.online ? `${mcpCnt} tools` : 'Offline'} · ${gwText}`;
+          const diagTitle = $('diag-drawer-title');
+          if (diagTitle) diagTitle.textContent = `Apollo Diagnostics · ${APOLLO_BUILD.version} (${APOLLO_BUILD.codename})`;
+          mLine.textContent = `Build: ${APOLLO_BUILD.version} (${APOLLO_BUILD.codename}) · Runtime: ${rtMode} · MCP Host: ${b.online ? `${mcpCnt} tools` : 'Offline'} · ${gwText}`;
         }
         const phGrid = $('provider-health-grid');
         if (phGrid) {
@@ -15031,6 +15073,12 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
       safeInit('Battery', () => BatteryStrip.init());
       safeInit('Rail', () => renderWhisperRail());
       safeInit('Glance', () => GlanceRail.refresh());
+      try {
+        if (localStorage.getItem('apollo_seen_ver') !== APOLLO_BUILD.version) {
+          localStorage.setItem('apollo_seen_ver', APOLLO_BUILD.version);
+          setTimeout(() => showToast(`${APOLLO_BUILD.label} ready`), 900);
+        }
+      } catch (_) {}
       ApolloStore.subscribe((_, topic) => {
         if (topic === 'tasks' || topic === 'reminders' || topic === 'alarms') {
           renderWhisperRail();
