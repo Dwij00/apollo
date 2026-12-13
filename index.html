@@ -1353,12 +1353,13 @@
   <div id="diag-backdrop"></div>
   <aside id="diag-drawer" aria-label="Apollo Diagnostics">
     <div class="diag-head">
-      <div class="diag-title mono" id="diag-drawer-title">Apollo Diagnostics · v2.6.1</div>
+      <div class="diag-title mono" id="diag-drawer-title">Apollo Diagnostics · v2.7.0</div>
       <button class="diag-chip" id="btn-diag-close" type="button">Close</button>
     </div>
 
     <!-- PROMINENT LIVE TTS VOICE & MIC STATUS BOX -->
     <div class="tts-status-box warn" id="tts-status-box">
+      <div class="tts-meta-sub mono" id="diag-version-line" style="color:#E8B878;margin-bottom:4px;">Build: Apollo v2.7.0 (Live Grounding &amp; Patience) · 2026-12-14</div>
       <div class="tts-status-line mono">
         <span class="tts-status-dot"></span>
         <span id="tts-status-text">Voice: Waiting for first speech call…</span>
@@ -1489,10 +1490,10 @@
     'use strict';
 
     const APOLLO_BUILD = Object.freeze({
-      version: 'v2.6.1',
-      codename: 'Resilient JSON',
+      version: 'v2.7.0',
+      codename: 'Live Grounding & Patience',
       builtAt: '2026-12-14',
-      label: 'Apollo v2.6.1 (Resilient JSON)'
+      label: 'Apollo v2.7.0 (Live Grounding & Patience)'
     });
     window.APOLLO_BUILD = APOLLO_BUILD;
 
@@ -4982,6 +4983,7 @@
         lastCleanQuery = q;
         lastSources = [];
         if (!q) return { text: '', sources: [], cleanQuery: '' };
+        const isTimeSensitive = /\b(today|yesterday|latest|news|headline|breaking|live|score|match|cricket|ipl|price|rate|cost|stock|gold|silver|petrol|bitcoin|nifty|sensex|weather|forecast|temperature|aqi|2026|2027|right now|current|recently)\b/i.test(rawQuery);
         const st = ApolloStore.get();
         const setSource = (src, srcs = []) => {
           lastSources = dedupeSources(srcs);
@@ -4997,11 +4999,11 @@
           if (gw && gw.text) {
             const gwSources = Array.isArray(gw.sources) ? gw.sources : [];
             setSource(`Gateway (${gw.source || 'edge'})`, gwSources);
-            let combinedText = sanitizeUntrustedWebText(gw.text, 1600);
-            if (combinedText.length < 180 && lastSources[0]?.url && isSafePublicHttpsUrl(lastSources[0].url)) {
+            let combinedText = sanitizeUntrustedWebText(gw.text, 2400);
+            if (combinedText.length < 360 && lastSources[0]?.url && isSafePublicHttpsUrl(lastSources[0].url)) {
               const deep = await browseUrl(lastSources[0].url, signal);
               if (deep && deep.text) {
-                combinedText = `${combinedText} | ${deep.text}`.slice(0, 2200);
+                combinedText = `${combinedText} | ${deep.text}`.slice(0, 2800);
               }
             }
             return { text: combinedText, sources: lastSources, cleanQuery: q };
@@ -5014,16 +5016,17 @@
           if (br && br.text) {
             const brSources = Array.isArray(br.sources) ? br.sources : [];
             setSource(`Bridge (${br.source || 'pc'})`, brSources);
-            return { text: sanitizeUntrustedWebText(br.text, 1600), sources: lastSources, cleanQuery: q };
+            return { text: sanitizeUntrustedWebText(br.text, 2200), sources: lastSources, cleanQuery: q };
           }
         }
 
-        // 3. Standalone browser fallback: skip CORS-blocked APIs (Tavily/Exa/Firecrawl/Context.dev/proxies)
-        // and use fast CORS-clean Wikipedia + Gemini Google Search grounding.
-        const wiki = await searchWikipedia(q, signal);
-        if (wiki.items.length) {
-          setSource('Wikipedia', wiki.sources);
-          return { text: sanitizeUntrustedWebText(wiki.items.slice(0, 4).join(' | '), 1600), sources: lastSources, cleanQuery: q };
+        // 3. Standalone browser fallback: skip Wikipedia on time-sensitive queries (news/prices/scores) so stale articles never poison live facts
+        if (!isTimeSensitive) {
+          const wiki = await searchWikipedia(q, signal);
+          if (wiki.items.length) {
+            setSource('Wikipedia', wiki.sources);
+            return { text: sanitizeUntrustedWebText(wiki.items.slice(0, 4).join(' | '), 1800), sources: lastSources, cleanQuery: q };
+          }
         }
         setSource('Google Grounding', []);
         return { text: '', sources: [], cleanQuery: q };
@@ -6980,7 +6983,7 @@
         try {
           const res = await fetchWithTimeout(`${st.config.gatewayUrl}/api/search`, {
             method: 'POST', headers: authHeaders(), body: JSON.stringify({ query })
-          }, 5000, signal);
+          }, 12000, signal);
           if (!res.ok) return null;
           const d = await res.json();
           return d && d.ok && d.text ? d : null;
@@ -6993,7 +6996,7 @@
         try {
           const res = await fetchWithTimeout(`${st.config.gatewayUrl}/api/browse`, {
             method: 'POST', headers: authHeaders(), body: JSON.stringify({ url })
-          }, 8000, signal);
+          }, 14000, signal);
           if (!res.ok) return null;
           const d = await res.json();
           return d && d.ok && d.text ? d : null;
@@ -10572,17 +10575,13 @@
         }
 
         // 2. Help / Capabilities
-        if (/^(?:what can you do|help|show help|list commands|your commands|commands)[?.!]*$/.test(lower)) {
-          await executeAction({ type: 'show_help' }, null, myTurn);
-          return;
-        }
-
-        askedAnythingElse = false;
-
-        // Explicit command to return to the main default Flip Clock (overrides sticky Timer/Stopwatch/Pomodoro)
         if (/^(?:go\s+back\s+to\s+(?:the\s+)?clock|back\s+to\s+(?:the\s+)?clock|show\s+(?:the\s+)?(?:main\s+)?clock|standby|minimize|hide\s+(?:timer|stopwatch|pomodoro))[!.?]*$/.test(lower)) {
           if (st.youtube.active) { YouTubeStreamer.close(true); return; }
           const completed = await speak('Returning to the main clock, master.', { enterFollowUp: false });
+          if (completed && myTurn === turnSeq) returnToIdle(true);
+          return;
+        }
+
         // Polite decline after "Anything else, master?" (respects sticky Timer/Stopwatch/Pomodoro)
         if (/^(?:no|nope|nah|no thanks|no thank you|nothing|nothing else|all good|i'?m good|im good|that'?s it|thats it|not really|all set)[!.?]*$/.test(lower)) {
           if (st.youtube.active) { YouTubeStreamer.close(true); return; }
@@ -10733,6 +10732,17 @@
           await executeAction({ type: 'save_memory', fact: teachFact[1].trim() }, null, myTurn);
           return;
         }
+        const feedbackM = query.match(/^(?:that\s+was\s+wrong|wrong\s+answer|train\s+yourself\s+to|for\s+next\s+time\s*,?\s*remember(?:\s+that)?|next\s+time\s*,?\s*(?:please\s+)?(?:make\s+sure|always|check|use))\s*[:,-]?\s*(.+)/i);
+        if (feedbackM && feedbackM[1].trim()) {
+          const savedFb = MasterMemoryEngine.addFact(feedbackM[1].trim(), { source: 'feedback' });
+          if (savedFb?.blocked) {
+            await speak(savedFb.spoken || 'I could not save sensitive details into memory.');
+            return;
+          }
+          CardRenderer.show({ type: 'memory' });
+          await speak(`Understood, ${MasterMemoryEngine.getAddressName()}. I have saved that feedback for future answers.`);
+          return;
+        }
 
         // 3. 0ms Instant Local Fast-Paths
         if (/^(hi|hello|hey|yo|sup|howdy|good afternoon|good evening)[!.?]*$/.test(lower)) {
@@ -10760,12 +10770,14 @@
         if (/^(who are you|what is your name|what's your name)[?.!]*$/.test(lower)) {
           const reply = `I am Apollo ${APOLLO_BUILD.version}, codename ${APOLLO_BUILD.codename}, your desk assistant, master.`;
           pushHistory(query, reply);
+          CardRenderer.show({ type: 'summary', data: { title: query, body: `${APOLLO_BUILD.label} · Updated ${APOLLO_BUILD.builtAt}` } });
           await speak(reply);
           return;
         }
-        if (/^(?:what|which)\s+(?:version|build|model\s+version)(?:\s+(?:is\s+this|are\s+you(?:\s+running)?|do\s+you\s+have))?[?.!]*$|^(?:apollo\s+)?(?:version|build)(?:\s+(?:check|number|info))?[?.!]*$/i.test(lower)) {
+        if (/\b(?:what(?:'s|\s+is|\s+are)|which|tell\s+me)\s+(?:your\s+|the\s+|this\s+)?(?:current\s+)?(?:model\s+)?(?:version|build)\b|^(?:apollo\s+)?(?:version|build)(?:\s+(?:check|number|info))?[?.!]*$/i.test(lower)) {
           const reply = `I am running ${APOLLO_BUILD.label}, updated ${APOLLO_BUILD.builtAt}, master.`;
           pushHistory(query, reply);
+          CardRenderer.show({ type: 'summary', data: { title: query, body: `${APOLLO_BUILD.label}\nBuild date: ${APOLLO_BUILD.builtAt}` } });
           await speak(reply);
           return;
         }
@@ -11243,7 +11255,42 @@
         }
 
         // 24. Autonomous Programmable Cloud AI Brain (Gemini Flash / Groq / OpenRouter / Ollama)
-        showThinking('Thinking…');
+        const estLane = classifyIntentLane(query, st);
+        const isComplexOrLive = estLane.key === 'web' || estLane.key === 'study' || estLane.wordCount >= 12;
+        if (isComplexOrLive) {
+          showThinking(estLane.key === 'web' ? 'Searching live web — may take a moment…' : 'Thinking deeply — taking a moment…', true);
+        } else {
+          showThinking('Thinking…');
+        }
+        let brainSettled = false;
+        let slowHintSpoken = false;
+        const slowWarnTimer = isComplexOrLive ? setTimeout(() => {
+          if (brainSettled || myTurn !== turnSeq || ApolloStore.get().mode !== 'THINKING') return;
+          slowHintSpoken = true;
+          $('status-pill-text').textContent = estLane.key === 'web'
+            ? 'Checking live sources — this will take a few seconds…'
+            : 'Working carefully on a thorough answer…';
+          $('status-pill').classList.add('visible');
+          $('transcript-line').classList.add('muted-hint');
+          $('transcript-line').textContent = 'Taking a moment to gather accurate details…';
+          if (window.speechSynthesis && !ApolloStore.get().isMuted) {
+            try {
+              window.speechSynthesis.cancel();
+              const hintU = new SpeechSynthesisUtterance(
+                estLane.key === 'web' ? 'One moment, master — checking live sources for you.' : 'This may take a few seconds, master — working on a thorough answer.'
+              );
+              hintU.rate = 0.96;
+              hintU.volume = Math.min(getEffectiveVolume(), 0.75);
+              window.speechSynthesis.speak(hintU);
+            } catch (_) {}
+          }
+        }, 2800) : null;
+        const patientWarnTimer = setTimeout(() => {
+          if (brainSettled || myTurn !== turnSeq || ApolloStore.get().mode !== 'THINKING') return;
+          $('status-pill-text').textContent = 'Still working — waiting patiently for the best answer…';
+          $('status-pill').classList.add('visible');
+        }, 10000);
+
         let aiResult;
         try {
           aiResult = await askCloudBrain(query, activeTurnAbort.signal);
@@ -11251,6 +11298,13 @@
           hideThinking();
           showToast(`Brain error: ${err?.message || 'unexpected error'}`);
           aiResult = { speak: 'I hit an unexpected connection error, master. Please try again in a moment.', action: { type: 'none' } };
+        } finally {
+          brainSettled = true;
+          clearTimeout(slowWarnTimer);
+          clearTimeout(patientWarnTimer);
+          if (slowHintSpoken && window.speechSynthesis) {
+            try { window.speechSynthesis.cancel(); } catch (_) {}
+          }
         }
         if (myTurn !== turnSeq) { hideThinking(); return; }
 
@@ -11296,15 +11350,19 @@
       }
 
       let thinkingPulseTimer = null;
-      function showThinking(label) {
+      function showThinking(label, immediate = false) {
         ApolloStore.setMode('THINKING');
         UIMotion.syncTargets();
         clearTimeout(thinkingPillTimer);
         clearTimeout(thinkingPulseTimer);
         $('status-pill-text').textContent = label || 'Thinking…';
-        thinkingPillTimer = setTimeout(() => {
-          if (ApolloStore.get().mode === 'THINKING') $('status-pill').classList.add('visible');
-        }, 900);
+        if (immediate) {
+          $('status-pill').classList.add('visible');
+        } else {
+          thinkingPillTimer = setTimeout(() => {
+            if (ApolloStore.get().mode === 'THINKING') $('status-pill').classList.add('visible');
+          }, 900);
+        }
         thinkingPulseTimer = setTimeout(() => {
           if (ApolloStore.get().mode === 'THINKING') playThinkingPulse();
         }, 1300);
@@ -11645,7 +11703,7 @@
           return { id: 'LANE_1_MCP', label: 'Lane 1 (MCP Tool)', key: 'mcp', wordCount };
         }
         const hasExplicitUrl = Boolean(WebSearchService.extractTargetUrl && WebSearchService.extractTargetUrl(prompt));
-        const needsLive = (hasExplicitUrl || /\b(search|google|look\s+(?:up|on\s+google)|find\s+online|check\s+online|browse|web\s+search|web\s+access|access\s+(?:the\s+)?web|live\s+web|online\s+access|internet|board\s*(?:exam|schedule|date|timetable)|date\s*sheet|time\s*table|latest|news|current|live|score|match|cricket|ipl|price|cost|worth|rate|how\s+much|stock|gold|silver|bitcoin|rupee|dollar|usd|inr|eur|gbp|convert|exchange\s+rate|who\s+won|who\s+is|who\s+was|ceo\s+of|president|prime\s+minister|capital\s+of|population\s+of|how\s+tall|where\s+is|tell\s+me\s+about|when\s+is|this\s+year|what\s+happened|recently|2026|2027|release\s+date|weather\s+(?:like\s+)?(?:in|at|for)|trending|today'?s|yesterday|result|upcoming|best\s+.+\s+under|review\s+of|top\s+\d+|nearest)\b/i.test(pLower))
+        const needsLive = (hasExplicitUrl || /\b(search|google|look\s+(?:up|on\s+google)|find\s+online|check\s+online|browse|web\s+search|web\s+access|access\s+(?:the\s+)?web|live\s+web|online\s+access|internet|board\s*(?:exam|schedule|date|timetable)|date\s*sheet|time\s*table|latest|news|headline|breaking\s+news|current|live|score|match|cricket|ipl|price|cost|worth|rate|how\s+much|stock|nifty|sensex|gold|silver|petrol|diesel|bitcoin|rupee|dollar|usd|inr|eur|gbp|convert|exchange\s+rate|who\s+won|who\s+is|who\s+was|ceo\s+of|president|prime\s+minister|capital\s+of|population\s+of|how\s+tall|where\s+is|tell\s+me\s+about|when\s+is|this\s+year|what\s+happened|recently|2026|2027|release\s+date|weather\s+(?:like\s+)?(?:in|at|for)|temperature\s+in|aqi\s+in|forecast|trending|today'?s|yesterday|result|upcoming|election|update\s+on|best\s+.+\s+under|review\s+of|top\s+\d+|nearest)\b/i.test(pLower))
           && !/\b(google\s+calendar|my\s+calendar|my\s+schedule|my\s+event|my\s+reminder|my\s+alarm|my\s+task)\b/i.test(pLower);
         if (needsLive) {
           return { id: 'LANE_2_WEB', label: 'Lane 2 (Live Web)', key: 'web', wordCount };
@@ -11688,9 +11746,9 @@
         let liveWebSources = [];
         const liveCleanQuery = needsLive ? WebSearchService.cleanSearchQuery(prompt) : '';
         if (needsLive) {
-          showThinking('Searching the web…');
+          showThinking('Searching live web — may take a moment…', true);
         } else if (isMcpLane) {
-          showThinking('Checking laptop tools…');
+          showThinking('Checking laptop tools…', true);
         }
 
         const selectToolsForPrompt = () => {
@@ -11975,7 +12033,9 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
           }
           const effSig = localSig || signal;
           const explicitUrl = !reqOpts && WebSearchService.extractTargetUrl ? WebSearchService.extractTargetUrl(prompt) : '';
-          if (explicitUrl) await ensureLiveWebFallback();
+          if (explicitUrl || (needsLive && !reqOpts && (st.config.gatewayUrl || st.bridge.online))) {
+            await ensureLiveWebFallback();
+          }
           const reqPrompt = (reqOpts && reqOpts.prompt) ? reqOpts.prompt : prompt;
           const reqSys = (reqOpts && reqOpts.system) ? reqOpts.system : buildSys();
           const allowLiveSearch = !reqOpts && needsLive && !explicitUrl;
@@ -14662,7 +14722,9 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
             : (/android/i.test(navigator.userAgent) ? (location.protocol === 'file:' ? 'Tablet Local' : 'Tablet Web') : 'Desktop');
           const diagTitle = $('diag-drawer-title');
           if (diagTitle) diagTitle.textContent = `Apollo Diagnostics · ${APOLLO_BUILD.version} (${APOLLO_BUILD.codename})`;
-          mLine.textContent = `Build: ${APOLLO_BUILD.version} (${APOLLO_BUILD.codename}) · Runtime: ${rtMode} · MCP Host: ${b.online ? `${mcpCnt} tools` : 'Offline'} · ${gwText}`;
+          const diagVer = $('diag-version-line');
+          if (diagVer) diagVer.textContent = `Build: ${APOLLO_BUILD.label} · ${APOLLO_BUILD.builtAt}`;
+          mLine.textContent = `Build: ${APOLLO_BUILD.version} · Runtime: ${rtMode} · MCP Host: ${b.online ? `${mcpCnt} tools` : 'Offline'} · ${gwText}`;
         }
         const phGrid = $('provider-health-grid');
         if (phGrid) {
