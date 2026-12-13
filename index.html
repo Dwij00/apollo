@@ -10622,6 +10622,18 @@
           await speak(reply);
           return;
         }
+        if (/^(?:why\s+(?:can'?t|cannot|won'?t|don'?t|aren'?t)\s+you|why\s+(?:are\s+)?you\s+(?:unable|not\s+able)\s+to|can\s+you|do\s+you\s+have(?:\s+the\s+ability\s+to)?)\s*(?:access\s+(?:the\s+)?web|browse(?:\s+the\s+web)?|web\s+access|use\s+the\s+internet|search\s+(?:the\s+)?(?:web|online))[?.!]*$/.test(lower)) {
+          const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+          const gw = Boolean(st.config.gatewayUrl);
+          const reply = !online
+            ? `Your device is currently offline, ${MasterMemoryEngine.getAddressName()}, so live web browsing is paused until Wi-Fi reconnects.`
+            : (gw
+              ? `I can search the live web and read secure HTTPS pages right now through your Cloudflare Gateway, ${MasterMemoryEngine.getAddressName()}. Try saying browse bbc.com/news or ask for today's news.`
+              : `I can search via Wikipedia and Google grounding now, ${MasterMemoryEngine.getAddressName()}. For full website reading without CORS limits, ensure your Cloudflare Gateway link is active.`);
+          pushHistory(query, reply);
+          await speak(reply);
+          return;
+        }
         if (/^(can you hear me|do you hear me|are you listening|hello apollo)[?.!]*$/.test(lower)) {
           const reply = 'Loud and clear, master. How can I help?';
           pushHistory(query, reply);
