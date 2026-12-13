@@ -1266,7 +1266,8 @@
       FK_KEY: 'apollo_fk_key',
       BRIDGE_URL: 'apollo_bridge_url',
       BRIDGE_TOKEN: 'apollo_bridge_token',
-      BRAIN_MODE: 'apollo_brain_mode'
+      BRAIN_MODE: 'apollo_brain_mode',
+      MASTER_MEMORY: 'apollo_master_memory_v1'
     };
 
     const ConfigLoader = {
@@ -1575,24 +1576,356 @@
     /* =========================================================================
        MODULE 4: CIRCADIAN TIME-OF-DAY THEME ENGINE (5 IPS LCD THEMES)
        ========================================================================= */
+    /* =========================================================================
+       MODULE 1B: MASTER MEMORY & BEHAVIORAL LEARNING ENGINE (LOCAL-FIRST)
+       ========================================================================= */
+    const MasterMemoryEngine = (() => {
+      const DEFAULT_MEM = () => ({
+        masterName: '',
+        facts: [],
+        recentTopics: [],
+        favoriteMusic: [],
+        toolCounts: {},
+        hourBuckets: Array(24).fill(0),
+        preferredPomoMin: 25,
+        preferredClockPrecision: 'hm',
+        totalInteractions: 0,
+        lastSeenAt: 0
+      });
+
+      let mem = DEFAULT_MEM();
+      try {
+        const raw = JSON.parse(localStorage.getItem(LS.MASTER_MEMORY) || 'null');
+        if (raw && typeof raw === 'object') {
+          mem = { ...DEFAULT_MEM(), ...raw };
+          if (!Array.isArray(mem.facts)) mem.facts = [];
+          if (!Array.isArray(mem.recentTopics)) mem.recentTopics = [];
+          if (!Array.isArray(mem.favoriteMusic)) mem.favoriteMusic = [];
+          if (!Array.isArray(mem.hourBuckets) || mem.hourBuckets.length !== 24) mem.hourBuckets = Array(24).fill(0);
+          if (!mem.toolCounts || typeof mem.toolCounts !== 'object') mem.toolCounts = {};
+        }
+      } catch (_) {}
+
+      function persist() {
+        try { localStorage.setItem(LS.MASTER_MEMORY, JSON.stringify(mem)); } catch (_) {}
+      }
+
+      function setMasterName(name) {
+        const clean = String(name || '').replace(/[^a-zA-Z0-9\s'-]/g, '').trim().slice(0, 32);
+        if (!clean) return '';
+        mem.masterName = clean;
+        persist();
+        return clean;
+      }
+
+      function addFact(text) {
+        const clean = String(text || '').trim().slice(0, 160);
+        if (!clean) return null;
+        const lower = clean.toLowerCase();
+        const dup = mem.facts.find((f) => f.text.toLowerCase() === lower);
+        if (dup) { dup.updatedAt = Date.now(); persist(); return dup; }
+        const item = { id: Date.now() + Math.floor(Math.random() * 1000), text: clean, updatedAt: Date.now() };
+        mem.facts.unshift(item);
+        if (mem.facts.length > 30) mem.facts = mem.facts.slice(0, 30);
+        persist();
+        return item;
+      }
+
+      function removeFactById(id) {
+        const before = mem.facts.length;
+        mem.facts = mem.facts.filter((f) => f.id !== id);
+        if (mem.facts.length !== before) persist();
+      }
+
+      function forgetByQuery(query) {
+        const q = String(query || '').trim().toLowerCase();
+        if (!q) return null;
+        if (mem.masterName && q.includes('my name')) {
+          const old = mem.masterName;
+          mem.masterName = '';
+          persist();
+          return { text: `your name (${old})` };
+        }
+        const idx = mem.facts.findIndex((f) => f.text.toLowerCase().includes(q));
+        if (idx >= 0) {
+          const [removed] = mem.facts.splice(idx, 1);
+          persist();
+          return removed;
+        }
+        return null;
+      }
+
+      function recordInteraction(query, actionType, meta = {}) {
+        const hr = new Date().getHours();
+        mem.totalInteractions = (mem.totalInteractions || 0) + 1;
+        mem.lastSeenAt = Date.now();
+        mem.hourBuckets[hr] = (mem.hourBuckets[hr] || 0) + 1;
+        if (actionType && actionType !== 'none') {
+          mem.toolCounts[actionType] = (mem.toolCounts[actionType] || 0) + 1;
+        }
+        if (actionType === 'start_pomodoro' && Number(meta.focus_minutes) > 0) {
+          mem.preferredPomoMin = Math.round(Number(meta.focus_minutes));
+        }
+        if (actionType === 'set_clock_precision' && meta.mode) {
+          mem.preferredClockPrecision = meta.mode;
+        }
+        if ((actionType === 'play_ytmusic' || actionType === 'play_youtube') && meta.query) {
+          const qClean = String(meta.query).trim().slice(0, 60);
+          if (qClean) {
+            mem.favoriteMusic = [qClean, ...mem.favoriteMusic.filter((x) => x.toLowerCase() !== qClean.toLowerCase())].slice(0, 8);
+          }
+        }
+        const qStr = String(query || '').trim();
+        if (qStr.length >= 6 && !/^(hi|hello|hey|thanks|thank you|no|yes|standby)$/i.test(qStr)) {
+          mem.recentTopics = [qStr.slice(0, 90), ...mem.recentTopics.filter((x) => x !== qStr.slice(0, 90))].slice(0, 10);
+        }
+        persist();
+      }
+
+      function getPeakHoursSummary() {
+        const pairs = mem.hourBuckets.map((c, h) => ({ h, c })).filter((x) => x.c > 0).sort((a, b) => b.c - a.c);
+        if (!pairs.length) return 'still learning';
+        const fmt = (h) => `${h % 12 || 12}${h < 12 ? 'AM' : 'PM'}`;
+        return pairs.slice(0, 2).map((p) => fmt(p.h)).join(', ');
+      }
+
+      function getTopTools() {
+        return Object.entries(mem.toolCounts)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([k, v]) => `${k}(${v})`);
+      }
+
+      function getPromptSummary() {
+        const parts = [];
+        if (mem.masterName) parts.push(`Master's name: ${mem.masterName}`);
+        if (mem.facts.length) parts.push(`Saved facts: ${mem.facts.slice(0, 10).map((f) => f.text).join(' | ')}`);
+        if (mem.totalInteractions >= 2) {
+          const topTools = getTopTools();
+          parts.push(`Learned habits (${mem.totalInteractions} chats): peak active hours ${getPeakHoursSummary()}, usual Pomodoro ${mem.preferredPomoMin}m${topTools.length ? ', frequent tools: ' + topTools.join(', ') : ''}${mem.favoriteMusic.length ? ', recent music tastes: ' + mem.favoriteMusic.slice(0, 3).join(', ') : ''}`);
+        }
+        return parts.join('. ') || 'No saved facts yet (learning master preferences over time).';
+      }
+
+      function getAddressName() {
+        return mem.masterName ? mem.masterName : 'master';
+      }
+
+      return {
+        get: () => mem,
+        setMasterName,
+        addFact,
+        removeFactById,
+        forgetByQuery,
+        recordInteraction,
+        getPeakHoursSummary,
+        getTopTools,
+        getPromptSummary,
+        getAddressName
+      };
+    })();
+
     const TimeThemeEngine = (() => {
-      function computeAutoTod(hour) {
-        if (hour >= 5 && hour < 8) return 'dawn';
-        if (hour >= 8 && hour < 12) return 'morning';
-        if (hour >= 12 && hour < 17) return 'afternoon';
-        if (hour >= 17 && hour < 22) return 'evening';
+      const ATMOS_VARS = [
+        '--bg-base', '--bg-vignette-center', '--bg-vignette-edge',
+        '--flap-top-a', '--flap-top-b', '--flap-bot-a', '--flap-bot-b',
+        '--surface-card', '--surface-elevated', '--hairline', '--hairline-strong',
+        '--ink-primary', '--ink-secondary', '--tod-accent', '--tod-accent-rgb', '--tod-glow'
+      ];
+
+      function clearDynamicVars() {
+        for (const v of ATMOS_VARS) document.body.style.removeProperty(v);
+      }
+
+      function computeAutoTod(w) {
+        const now = new Date();
+        const hr = now.getHours();
+        if (w && w.sunriseMs && w.sunsetMs) {
+          const t = now.getTime();
+          if (Math.abs(t - w.sunriseMs) <= 45 * 60000) return 'dawn';
+          if (Math.abs(t - w.sunsetMs) <= 45 * 60000) return 'evening';
+          if (t < w.sunriseMs || t > w.sunsetMs) return 'night';
+          if (t < (w.sunriseMs + w.sunsetMs) / 2) return 'morning';
+          return 'afternoon';
+        }
+        if (hr >= 5 && hr < 8) return 'dawn';
+        if (hr >= 8 && hr < 12) return 'morning';
+        if (hr >= 12 && hr < 17) return 'afternoon';
+        if (hr >= 17 && hr < 22) return 'evening';
         return 'night';
+      }
+
+      function resolveAtmosphere(w, a, tod) {
+        if (!w) return { label: tod.toUpperCase(), palette: null };
+        const rad = Number(w.radiation) || 0;
+        const clouds = Number(w.cloudCover) || 0;
+        const temp = Number(w.temp) || 25;
+        const code = Number(w.code) || 0;
+        const aqi = Number(a?.naqi?.value) || 0;
+        const isDay = Boolean(w.isDay);
+
+        // 1. Storm / Rain (immediately recognizable deep indigo-teal rain mood)
+        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 99)) {
+          const isStorm = code >= 95;
+          return {
+            label: isStorm ? 'THUNDERSTORM' : (temp < 22 ? 'RAINY & COOL' : 'RAIN OUTSIDE'),
+            palette: {
+              '--bg-base': '#0B131C', '--bg-vignette-center': '#152536', '--bg-vignette-edge': '#070C12',
+              '--flap-top-a': '#182838', '--flap-top-b': '#121E2B', '--flap-bot-a': '#142230', '--flap-bot-b': '#0E1823',
+              '--surface-card': '#121F2D', '--surface-elevated': '#192B3D',
+              '--hairline': 'rgba(94, 184, 232, 0.22)', '--hairline-strong': 'rgba(94, 184, 232, 0.38)',
+              '--ink-primary': '#E4F2FC', '--ink-secondary': '#9AB7CC',
+              '--tod-accent': isStorm ? '#A5B4FC' : '#5EB8E8', '--tod-accent-rgb': isStorm ? '165, 180, 252' : '94, 184, 232',
+              '--tod-glow': 'rgba(94, 184, 232, 0.20)'
+            }
+          };
+        }
+
+        // 2. Heavy Haze / Fog / High Pollution (AQI > 200 or WMO fog 45/48)
+        if (code === 45 || code === 48 || aqi >= 200) {
+          return {
+            label: aqi >= 200 ? `HAZY · AQI ${aqi}` : 'FOGGY MIST',
+            palette: {
+              '--bg-base': '#16130F', '--bg-vignette-center': '#272017', '--bg-vignette-edge': '#0D0B08',
+              '--flap-top-a': '#2A231B', '--flap-top-b': '#201B14', '--flap-bot-a': '#241E17', '--flap-bot-b': '#1A1610',
+              '--surface-card': '#211C15', '--surface-elevated': '#2D261C',
+              '--hairline': 'rgba(218, 165, 112, 0.22)', '--hairline-strong': 'rgba(218, 165, 112, 0.38)',
+              '--ink-primary': '#F5E6D3', '--ink-secondary': '#BCA78E',
+              '--tod-accent': '#DAA570', '--tod-accent-rgb': '218, 165, 112',
+              '--tod-glow': 'rgba(218, 165, 112, 0.20)'
+            }
+          };
+        }
+
+        // 3. Nighttime (Clear starlit vs Cloudy night)
+        if (!isDay) {
+          if (clouds >= 65) {
+            return {
+              label: `CLOUDY NIGHT · ${Math.round(clouds)}%`,
+              palette: {
+                '--bg-base': '#0C0F14', '--bg-vignette-center': '#161C24', '--bg-vignette-edge': '#07090D',
+                '--flap-top-a': '#192029', '--flap-top-b': '#131820', '--flap-bot-a': '#151B24', '--flap-bot-b': '#0F141B',
+                '--surface-card': '#131921', '--surface-elevated': '#1C2430',
+                '--hairline': 'rgba(154, 176, 204, 0.20)', '--hairline-strong': 'rgba(154, 176, 204, 0.34)',
+                '--ink-primary': '#DCE6F2', '--ink-secondary': '#95A7BC',
+                '--tod-accent': '#9AB0CC', '--tod-accent-rgb': '154, 176, 204',
+                '--tod-glow': 'rgba(154, 176, 204, 0.14)'
+              }
+            };
+          }
+          return {
+            label: temp < 18 ? 'CRISP CLEAR NIGHT' : 'CLEAR NIGHT',
+            palette: {
+              '--bg-base': '#090707', '--bg-vignette-center': '#17110E', '--bg-vignette-edge': '#050404',
+              '--flap-top-a': '#1B1512', '--flap-top-b': '#14100D', '--flap-bot-a': '#17120F', '--flap-bot-b': '#110D0B',
+              '--surface-card': '#15110F', '--surface-elevated': '#201915',
+              '--hairline': 'rgba(220, 162, 104, 0.20)', '--hairline-strong': 'rgba(220, 162, 104, 0.34)',
+              '--ink-primary': '#E8BA88', '--ink-secondary': '#B08F6F',
+              '--tod-accent': '#DCA268', '--tod-accent-rgb': '220, 162, 104',
+              '--tod-glow': 'rgba(220, 162, 104, 0.16)'
+            }
+          };
+        }
+
+        // 4. Golden Hour (near actual sunrise or sunset)
+        if (tod === 'dawn' || tod === 'evening') {
+          return {
+            label: tod === 'dawn' ? 'SUNRISE GOLDEN HOUR' : 'SUNSET GOLDEN HOUR',
+            palette: {
+              '--bg-base': '#160F16', '--bg-vignette-center': '#2B1B22', '--bg-vignette-edge': '#0D090E',
+              '--flap-top-a': '#2D1E26', '--flap-top-b': '#22171D', '--flap-bot-a': '#261A20', '--flap-bot-b': '#1C1318',
+              '--surface-card': '#21161D', '--surface-elevated': '#2E1F28',
+              '--hairline': 'rgba(244, 152, 114, 0.24)', '--hairline-strong': 'rgba(244, 152, 114, 0.40)',
+              '--ink-primary': '#FDE5D4', '--ink-secondary': '#C6A39B',
+              '--tod-accent': '#F49872', '--tod-accent-rgb': '244, 152, 114',
+              '--tod-glow': 'rgba(244, 152, 114, 0.24)'
+            }
+          };
+        }
+
+        // 5. Overcast Daytime (high cloud cover or very low solar radiation)
+        if (clouds >= 72 || (rad > 0 && rad < 140)) {
+          return {
+            label: `OVERCAST · ${Math.round(clouds)}% CLOUDS`,
+            palette: {
+              '--bg-base': '#11151B', '--bg-vignette-center': '#1E252E', '--bg-vignette-edge': '#0A0D11',
+              '--flap-top-a': '#222A34', '--flap-top-b': '#1A2129', '--flap-bot-a': '#1E252E', '--flap-bot-b': '#161C24',
+              '--surface-card': '#192028', '--surface-elevated': '#232C37',
+              '--hairline': 'rgba(164, 184, 206, 0.22)', '--hairline-strong': 'rgba(164, 184, 206, 0.36)',
+              '--ink-primary': '#E6EEF6', '--ink-secondary': '#A3B4C6',
+              '--tod-accent': '#9CB4CE', '--tod-accent-rgb': '156, 180, 206',
+              '--tod-glow': 'rgba(156, 180, 206, 0.18)'
+            }
+          };
+        }
+
+        // 6. Blazing Sun / Hot Midday (high solar radiation >= 600 W/m² or hot >= 34°C)
+        if (rad >= 600 || temp >= 34) {
+          return {
+            label: rad >= 100 ? `BLAZING SUN · ${Math.round(rad)} W/m²` : 'HOT & SUNNY',
+            palette: {
+              '--bg-base': '#1A120A', '--bg-vignette-center': '#312110', '--bg-vignette-edge': '#100B06',
+              '--flap-top-a': '#302214', '--flap-top-b': '#251A0F', '--flap-bot-a': '#291D11', '--flap-bot-b': '#1F150C',
+              '--surface-card': '#241A10', '--surface-elevated': '#322416',
+              '--hairline': 'rgba(255, 179, 71, 0.28)', '--hairline-strong': 'rgba(255, 179, 71, 0.45)',
+              '--ink-primary': '#FFF0D6', '--ink-secondary': '#D4B48C',
+              '--tod-accent': '#FFB347', '--tod-accent-rgb': '255, 179, 71',
+              '--tod-glow': 'rgba(255, 179, 71, 0.26)'
+            }
+          };
+        }
+
+        // 7. Cool Crisp Sunny Day (< 20°C)
+        if (temp < 20) {
+          return {
+            label: rad >= 100 ? `CRISP SUN · ${Math.round(rad)} W/m²` : 'COOL & CLEAR',
+            palette: {
+              '--bg-base': '#0D1622', '--bg-vignette-center': '#182A3F', '--bg-vignette-edge': '#080E16',
+              '--flap-top-a': '#1B2D42', '--flap-top-b': '#142233', '--flap-bot-a': '#17273A', '--flap-bot-b': '#111E2D',
+              '--surface-card': '#142233', '--surface-elevated': '#1C3047',
+              '--hairline': 'rgba(122, 199, 245, 0.24)', '--hairline-strong': 'rgba(122, 199, 245, 0.40)',
+              '--ink-primary': '#EAF6FF', '--ink-secondary': '#9EC0DB',
+              '--tod-accent': '#7AC7F5', '--tod-accent-rgb': '122, 199, 245',
+              '--tod-glow': 'rgba(122, 199, 245, 0.22)'
+            }
+          };
+        }
+
+        // 8. Pleasant Bright Sunlit Day (default real daytime)
+        return {
+          label: rad >= 100 ? `BRIGHT SUN · ${Math.round(rad)} W/m²` : 'SUNNY & MILD',
+          palette: {
+            '--bg-base': '#12161E', '--bg-vignette-center': '#222A36', '--bg-vignette-edge': '#0A0D13',
+            '--flap-top-a': '#222B38', '--flap-top-b': '#1A212C', '--flap-bot-a': '#1E2632', '--flap-bot-b': '#161C26',
+            '--surface-card': '#1A222D', '--surface-elevated': '#242F3E',
+            '--hairline': 'rgba(244, 198, 122, 0.22)', '--hairline-strong': 'rgba(244, 198, 122, 0.38)',
+            '--ink-primary': '#F7F2E8', '--ink-secondary': '#B7BCC6',
+            '--tod-accent': '#F4C67A', '--tod-accent-rgb': '244, 198, 122',
+            '--tod-glow': 'rgba(244, 198, 122, 0.22)'
+          }
+        };
       }
 
       function apply() {
         const st = ApolloStore.get();
         const override = st.config.todOverride || 'auto';
-        const nextTod = override === 'auto' ? computeAutoTod(new Date().getHours()) : override;
-        if (st.tod !== nextTod) {
-          st.tod = nextTod;
-          document.body.setAttribute('data-tod', nextTod);
-          ApolloStore.emit('tod');
+        const nextTod = override === 'auto' ? computeAutoTod(st.weather) : override;
+        st.tod = nextTod;
+        document.body.setAttribute('data-tod', nextTod);
+
+        if (override === 'auto' && st.weather) {
+          const atmos = resolveAtmosphere(st.weather, st.air, nextTod);
+          st.atmosphereLabel = atmos.label;
+          if (atmos.palette) {
+            for (const [k, v] of Object.entries(atmos.palette)) {
+              document.body.style.setProperty(k, v);
+            }
+          }
+        } else {
+          st.atmosphereLabel = override.toUpperCase();
+          clearDynamicVars();
         }
+        ApolloStore.emit('tod');
       }
 
       function setOverride(val) {
@@ -1602,7 +1935,7 @@
         apply();
       }
 
-      return { apply, setOverride };
+      return { apply, setOverride, resolveAtmosphere };
     })();
 
     /* =========================================================================
@@ -2028,8 +2361,9 @@
 
         if (w) {
           $('wx-temp-val').textContent = `${Math.round(w.temp)}°`;
-          $('wx-cond-text').textContent = w.condition;
-          $('wx-hl-text').textContent = `H ${Math.round(w.hi)}° · L ${Math.round(w.lo)}°`;
+          $('wx-cond-text').textContent = st.atmosphereLabel || w.condition;
+          const sunBit = w.isDay && w.radiation > 40 ? ` · ${Math.round(w.radiation)}W` : '';
+          $('wx-hl-text').textContent = `H ${Math.round(w.hi)}° · L ${Math.round(w.lo)}°${sunBit}`;
         }
         if (a && a.naqi) {
           $('wx-aqi-dot').style.background = a.naqi.color;
@@ -2040,7 +2374,7 @@
       async function fetchAll() {
         const st = ApolloStore.get();
         const { lat, lon } = st.config;
-        const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&timezone=auto`;
+        const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day,cloud_cover,shortwave_radiation,uv_index&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset&timezone=auto`;
         const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide,dust,uv_index&timezone=auto`;
 
         if (fetchInFlight) return;
@@ -2063,7 +2397,12 @@
               hi: (day.temperature_2m_max && day.temperature_2m_max[0]) ?? 31,
               lo: (day.temperature_2m_min && day.temperature_2m_min[0]) ?? 18,
               rainProb: (day.precipitation_probability_max && day.precipitation_probability_max[0]) ?? 0,
-              uvMax: (day.uv_index_max && day.uv_index_max[0]) ?? 5
+              uvMax: (day.uv_index_max && day.uv_index_max[0]) ?? 5,
+              cloudCover: cur.cloud_cover ?? 0,
+              radiation: cur.shortwave_radiation ?? 0,
+              uvNow: cur.uv_index ?? 0,
+              sunriseMs: (day.sunrise && day.sunrise[0]) ? new Date(day.sunrise[0]).getTime() : 0,
+              sunsetMs: (day.sunset && day.sunset[0]) ? new Date(day.sunset[0]).getTime() : 0
             };
           }
           if (aqRes.ok) {
@@ -2074,6 +2413,7 @@
               naqi: computeIndianAQI(cur)
             };
           }
+          TimeThemeEngine.apply();
           renderWidget();
           ApolloStore.emit('weather');
         } catch (err) {
@@ -2718,7 +3058,48 @@
       let lastProcessedFinalAt = 0;
 
       const APOLLO_STYLE = 'warm, calm, resonant lyric baritone, unhurried, crystalline diction';
-      const WAKE_WORD_RE = /\b(apollo|a\s*polo|apolo|appolo|appollo|opolo|apallo|up\s*polo|hey\s+polo)\b/i;
+      const WAKE_WORD_RE = /\b(?:hey\s+|ok\s+|okay\s+|hi\s+)?(apollo|apollos|apollon|apolo|appolo|appollo|apolp|apoll|apola|apallo|apalo|opolo|upolo|abolo|apulo|epolo|a\s*polo|a\s*pollo|up\s*polo|a\s*hollow|up\s*hollow|a\s*follow|paolo|paulo|pollo|polo)\b/i;
+      const WAKE_FALSE_POSITIVES = new Set([
+        'apple','apples','allow','allows','alone','along','about','above','alive','apply',
+        'apart','alarm','alarms','photo','phone','below','hello','follow','pillow','yellow',
+        'hollow','color','colors','adult','alert','aloud','alpha','allot','alley','alloy','audio'
+      ]);
+
+      function levenshtein(a, b) {
+        const m = a.length, n = b.length;
+        const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+        for (let i = 0; i <= m; i++) dp[i][0] = i;
+        for (let j = 0; j <= n; j++) dp[0][j] = j;
+        for (let i = 1; i <= m; i++) {
+          for (let j = 1; j <= n; j++) {
+            dp[i][j] = a[i - 1] === b[j - 1]
+              ? dp[i - 1][j - 1]
+              : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+          }
+        }
+        return dp[m][n];
+      }
+
+      function findApolloWakeMatch(text) {
+        const raw = String(text || '');
+        const lower = raw.toLowerCase();
+        const direct = lower.match(WAKE_WORD_RE);
+        if (direct) return { index: direct.index, length: direct[0].length, matched: direct[0] };
+
+        // Phonetic fuzzy fallback: any 4-8 letter word starting with a/o/u/p/e within edit distance <= 2 of "apollo" (e.g. "apolp", "apllo", "apole")
+        const wordRx = /\b([a-z]{4,8})\b/g;
+        let m;
+        while ((m = wordRx.exec(lower)) !== null) {
+          const w = m[1];
+          if (WAKE_FALSE_POSITIVES.has(w)) continue;
+          if (!/^[aoupe]/.test(w)) continue;
+          const dist = levenshtein(w, 'apollo');
+          if (dist <= 2 && (w.includes('pol') || w.includes('plo') || w.includes('oll') || w.startsWith('ap') || w.startsWith('op'))) {
+            return { index: m.index, length: w.length, matched: w };
+          }
+        }
+        return null;
+      }
       let askedAnythingElse = false;
       let interimCommitTimer = null;
       let lastInterimText = '';
@@ -3045,19 +3426,22 @@
         const attempts = [];
         const t0 = performance.now();
 
+        const hasCachedRoute = Boolean(localStorage.getItem('apollo_tts_route'));
         for (const route of routes) {
-          const maxTries = route.id === routes[0].id ? 2 : 1;
+          const isCachedWinner = hasCachedRoute && route.id === routes[0].id;
+          const maxTries = isCachedWinner ? 2 : 1;
+          const routeTimeoutMs = isCachedWinner ? 7500 : 4500;
           for (let attempt = 0; attempt < maxTries; attempt++) {
             if (sig && sig.aborted) return { buffer: null, rawWavBuf: null, error: 'aborted' };
             if (attempt > 0) {
-              await new Promise((r) => setTimeout(r, 400 + Math.floor(Math.random() * 200)));
+              await new Promise((r) => setTimeout(r, 280 + Math.floor(Math.random() * 140)));
             }
             try {
               const res = await fetchWithTimeout(route.url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
                 body: JSON.stringify(route.body)
-              }, 9500, sig);
+              }, routeTimeoutMs, sig);
 
               if (!res.ok) {
                 const errMsg = await parseErrorBody(res);
@@ -3137,10 +3521,10 @@
           }
         } catch (_) {}
 
-        // Background pre-warm 2 seconds after boot so first real wakeup has ZERO delay
+        // Background pre-warm 1.5s after boot so the fastest Zubenelgenubi route & wake clip are ready immediately
         if (ApolloStore.get().config.geminiKey) {
           setTimeout(async () => {
-            if (wakeClipBuffer) return;
+            if (wakeClipBuffer && localStorage.getItem('apollo_tts_route')) return;
             const { buffer, rawWavBuf } = await synthesizeGeminiTTS('Yes, master.');
             if (buffer || rawWavBuf) {
               wakeClipBuffer = buffer;
@@ -3339,14 +3723,23 @@
           safeStopRecognition();
         }
 
-        if (!opts.keepMode) {
-          ApolloStore.setMode('SPEAKING');
-          UIMotion.syncTargets();
-        }
-        if (!opts.hideTranscript) {
-          $('transcript-line').classList.remove('muted-hint');
-          $('transcript-line').textContent = clean;
-        }
+        let revealed = false;
+        const triggerVisualReveal = () => {
+          if (revealed || mySeq !== speakingSeq) return;
+          revealed = true;
+          if (typeof opts.onAudioStart === 'function') {
+            try { opts.onAudioStart(); } catch (_) {}
+          }
+          if (!opts.keepMode) {
+            ApolloStore.setMode('SPEAKING');
+            UIMotion.syncTargets();
+          }
+          if (!opts.hideTranscript) {
+            $('transcript-line').classList.remove('muted-hint');
+            $('transcript-line').textContent = clean;
+          }
+        };
+        if (!opts.deferVisualUntilAudio) triggerVisualReveal();
 
         const finishTTS = () => {
           currentSpokenText = '';
@@ -3399,9 +3792,11 @@
               }
               if (buffer || rawWavBuf) {
                 anyPlayed = true;
+                triggerVisualReveal();
                 await playAudioBuffer(buffer, mySeq, rawWavBuf);
               } else if (!ApolloStore.get().config.geminiKey) {
                 anyPlayed = true;
+                triggerVisualReveal();
                 await speakBrowserFallback(sentences[i], mySeq);
               }
               if (mySeq !== speakingSeq) return false;
@@ -3424,14 +3819,17 @@
                   } catch (_) {}
                 }
               }
+              triggerVisualReveal();
               await playAudioBuffer(buffer, mySeq, rawWavBuf);
             } else if (!ApolloStore.get().config.geminiKey) {
               anyPlayed = true;
+              triggerVisualReveal();
               await speakBrowserFallback(clean, mySeq);
             }
           }
 
           if (!anyPlayed && mySeq === speakingSeq && ApolloStore.get().config.geminiKey) {
+            triggerVisualReveal();
             playErrorCue();
             showToast(`Voice error: ${String(lastTtsErr || 'check Gemini key').slice(0, 48)}`);
           }
@@ -3801,14 +4199,14 @@
               }
 
               if (curMode === 'DEEP_SLEEP') {
-                if (WAKE_WORD_RE.test(lower) || /\b(wake up|wake|good morning|rise and shine|turn on)\b/i.test(lower)) {
+                if (findApolloWakeMatch(lower) || /\b(wake up|wake|good morning|rise and shine|turn on)\b/i.test(lower)) {
                   await wakeFromDeepSleep(false);
                 }
               } else {
-                const wm = lower.match(WAKE_WORD_RE);
+                const wm = findApolloWakeMatch(text);
                 if (wm) {
                   if (curMode === 'YOUTUBE_MODE') YouTubeStreamer.setPaused(true);
-                  const after = text.slice(wm.index + wm[0].length).replace(/^[,.\s]+/, '').trim();
+                  const after = text.slice(wm.index + wm.length).replace(/^[,.\s]+/, '').trim();
                   if (after.length > 2) {
                     playWakeChime();
                     ApolloStore.setMode('LISTENING');
@@ -4110,13 +4508,30 @@
         return (hits / words.length) >= 0.35;
       }
 
+      function stripLeadingWakeWord(rawText) {
+        let s = String(rawText || '').trim();
+        const wm = findApolloWakeMatch(s);
+        if (wm && wm.index <= 4) {
+          s = s.slice(wm.index + wm.length).replace(/^[,.\s!?-]+/, '').trim();
+        }
+        return s;
+      }
+
       function commitCapturedCommand(rawText) {
         clearTimeout(interimCommitTimer);
         clearTimeout(interimWatchdog);
         clearFollowUpTimer();
         lastInterimText = '';
-        const cleaned = String(rawText || '').replace(/^(?:(?:hey|up)\s+)?(?:apollo|a\s*polo|apolo|appolo|appollo|opolo|apallo|polo)[,.\s]*/i, '').trim();
-        if (!cleaned) return;
+        const cleaned = stripLeadingWakeWord(rawText);
+        if (!cleaned) {
+          // User only said "Apollo" during follow-up — do NOT re-wake or say "Yes, master.", just keep listening quietly!
+          if (ApolloStore.get().mode === 'FOLLOW_UP' || ApolloStore.get().mode === 'LISTENING') {
+            $('transcript-line').classList.add('muted-hint');
+            $('transcript-line').textContent = 'Listening for follow-up…';
+            followUpTimer = setTimeout(() => handleFollowUpSilence(), 5000);
+          }
+          return;
+        }
         commandCaptureActive = false;
         processUserCommand(cleaned);
       }
@@ -4159,12 +4574,12 @@
           lastProcessedFinalAt = now;
         }
 
-        // Check top transcript AND alternatives for wake word ("Apollo")
-        let wakeMatch = lower.match(WAKE_WORD_RE);
+        // Check top transcript AND alternatives for fuzzy phonetic wake word ("Apollo" / "Apolp" / etc.)
+        let wakeMatch = findApolloWakeMatch(text);
         let wakeSourceText = text;
         if (!wakeMatch) {
           for (const alt of allAlts) {
-            const am = alt.toLowerCase().match(WAKE_WORD_RE);
+            const am = findApolloWakeMatch(alt);
             if (am) { wakeMatch = am; wakeSourceText = alt; break; }
           }
         }
@@ -4186,7 +4601,7 @@
         if (st.mode === 'DEEP_SLEEP') {
           const isWakePhrase = Boolean(wakeMatch) || /\b(wake up|wake|good morning|rise and shine|get up|turn on|i'm back|i am back)\b/i.test(lower);
           if (isWakePhrase) {
-            const afterApollo = wakeMatch ? wakeSourceText.slice(wakeMatch.index + wakeMatch[0].length).replace(/^[,.\s]+/, '').trim() : '';
+            const afterApollo = wakeMatch ? wakeSourceText.slice(wakeMatch.index + wakeMatch.length).replace(/^[,.\s]+/, '').trim() : '';
             const hasExtraCmd = isFinal && afterApollo.length > 2 && !/^(wake up|wake|good morning|rise and shine|get up|turn on)$/i.test(afterApollo);
             if (hasExtraCmd) {
               wakeFromDeepSleep(true).then(() => {
@@ -4203,7 +4618,7 @@
         // YOUTUBE STREAMING MODE
         if (st.mode === 'YOUTUBE_MODE' && !commandCaptureActive) {
           if (wakeMatch && isFinal) {
-            const afterRaw = wakeSourceText.slice(wakeMatch.index + wakeMatch[0].length).replace(/^[,.\s]+/, '').trim();
+            const afterRaw = wakeSourceText.slice(wakeMatch.index + wakeMatch.length).replace(/^[,.\s]+/, '').trim();
             const afterWake = afterRaw.toLowerCase();
             if (/close|exit|stop|quit|go back|standby|original|clock/.test(afterWake)) {
               YouTubeStreamer.close(true);
@@ -4242,7 +4657,7 @@
         // Wake word detection in Standby, Music Mode, or sticky Timer/Pomodoro/Stopwatch card
         if (!commandCaptureActive) {
           if (wakeMatch) {
-            const afterWake = wakeSourceText.slice(wakeMatch.index + wakeMatch[0].length).replace(/^[,.\s]+/, '').trim();
+            const afterWake = wakeSourceText.slice(wakeMatch.index + wakeMatch.length).replace(/^[,.\s]+/, '').trim();
             if (afterWake.length > 0) clearTimeout(wakeCommitTimer);
             if (afterWake && /\b(go to sleep|deep sleep|sleep mode|good ?night|lights out|turn off(?: the)? screen)\b/i.test(afterWake)) {
               if (isFinal) {
@@ -4471,6 +4886,9 @@
         const st = ApolloStore.get();
         const type = action?.type || 'none';
         const isStale = () => (typeof myTurn === 'number' && myTurn !== turnSeq);
+        if (type && type !== 'none' && type !== 'show_memory') {
+          MasterMemoryEngine.recordInteraction(action?.query || action?.text || action?.title || type, type, action || {});
+        }
 
         if (type === 'deep_sleep') {
           await enterDeepSleep(false);
@@ -4497,6 +4915,28 @@
         if (type === 'show_help') {
           CardRenderer.show({ type: 'help' });
           await speak(spokenReply || 'Here are some things I can help with, master. Tap any command or just ask.');
+          return true;
+        }
+        if (type === 'save_memory' && action.fact) {
+          if (action.master_name) MasterMemoryEngine.setMasterName(action.master_name);
+          const saved = MasterMemoryEngine.addFact(action.fact);
+          CardRenderer.show({ type: 'memory' });
+          await speak(spokenReply || (saved ? `I will remember that, ${MasterMemoryEngine.getAddressName()}.` : 'Noted, master.'));
+          return true;
+        }
+        if (type === 'forget_memory' && action.query) {
+          const removed = MasterMemoryEngine.forgetByQuery(action.query);
+          CardRenderer.show({ type: 'memory' });
+          await speak(spokenReply || (removed ? `I have forgotten ${removed.text}, ${MasterMemoryEngine.getAddressName()}.` : 'I could not find that in my memory, master.'));
+          return true;
+        }
+        if (type === 'show_memory') {
+          CardRenderer.show({ type: 'memory' });
+          const m = MasterMemoryEngine.get();
+          const count = m.facts.length;
+          await speak(spokenReply || (count
+            ? `I remember ${count} ${count === 1 ? 'thing' : 'things'} about you and your daily habits, ${MasterMemoryEngine.getAddressName()}.`
+            : `I am still learning your habits, ${MasterMemoryEngine.getAddressName()}. Tell me anything you want me to remember.`));
           return true;
         }
         if (type === 'setup_guide') {
@@ -4890,11 +5330,39 @@
           }
         }
 
+        // 2B. Master Memory Fast-Paths ("my name is...", "remember that...", "what do you remember about me", "forget...")
+        const nameMatch = query.match(/^(?:my name is|call me|i am)\s+([a-zA-Z][a-zA-Z\s'-]{1,24})[!.?]*$/i);
+        if (nameMatch && !/^(fine|good|okay|ok|back|here|ready|tired|busy|awake|sleepy|bored|happy|sad)$/i.test(nameMatch[1].trim())) {
+          const savedName = MasterMemoryEngine.setMasterName(nameMatch[1].trim());
+          if (savedName) {
+            MasterMemoryEngine.addFact(`Master's name is ${savedName}`);
+            CardRenderer.show({ type: 'memory' });
+            await speak(`Pleased to remember you, ${savedName}. I will keep that in mind, master.`);
+            return;
+          }
+        }
+        if (/^(?:what do you remember(?: about me)?|show(?: my)? memory|my profile|what do you know about me)[?.!]*$/.test(lower)) {
+          await executeAction({ type: 'show_memory' }, null, myTurn);
+          return;
+        }
+        const forgetMatch = query.match(/^forget\s+(?:that\s+|about\s+)?(.+)/i);
+        if (forgetMatch && forgetMatch[1].trim()) {
+          await executeAction({ type: 'forget_memory', query: forgetMatch[1].trim() }, null, myTurn);
+          return;
+        }
+        const rememberMatch = query.match(/^(?:please\s+)?remember\s+(?:that\s+)?(.+)/i);
+        if (rememberMatch && rememberMatch[1].trim() && !/\b(at\s+\d|in\s+\d+\s*(?:min|hour))\b/i.test(rememberMatch[1])) {
+          await executeAction({ type: 'save_memory', fact: rememberMatch[1].trim() }, null, myTurn);
+          return;
+        }
+
         // 3. 0ms Instant Local Fast-Paths
         if (/^(hi|hello|hey|yo|sup|howdy|good morning|good afternoon|good evening)[!.?]*$/.test(lower)) {
           const hr = new Date().getHours();
           const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-          const reply = `${greet}, master. Ready whenever you are.`;
+          const who = MasterMemoryEngine.getAddressName();
+          const reply = `${greet}, ${who}. Ready whenever you are.`;
+          MasterMemoryEngine.recordInteraction(query, 'greeting');
           pushHistory(query, reply);
           await speak(reply);
           return;
@@ -5309,18 +5777,25 @@
         // 24. Autonomous Programmable Cloud AI Brain (Gemini Flash / Groq / Ollama)
         showThinking('Thinking…');
         const aiResult = await askCloudBrain(query, activeTurnAbort.signal);
-        hideThinking();
-        if (myTurn !== turnSeq) return;
+        if (myTurn !== turnSeq) { hideThinking(); return; }
 
         pushHistory(query, aiResult?.speak || '');
+        MasterMemoryEngine.recordInteraction(query, aiResult?.action?.type || 'chat', aiResult?.action || {});
 
         if (aiResult.action && aiResult.action.type && aiResult.action.type !== 'none') {
+          hideThinking();
           const handled = await executeAction(aiResult.action, aiResult.speak, myTurn);
           if (handled) return;
         }
 
-        CardRenderer.show({ type: 'summary', data: { title: query, body: aiResult.speak } });
-        await speak(aiResult.speak);
+        // Synchronized reveal: keep subtle Thinking pill until first audio syllable plays -> ZERO silence gap!
+        await speak(aiResult.speak, {
+          deferVisualUntilAudio: true,
+          onAudioStart: () => {
+            hideThinking();
+            CardRenderer.show({ type: 'summary', data: { title: query, body: aiResult.speak } });
+          }
+        });
       }
 
       function showThinking(label) {
@@ -5433,12 +5908,17 @@ You can autonomously control the desk hardware by choosing one of these action o
 - {"type":"set_theme","tod":"auto|dawn|morning|afternoon|evening|night"}
 - {"type":"set_clock_precision","mode":"hm|hms|hmsms"}
 - {"type":"set_brightness","level":60}
+- {"type":"save_memory","fact":"concise fact about master","master_name":"optional name if shared"}
+- {"type":"forget_memory","query":"keyword to forget"}
+- {"type":"show_memory"}
 - {"type":"show_help"}
 - {"type":"deep_sleep"}
 - {"type":"standby"}
 - {"type":"none"}
 
 Style: Speak like Gemini Live / Google Assistant — warm, natural, crisp, and direct (1–2 short spoken sentences under 28 words unless asked for a deeper explanation). Never claim you performed an action unless you return the matching action object. You CAN create Google Calendar events (including yearly/monthly/weekly/daily recurring events) using the "add_calendar_event" action — never say you cannot access Google Calendar. Today's date is ${new Date().toISOString().slice(0, 10)}.
+Master memory & learned habits: ${MasterMemoryEngine.getPromptSummary()}
+If the user shares enduring personal facts or preferences (name, goals, hobbies, routines), save them using "save_memory" when natural, and tailor replies subtly to their habits.
 Recent conversation:
 ${conversationHistory.slice(-6).map((t) => `${t.role === 'user' ? 'User' : 'Apollo'}: ${t.text}`).join('\n') || '(new conversation)'}
 Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? Math.round(st.weather.temp) + 'C ' + st.weather.condition : 'unknown'}, Indian AQI ${st.air?.naqi?.value ?? 'unknown'}, Brightness ${appBrightness}%, Volume ${Math.round(appVolume * 100)}%, Timer: ${timerCtx}, Stopwatch: ${swCtx}, Pomodoro active: ${st.pomodoro.active}, YouTube open: ${st.youtube.active}, Laptop extension online: ${st.bridge.online}, Active alarms: ${activeAlarms.join('; ') || 'none'}, Pending tasks: ${pendingTasks.join('; ') || 'none'}, Upcoming reminders: ${activeRems.join('; ') || 'none'}.`;
@@ -6386,8 +6866,8 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
               <div class="metrics-grid stagger-item stagger-3">
                 <div class="metric-cell"><span class="metric-label mono">Humidity</span><span class="metric-val mono">${Math.round(w.humidity)}%</span></div>
                 <div class="metric-cell"><span class="metric-label mono">Wind</span><span class="metric-val mono">${Math.round(w.wind)} km/h</span></div>
-                <div class="metric-cell"><span class="metric-label mono">Rain</span><span class="metric-val mono">${Math.round(w.rainProb)}%</span></div>
-                <div class="metric-cell"><span class="metric-label mono">UV Max</span><span class="metric-val mono">${Math.round(w.uvMax)}</span></div>
+                <div class="metric-cell"><span class="metric-label mono">Clouds</span><span class="metric-val mono">${Math.round(w.cloudCover ?? 0)}%</span></div>
+                <div class="metric-cell"><span class="metric-label mono">Solar</span><span class="metric-val mono">${Math.round(w.radiation ?? 0)} W/m²</span></div>
               </div>
               <div class="aqi-panel stagger-item stagger-4">
                 <div class="aqi-top-row">
@@ -6682,6 +7162,35 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
               </div>
               <div class="card-title stagger-item stagger-2">${escHTML(d.text)}</div>
             </div>`;
+        } else if (card.type === 'memory') {
+          const m = MasterMemoryEngine.get();
+          const topTools = MasterMemoryEngine.getTopTools();
+          mount.innerHTML = `
+            <div class="apollo-card">
+              <div class="card-header stagger-item stagger-1">
+                <div class="card-kicker mono"><span class="dot"></span><span>MASTER MEMORY · ${escHTML(m.masterName || 'LEARNING')}</span></div>
+                <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
+              </div>
+              <div class="cal-meta-row stagger-item stagger-2" style="margin-top:0;margin-bottom:10px;">
+                <span class="cal-badge mono">${m.totalInteractions} INTERACTIONS</span>
+                <span class="cal-badge mono">PEAK: ${escHTML(MasterMemoryEngine.getPeakHoursSummary())}</span>
+                <span class="cal-badge mono">POMO: ${m.preferredPomoMin}M</span>
+                ${topTools.length ? `<span class="cal-badge mono">TOP: ${escHTML(topTools[0])}</span>` : ''}
+              </div>
+              <div class="card-list stagger-item stagger-2">
+                ${m.facts.length ? m.facts.map((f) => `
+                  <div class="card-list-row">
+                    <span class="row-text">${escHTML(f.text)}</span>
+                    <button class="hw-btn danger row-del-btn" data-mem-del="${f.id}" type="button">Del</button>
+                  </div>`).join('') : '<div class="card-subtitle">No saved facts yet. Say "Apollo, my name is..." or "Apollo, remember that..."</div>'}
+              </div>
+            </div>`;
+          mount.querySelectorAll('[data-mem-del]').forEach((btn) => {
+            btn.onclick = () => {
+              MasterMemoryEngine.removeFactById(Number(btn.dataset.memDel));
+              render(card);
+            };
+          });
         } else if (card.type === 'help') {
           const examples = [
             { label: 'Weather & AQI', cmd: 'What is the weather today?' },
