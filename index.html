@@ -3381,6 +3381,10 @@
       let cancelSpeechFallback = null;
       let activeUtterance = null;
       let currentSpokenText = '';
+      let lastSpokenEchoText = '';
+      let lastSpokenEchoUntil = 0;
+      let ttsCooldownUntil = 0;
+      let ttsReopenTimer = null;
       let wakeAckPlaying = false;
       let speechMutedForTTS = false;
       let appVolume = Math.max(0, Math.min(1, (parseFloat(localStorage.getItem('apollo_volume')) || 100) / 100));
@@ -4024,6 +4028,10 @@
       function stopAudioPlayback() {
         speakingSeq++;
         currentSpokenText = '';
+        clearTimeout(ttsReopenTimer);
+        ttsReopenTimer = null;
+        speechMutedForTTS = false;
+        ttsCooldownUntil = 0;
         if (cancelActivePlay) { const fn = cancelActivePlay; cancelActivePlay = null; fn(); }
         if (cancelSpeechFallback) { const fn = cancelSpeechFallback; cancelSpeechFallback = null; fn(); }
         if (activeSource) {
@@ -4203,8 +4211,8 @@
         if (!clean) return false;
         currentSpokenText = clean.toLowerCase();
 
-        // On Android WebView, pause WebSpeech during playback so Apollo NEVER hears his own speaker & self-interrupts
-        if (isAndroidDevice && !useRecorderFallback && recognitionRunning) {
+        // Pause WebSpeech during playback on ALL devices (laptop + tablet) so Apollo NEVER hears his own voice & loops
+        if (!useRecorderFallback) {
           speechMutedForTTS = true;
           safeStopRecognition();
         }
@@ -4228,12 +4236,21 @@
         if (!opts.deferVisualUntilAudio) triggerVisualReveal();
 
         const finishTTS = () => {
+          const reopenDelay = opts.isWakeAck ? 280 : 950;
+          const cooldownMs = opts.isWakeAck ? 320 : 1200;
+          lastSpokenEchoText = currentSpokenText || lastSpokenEchoText;
+          lastSpokenEchoUntil = Date.now() + 4500;
           currentSpokenText = '';
+          ttsCooldownUntil = Date.now() + cooldownMs;
           if (speechMutedForTTS) {
-            speechMutedForTTS = false;
-            setTimeout(() => {
-              if (!ApolloStore.get().isMuted && !useRecorderFallback && !activeSource) safeStartRecognition();
-            }, 250);
+            clearTimeout(ttsReopenTimer);
+            ttsReopenTimer = setTimeout(() => {
+              if (mySeq !== speakingSeq) return;
+              speechMutedForTTS = false;
+              if (!ApolloStore.get().isMuted && !useRecorderFallback && !activeSource && !activeHtmlAudio && !activeUtterance) {
+                safeStartRecognition();
+              }
+            }, reopenDelay);
           }
           suspendAudioIfIdle(2200);
         };
@@ -4377,13 +4394,22 @@
         UIMotion.syncTargets();
 
         const silenceMs = isSecondPass ? 6000 : 5000;
+        const waitMs = Math.max(0, ttsCooldownUntil - Date.now());
         if (useRecorderFallback) {
-          startFallbackVoiceCapture({ isFollowUp: true, silenceTimeoutMs: silenceMs });
+          setTimeout(() => {
+            if (ApolloStore.get().mode === 'FOLLOW_UP') {
+              startFallbackVoiceCapture({ isFollowUp: true, silenceTimeoutMs: silenceMs });
+            }
+          }, Math.max(450, waitMs));
         } else {
-          safeStartRecognition();
+          setTimeout(() => {
+            if (ApolloStore.get().mode === 'FOLLOW_UP' && !speechMutedForTTS) {
+              safeStartRecognition();
+            }
+          }, Math.max(200, waitMs));
           followUpTimer = setTimeout(() => {
             handleFollowUpSilence();
-          }, silenceMs);
+          }, silenceMs + waitMs);
         }
       }
 
@@ -5040,11 +5066,12 @@
       }
 
       function isEchoOfSpoken(transcriptLower) {
-        if (!currentSpokenText) return false;
+        const ref = currentSpokenText || (Date.now() < lastSpokenEchoUntil ? lastSpokenEchoText : '');
+        if (!ref) return false;
         const words = transcriptLower.split(/\s+/).filter((w) => w.length > 2);
         if (!words.length) return false;
         let hits = 0;
-        for (const w of words) { if (currentSpokenText.includes(w)) hits++; }
+        for (const w of words) { if (ref.includes(w)) hits++; }
         return (hits / words.length) >= 0.35;
       }
 
@@ -5077,7 +5104,7 @@
       }
 
       function handleSpeechResult(ev) {
-        if (wakeAckPlaying || speechMutedForTTS) return;
+        if (wakeAckPlaying || speechMutedForTTS || Date.now() < ttsCooldownUntil) return;
         const startIdx = typeof ev.resultIndex === 'number' ? ev.resultIndex : Math.max(0, ev.results.length - 1);
         let finalParts = [];
         let interimParts = [];
@@ -8496,20 +8523,39 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
     });
 
     window.addEventListener('DOMContentLoaded', () => {
-      FlipClockRenderer.init();
-      WeatherPollutionService.init();
-      CalendarFeedService.init();
-      VoiceEngine.init();
-      LaptopBridge.init();
-      DiagnosticDrawer.init();
-      renderWhisperRail();
+      const safeInit = (name, fn) => {
+        try { fn(); } catch (e) {
+          try { showToast(`${name} error: ${(e && e.message) ? e.message.slice(0, 50) : e}`); } catch (_) {}
+        }
+      };
+      safeInit('Clock', () => FlipClockRenderer.init());
+      safeInit('Weather', () => WeatherPollutionService.init());
+      safeInit('Calendar', () => CalendarFeedService.init());
+      safeInit('Voice', () => VoiceEngine.init());
+      safeInit('Bridge', () => LaptopBridge.init());
+      safeInit('Settings', () => DiagnosticDrawer.init());
+      safeInit('Rail', () => renderWhisperRail());
       ApolloStore.subscribe((_, topic) => {
         if (topic === 'tasks' || topic === 'reminders' || topic === 'alarms') renderWhisperRail();
       });
 
-      // Primary touch triggers (forgiving desk-distance targets)
-      $('clock-stage').onclick = () => VoiceEngine.summonApollo(true);
-      $('btn-wake-top').onclick = () => VoiceEngine.summonApollo(true);
+      // Primary touch triggers (forgiving full-clock + ambient tap targets for Android WebView)
+      let lastWakeTapAt = 0;
+      const triggerManualWake = (e) => {
+        const now = Date.now();
+        if (now - lastWakeTapAt < 450) return;
+        lastWakeTapAt = now;
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        VoiceEngine.unlockAudio();
+        VoiceEngine.summonApollo(true);
+      };
+      $('clock-stage').addEventListener('click', triggerManualWake);
+      $('clock-stage').addEventListener('touchend', triggerManualWake, { passive: true });
+      $('btn-wake-top').addEventListener('click', triggerManualWake);
+      $('ambient-layer').addEventListener('click', (e) => {
+        if (e.target.closest('button, a, #weather-widget, #whisper-alarm-slot, #whisper-tasks-slot, #corner-secret-zone, #mini-pomo-chip, #mini-timer-chip, #mini-sw-chip')) return;
+        triggerManualWake(e);
+      });
       $('weather-widget').onclick = (e) => {
         e.stopPropagation();
         ApolloStore.setMode('SPEAKING');
