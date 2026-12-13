@@ -226,6 +226,28 @@
       animation: calmDotBreathe 4.6s ease-in-out infinite;
     }
     .presence-dot.muted { background: var(--ink-whisper); opacity: 0.38; animation: none; }
+    .presence-dot.live { background: #5EC28A; opacity: 0.95; box-shadow: 0 0 8px rgba(94, 194, 138, 0.65); }
+    .presence-dot.needs-tap { background: #F4A261; opacity: 0.95; box-shadow: 0 0 8px rgba(244, 162, 97, 0.65); }
+    .presence-status.is-needs-tap { color: #F4A261; opacity: 0.92; }
+    .presence-status.is-live { color: rgba(164, 232, 192, 0.85); }
+    .ctrl-row { display: flex; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+    .ctrl-row > * + * { margin-left: 8px; }
+    .followup-row { display: flex; align-items: center; flex-wrap: wrap; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+    .followup-chip {
+      appearance: none; -webkit-appearance: none;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--ink-soft);
+      font-family: inherit; font-size: 13px; line-height: 1.2;
+      padding: 7px 12px; border-radius: 999px;
+      margin: 4px 8px 4px 0; cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+    .followup-chip:hover, .followup-chip:active {
+      background: rgba(232, 168, 92, 0.16);
+      border-color: var(--tod-accent);
+      color: var(--ink-bright);
+    }
     @keyframes calmDotBreathe { 0%, 100% { transform: scale(0.86); opacity: 0.34; } 50% { transform: scale(1.18); opacity: 0.88; } }
 
     /* StandBy / Braun-inspired Live Activity Desk Widgets (top-center of Standby Clock) */
@@ -1267,7 +1289,9 @@
       BRIDGE_URL: 'apollo_bridge_url',
       BRIDGE_TOKEN: 'apollo_bridge_token',
       BRAIN_MODE: 'apollo_brain_mode',
-      MASTER_MEMORY: 'apollo_master_memory_v1'
+      MASTER_MEMORY: 'apollo_master_memory_v1',
+      MACRO_WEBHOOK: 'apollo_macro_webhook',
+      SPEECH_RATE: 'apollo_speech_rate'
     };
 
     const ConfigLoader = {
@@ -1583,6 +1607,7 @@
       const DEFAULT_MEM = () => ({
         masterName: '',
         facts: [],
+        taughtRules: [],
         recentTopics: [],
         favoriteMusic: [],
         toolCounts: {},
@@ -1599,6 +1624,7 @@
         if (raw && typeof raw === 'object') {
           mem = { ...DEFAULT_MEM(), ...raw };
           if (!Array.isArray(mem.facts)) mem.facts = [];
+          if (!Array.isArray(mem.taughtRules)) mem.taughtRules = [];
           if (!Array.isArray(mem.recentTopics)) mem.recentTopics = [];
           if (!Array.isArray(mem.favoriteMusic)) mem.favoriteMusic = [];
           if (!Array.isArray(mem.hourBuckets) || mem.hourBuckets.length !== 24) mem.hourBuckets = Array(24).fill(0);
@@ -1696,10 +1722,39 @@
           .map(([k, v]) => `${k}(${v})`);
       }
 
+      function teachRule(triggerPhrase, responseOrCmd, isAction = false) {
+        const trig = String(triggerPhrase || '').toLowerCase().replace(/[?.!,]+$/g, '').trim();
+        const val = String(responseOrCmd || '').trim().slice(0, 200);
+        if (!trig || !val) return null;
+        mem.taughtRules = mem.taughtRules.filter((r) => r.trigger !== trig);
+        const rule = { id: Date.now() + Math.floor(Math.random() * 1000), trigger: trig, value: val, isAction: Boolean(isAction) };
+        mem.taughtRules.unshift(rule);
+        if (mem.taughtRules.length > 25) mem.taughtRules = mem.taughtRules.slice(0, 25);
+        persist();
+        return rule;
+      }
+
+      function removeRuleById(id) {
+        mem.taughtRules = mem.taughtRules.filter((r) => r.id !== id);
+        persist();
+      }
+
+      function matchTaughtRule(queryLower) {
+        const clean = String(queryLower || '').replace(/[?.!,]+$/g, '').trim();
+        if (!clean || !mem.taughtRules.length) return null;
+        return mem.taughtRules.find((r) => clean === r.trigger || clean.includes(r.trigger)) || null;
+      }
+
+      function resetAll() {
+        mem = DEFAULT_MEM();
+        persist();
+      }
+
       function getPromptSummary() {
         const parts = [];
-        if (mem.masterName) parts.push(`Master's name: ${mem.masterName}`);
-        if (mem.facts.length) parts.push(`Saved facts: ${mem.facts.slice(0, 10).map((f) => f.text).join(' | ')}`);
+        if (mem.masterName) parts.push(`User's preferred name: ${mem.masterName}`);
+        if (mem.facts.length) parts.push(`Taught facts: ${mem.facts.slice(0, 12).map((f) => f.text).join(' | ')}`);
+        if (mem.taughtRules.length) parts.push(`Custom taught rules: ${mem.taughtRules.slice(0, 6).map((r) => `"${r.trigger}" -> "${r.value}"`).join(' ; ')}`);
         if (mem.totalInteractions >= 2) {
           const topTools = getTopTools();
           parts.push(`Learned habits (${mem.totalInteractions} chats): peak active hours ${getPeakHoursSummary()}, usual Pomodoro ${mem.preferredPomoMin}m${topTools.length ? ', frequent tools: ' + topTools.join(', ') : ''}${mem.favoriteMusic.length ? ', recent music tastes: ' + mem.favoriteMusic.slice(0, 3).join(', ') : ''}`);
@@ -1717,6 +1772,10 @@
         addFact,
         removeFactById,
         forgetByQuery,
+        teachRule,
+        removeRuleById,
+        matchTaughtRule,
+        resetAll,
         recordInteraction,
         getPeakHoursSummary,
         getTopTools,
@@ -2847,6 +2906,98 @@
     })();
 
     /* =========================================================================
+       MODULE 6B: TABLET DEVICE CONTROL ENGINE (INTENTS + FREEKIOSK + MACRODROID)
+       ========================================================================= */
+    const DeviceControlEngine = (() => {
+      const ANDROID_APPS = {
+        'youtube': { pkg: 'com.google.android.youtube', web: 'https://www.youtube.com', label: 'YouTube' },
+        'youtube music': { pkg: 'com.google.android.apps.youtube.music', web: 'https://music.youtube.com', label: 'YouTube Music' },
+        'spotify': { pkg: 'com.spotify.music', web: 'https://open.spotify.com', label: 'Spotify' },
+        'whatsapp': { pkg: 'com.whatsapp', web: 'https://web.whatsapp.com', label: 'WhatsApp' },
+        'instagram': { pkg: 'com.instagram.android', web: 'https://www.instagram.com', label: 'Instagram' },
+        'chrome': { pkg: 'com.android.chrome', web: 'https://www.google.com', label: 'Chrome' },
+        'maps': { pkg: 'com.google.android.apps.maps', web: 'https://maps.google.com', label: 'Google Maps' },
+        'google maps': { pkg: 'com.google.android.apps.maps', web: 'https://maps.google.com', label: 'Google Maps' },
+        'calendar': { pkg: 'com.google.android.calendar', web: 'https://calendar.google.com', label: 'Google Calendar' },
+        'google calendar': { pkg: 'com.google.android.calendar', web: 'https://calendar.google.com', label: 'Google Calendar' },
+        'gmail': { pkg: 'com.google.android.gm', web: 'https://mail.google.com', label: 'Gmail' },
+        'calculator': { pkg: 'com.google.android.calculator', web: '', label: 'Calculator' },
+        'clock': { pkg: 'com.google.android.deskclock', web: '', label: 'Clock' },
+        'camera': { action: 'android.media.action.STILL_IMAGE_CAMERA', web: '', label: 'Camera' },
+        'settings': { action: 'android.settings.SETTINGS', web: '', label: 'Device Settings' },
+        'wifi': { action: 'android.settings.WIFI_SETTINGS', web: '', label: 'Wi-Fi Settings' },
+        'wi-fi': { action: 'android.settings.WIFI_SETTINGS', web: '', label: 'Wi-Fi Settings' },
+        'bluetooth': { action: 'android.settings.BLUETOOTH_SETTINGS', web: '', label: 'Bluetooth Settings' },
+        'display': { action: 'android.settings.DISPLAY_SETTINGS', web: '', label: 'Display Settings' },
+        'sound': { action: 'android.settings.SOUND_SETTINGS', web: '', label: 'Sound Settings' }
+      };
+
+      function getMacroUrl() {
+        return (localStorage.getItem(LS.MACRO_WEBHOOK) || '').trim();
+      }
+
+      function setMacroUrl(url) {
+        const clean = String(url || '').trim();
+        if (!clean) { localStorage.removeItem(LS.MACRO_WEBHOOK); return ''; }
+        if (!isValidBridgeUrl(clean)) return null;
+        localStorage.setItem(LS.MACRO_WEBHOOK, clean);
+        return clean;
+      }
+
+      async function sendMacro(action, value = '') {
+        const base = getMacroUrl();
+        if (!base) return false;
+        try {
+          const sep = base.includes('?') ? '&' : '?';
+          const url = `${base}${sep}action=${encodeURIComponent(action)}&value=${encodeURIComponent(String(value))}`;
+          const res = await fetchWithTimeout(url, { method: 'GET' }, 3000);
+          return res.ok;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function openAppOrSetting(targetRaw) {
+        const key = String(targetRaw || '').toLowerCase().replace(/\b(settings?|app|the)\b/g, '').trim();
+        const fullKey = String(targetRaw || '').toLowerCase().trim();
+        const entry = ANDROID_APPS[fullKey] || ANDROID_APPS[key]
+          || Object.entries(ANDROID_APPS).find(([k]) => fullKey.includes(k))?.[1];
+        const isAndroid = /android/i.test(navigator.userAgent);
+
+        if (entry) {
+          if (isAndroid) {
+            if (entry.action) {
+              location.href = `intent:#Intent;action=${entry.action};end`;
+              return { ok: true, label: entry.label };
+            }
+            if (entry.pkg) {
+              const fb = entry.web ? `;S.browser_fallback_url=${encodeURIComponent(entry.web)}` : '';
+              location.href = `intent:#Intent;package=${entry.pkg}${fb};end`;
+              return { ok: true, label: entry.label };
+            }
+          } else if (entry.web) {
+            window.open(entry.web, '_blank', 'noopener,noreferrer');
+            return { ok: true, label: entry.label };
+          }
+        }
+        sendMacro('open_app', targetRaw);
+        return { ok: Boolean(getMacroUrl()), label: targetRaw || 'App' };
+      }
+
+      async function toggleSetting(settingName, stateVal) {
+        const ok = await sendMacro(settingName, stateVal);
+        if (ok) return { ok: true, via: 'macro' };
+        if (/android/i.test(navigator.userAgent)) {
+          openAppOrSetting(settingName);
+          return { ok: true, via: 'intent' };
+        }
+        return { ok: false, via: 'none' };
+      }
+
+      return { getMacroUrl, setMacroUrl, sendMacro, openAppOrSetting, toggleSetting };
+    })();
+
+    /* =========================================================================
        MODULE 7C: LAPTOP EXTENSION BRIDGE (OPTIONAL PC CONTROL + YT MUSIC + OLLAMA)
        Apollo runs 100% standalone when the laptop is off; unlocks PC control,
        full YouTube Music control, Ollama backup AI, and laptop-to-tablet pushes
@@ -3104,6 +3255,35 @@
       let interimCommitTimer = null;
       let lastInterimText = '';
       let activeHtmlAudio = null;
+      let speechRate = (() => {
+        try {
+          const saved = parseFloat(localStorage.getItem(LS.SPEECH_RATE));
+          return (!isNaN(saved) && saved >= 0.75 && saved <= 1.35) ? saved : 1.0;
+        } catch (_) { return 1.0; }
+      })();
+      let lastUserQuery = '';
+      let lastSpokenAnswer = '';
+      let lastDisplayAnswer = '';
+
+      function setSpeechRate(rate) {
+        const clamped = Math.max(0.78, Math.min(1.30, Math.round(rate * 100) / 100));
+        speechRate = clamped;
+        try { localStorage.setItem(LS.SPEECH_RATE, String(clamped)); } catch (_) {}
+        return clamped;
+      }
+
+      // Research-backed Linguistic Adaptive Endpointing:
+      // Wait longer (2150ms) if user paused mid-thought on a connector/hesitation word;
+      // commit briskly (850ms) when user finishes a crisp complete phrase.
+      const TRAILING_HESITATION_RE = /\b(and|or|but|so|because|um|uh|umm|uhh|hmm|like|to|for|of|with|about|in|on|at|from|the|a|an|my|your|set|remind|play|add|create|open|start|when|if|that|say|tell)\s*$/i;
+      function computeSmartEndpointMs(text) {
+        const clean = String(text || '').trim();
+        if (!clean) return 1500;
+        if (TRAILING_HESITATION_RE.test(clean)) return 2150;
+        const wordCount = clean.split(/\s+/).length;
+        if (wordCount === 1) return 1250;
+        return 850;
+      }
 
       function cancelActiveTurn() {
         turnSeq++;
@@ -3153,11 +3333,33 @@
         if (masterGain) masterGain.gain.value = appVolume;
         try { localStorage.setItem('apollo_volume', String(clamped)); } catch (_) {}
         FreeKioskBridge.setVolume(clamped);
+        DeviceControlEngine.sendMacro('volume', clamped);
         return clamped;
       }
 
       function playErrorCue() {
         try { playHarmonicChime([311.13, 233.08]); } catch (_) {}
+      }
+
+      // Soft, non-intrusive thinking earcon when cloud AI takes >1.1s (eliminates awkward dead air)
+      function playThinkingCue() {
+        try {
+          const ctx = ensureAudioContext();
+          if (!ctx || ctx.state === 'suspended') return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(392.0, now);
+          osc.frequency.exponentialRampToValueAtTime(440.0, now + 0.14);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.032 * appVolume, now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        } catch (_) {}
       }
 
       // Whisper-soft low-pass warm chime (<80ms) on wake
@@ -3342,6 +3544,20 @@
         const sig = activeTurnAbort ? activeTurnAbort.signal : undefined;
         const routes = [
           {
+            id: 'generateContent:gemini-2.5-flash-preview-tts',
+            url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',
+            parser: extractGenerateContentAudio,
+            body: {
+              contents: [{ parts: [{ text: cleanText }] }],
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: { prebuiltVoiceConfig: { voiceName: lockedVoice } }
+                }
+              }
+            }
+          },
+          {
             id: 'interactions:gemini-3.8-flash-tts',
             url: 'https://generativelanguage.googleapis.com/v1beta/interactions',
             parser: extractInteractionsAudio,
@@ -3378,29 +3594,11 @@
             }
           },
           {
-            id: 'generateContent:gemini-2.5-flash-preview-tts',
-            url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',
-            parser: extractGenerateContentAudio,
-            body: {
-              contents: [{
-                parts: [{ text: `Speak in a ${APOLLO_STYLE} tone: ${cleanText}` }]
-              }],
-              generationConfig: {
-                responseModalities: ['AUDIO'],
-                speechConfig: {
-                  voiceConfig: { prebuiltVoiceConfig: { voiceName: lockedVoice } }
-                }
-              }
-            }
-          },
-          {
             id: 'generateContent:gemini-3.8-flash-tts',
             url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent',
             parser: extractGenerateContentAudio,
             body: {
-              contents: [{
-                parts: [{ text: `Speak in a ${APOLLO_STYLE} tone: ${cleanText}` }]
-              }],
+              contents: [{ parts: [{ text: cleanText }] }],
               generationConfig: {
                 responseModalities: ['AUDIO'],
                 speechConfig: {
@@ -3430,7 +3628,7 @@
         for (const route of routes) {
           const isCachedWinner = hasCachedRoute && route.id === routes[0].id;
           const maxTries = isCachedWinner ? 2 : 1;
-          const routeTimeoutMs = isCachedWinner ? 7500 : 4500;
+          const routeTimeoutMs = isCachedWinner ? 11000 : 8500;
           for (let attempt = 0; attempt < maxTries; attempt++) {
             if (sig && sig.aborted) return { buffer: null, rawWavBuf: null, error: 'aborted' };
             if (attempt > 0) {
@@ -3545,6 +3743,8 @@
       function stopAudioPlayback() {
         speakingSeq++;
         currentSpokenText = '';
+        const bargeBtn = $('btn-barge-listen');
+        if (bargeBtn) bargeBtn.textContent = 'Listen';
         if (cancelActivePlay) { const fn = cancelActivePlay; cancelActivePlay = null; fn(); }
         if (cancelSpeechFallback) { const fn = cancelSpeechFallback; cancelSpeechFallback = null; fn(); }
         if (activeSource) {
@@ -3569,6 +3769,7 @@
           const url = URL.createObjectURL(blob);
           const audio = new Audio(url);
           audio.volume = appVolume;
+          try { audio.playbackRate = speechRate; } catch (_) {}
           activeHtmlAudio = audio;
           let fakeTimer = null;
           let watchdog = null;
@@ -3624,6 +3825,7 @@
           let settled = false;
           const src = ctx.createBufferSource();
           src.buffer = buffer;
+          try { src.playbackRate.value = speechRate; } catch (_) {}
           src.connect(ttsAnalyser);
           activeSource = src;
 
@@ -3682,7 +3884,7 @@
             || voices.find((v) => /en/i.test(v.lang))
             || voices[0];
           if (pick) utter.voice = pick;
-          utter.rate = 0.94;
+          utter.rate = Math.max(0.75, Math.min(1.35, 0.96 * speechRate));
           utter.pitch = 0.95;
           utter.volume = appVolume;
 
@@ -3716,6 +3918,11 @@
         const clean = sanitizeSpeechText(text);
         if (!clean) return false;
         currentSpokenText = clean.toLowerCase();
+        if (!opts.skipRememberLast && clean.length > 6 && !/^yes,|^anything else/i.test(clean)) {
+          lastSpokenAnswer = clean;
+        }
+        const bargeBtn = $('btn-barge-listen');
+        if (bargeBtn) bargeBtn.textContent = 'Interrupt';
 
         // On Android WebView, pause WebSpeech during playback so Apollo NEVER hears his own speaker & self-interrupts
         if (isAndroidDevice && !useRecorderFallback && recognitionRunning) {
@@ -3794,7 +4001,7 @@
                 anyPlayed = true;
                 triggerVisualReveal();
                 await playAudioBuffer(buffer, mySeq, rawWavBuf);
-              } else if (!ApolloStore.get().config.geminiKey) {
+              } else {
                 anyPlayed = true;
                 triggerVisualReveal();
                 await speakBrowserFallback(sentences[i], mySeq);
@@ -3821,17 +4028,16 @@
               }
               triggerVisualReveal();
               await playAudioBuffer(buffer, mySeq, rawWavBuf);
-            } else if (!ApolloStore.get().config.geminiKey) {
+            } else {
               anyPlayed = true;
               triggerVisualReveal();
               await speakBrowserFallback(clean, mySeq);
             }
           }
 
-          if (!anyPlayed && mySeq === speakingSeq && ApolloStore.get().config.geminiKey) {
+          if (!anyPlayed && mySeq === speakingSeq) {
             triggerVisualReveal();
             playErrorCue();
-            showToast(`Voice error: ${String(lastTtsErr || 'check Gemini key').slice(0, 48)}`);
           }
         } finally {
           if (mySeq === speakingSeq) finishTTS();
@@ -3902,11 +4108,21 @@
         }
       }
 
-      function resumeIdleListening() {
+      function resumeIdleListening(forceUnblock = false) {
         if (ApolloStore.get().isMuted) return;
+        if (forceUnblock) recognitionBlocked = false;
         if (useRecorderFallback) ensureMicAmplitude(true);
         else safeStartRecognition();
       }
+
+      // 30-second Standby mic health heartbeat so Edge/Chrome/Android WebView never silently goes deaf
+      setInterval(() => {
+        const st = ApolloStore.get();
+        if (st.isMuted || useRecorderFallback || speechMutedForTTS || recognitionBlocked) return;
+        if (!recognitionRunning && (st.mode === 'AMBIENT_IDLE' || st.mode === 'DEEP_SLEEP' || st.mode === 'SPEAKING')) {
+          safeStartRecognition();
+        }
+      }, 30000);
 
       function stopAllMicCapture() {
         clearTimeout(wakeCommitTimer);
@@ -4361,6 +4577,10 @@
             recognitionRunning = true;
             recBackoffMs = isAndroidDevice ? 480 : 400;
             audioCaptureRetries = 0;
+            const dot = $('presence-dot');
+            const lbl = $('presence-label');
+            if (dot) { dot.classList.remove('muted', 'needs-tap'); dot.classList.add('live'); const ps = $('presence-status'); if (ps) { ps.classList.add('is-live'); ps.classList.remove('is-needs-tap'); } }
+            if (lbl && !ApolloStore.get().isMuted) lbl.textContent = 'MIC LIVE · SAY "APOLLO"';
             ApolloStore.setMicDiag('Web Speech API', 'Mic: Active (Continuous "Apollo" wake-word listening)');
           };
           recognition.onend = () => {
@@ -4395,7 +4615,11 @@
               }
             } else if (ev.error === 'not-allowed') {
               recognitionBlocked = true;
-              ApolloStore.setMicDiag('Permission Denied', 'Mic: Blocked (not-allowed) — allow Microphone in Android/FreeKiosk settings');
+              const dot = $('presence-dot');
+              const lbl = $('presence-label');
+              if (dot) { dot.classList.remove('live'); dot.classList.add('needs-tap'); const ps = $('presence-status'); if (ps) { ps.classList.add('is-needs-tap'); ps.classList.remove('is-live'); } }
+              if (lbl) lbl.textContent = 'TAP ONCE TO ENABLE MIC';
+              ApolloStore.setMicDiag('Tap to Enable Mic', 'Mic: Tap anywhere once (or allow Microphone in browser settings)');
             } else if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
               ApolloStore.setMicDiag('WebSpeech Error', `Mic: WebSpeech error (${ev.error})`);
             }
@@ -4406,12 +4630,15 @@
           clearTimeout(speechStartWatchdog);
           speechStartWatchdog = setTimeout(() => {
             if (!recognitionRunning && !useRecorderFallback && !speechMutedForTTS && !recognitionBlocked && !ApolloStore.get().isMuted) {
-              // Do NOT permanently kill WebSpeech on a slow boot; retry cleanly so hands-free "Apollo" wake stays alive!
-              ApolloStore.setMicDiag('Waiting for Mic', 'Mic: Tap once anywhere if browser paused autoplay mic');
+              const dot = $('presence-dot');
+              const lbl = $('presence-label');
+              if (dot) { dot.classList.remove('live'); dot.classList.add('needs-tap'); const ps = $('presence-status'); if (ps) { ps.classList.add('is-needs-tap'); ps.classList.remove('is-live'); } }
+              if (lbl) lbl.textContent = 'TAP ONCE TO ENABLE MIC';
+              ApolloStore.setMicDiag('Waiting for Mic', 'Mic: Tap once anywhere to unlock hands-free "Apollo"');
               clearTimeout(restartRecTimer);
-              restartRecTimer = setTimeout(() => safeStartRecognition(), 1800);
+              restartRecTimer = setTimeout(() => safeStartRecognition(), 2200);
             }
-          }, 3200);
+          }, 2600);
           const maybePromise = recognition.start();
           if (maybePromise && typeof maybePromise.catch === 'function') {
             maybePromise.catch(() => { recognitionRunning = false; });
@@ -4433,6 +4660,10 @@
       }
 
       async function summonApollo(manual = false) {
+        const wasSpeaking = ApolloStore.get().mode === 'SPEAKING' && currentSpokenText;
+        if (wasSpeaking && lastSpokenAnswer) {
+          pushHistory('', `[interrupted by user while saying: ${lastSpokenAnswer.slice(0, 120)}]`);
+        }
         cancelActiveTurn();
         const myTurn = turnSeq;
         clearFollowUpTimer();
@@ -4658,7 +4889,7 @@
         if (!commandCaptureActive) {
           if (wakeMatch) {
             const afterWake = wakeSourceText.slice(wakeMatch.index + wakeMatch.length).replace(/^[,.\s]+/, '').trim();
-            if (afterWake.length > 0) clearTimeout(wakeCommitTimer);
+            if (afterWake.length > 0) { clearTimeout(wakeCommitTimer); wakeCommitTimer = null; }
             if (afterWake && /\b(go to sleep|deep sleep|sleep mode|good ?night|lights out|turn off(?: the)? screen)\b/i.test(afterWake)) {
               if (isFinal) {
                 clearTimeout(wakeCommitTimer);
@@ -4669,29 +4900,32 @@
               return;
             }
             if (isFinal && afterWake.length > 1) {
-              clearTimeout(wakeCommitTimer);
+              clearTimeout(wakeCommitTimer); wakeCommitTimer = null;
               clearTimeout(interimCommitTimer);
               lastInterimText = '';
               playWakeChime();
               processUserCommand(afterWake);
             } else if (!afterWake) {
               if (isFinal) {
-                clearTimeout(wakeCommitTimer);
+                clearTimeout(wakeCommitTimer); wakeCommitTimer = null;
                 if (Date.now() - lastWakeAt > 1200) { lastWakeAt = Date.now(); summonApollo(false); }
               } else {
-                // Wait 1050ms before waking on bare "Apollo" so one-shot "Apollo <command>" isn't cut off
-                clearTimeout(wakeCommitTimer);
-                wakeCommitTimer = setTimeout(() => {
-                  if (!commandCaptureActive && Date.now() - lastWakeAt > 1200) {
-                    lastWakeAt = Date.now();
-                    summonApollo(false);
-                  }
-                }, 1050);
+                // Arm 450ms bare-wake timer ONCE (do NOT reset on repeated interim "Apollo" frames!)
+                if (!wakeCommitTimer) {
+                  wakeCommitTimer = setTimeout(() => {
+                    wakeCommitTimer = null;
+                    if (!commandCaptureActive && Date.now() - lastWakeAt > 1200) {
+                      lastWakeAt = Date.now();
+                      summonApollo(false);
+                    }
+                  }, 450);
+                }
               }
             } else if (afterWake.length > 2) {
               // User said "Apollo <command>" in interim; auto-commit after 1.6s if browser stalls on isFinal
               clearTimeout(interimCommitTimer);
               lastInterimText = afterWake;
+              const smartWait = computeSmartEndpointMs(afterWake);
               interimCommitTimer = setTimeout(() => {
                 if (!commandCaptureActive && lastInterimText) {
                   const toRun = lastInterimText;
@@ -4699,7 +4933,7 @@
                   playWakeChime();
                   processUserCommand(toRun);
                 }
-              }, 1600);
+              }, smartWait);
             }
           }
           return;
@@ -4720,12 +4954,13 @@
         if (isFinal) {
           commitCapturedCommand(text);
         } else {
-          // If Edge/Chrome pauses on interim without firing isFinal, commit the captured speech after 1.7s of silence!
+          // Linguistic Adaptive Endpointing: 850ms for crisp complete commands, 2150ms if pausing mid-sentence
+          const smartWait = computeSmartEndpointMs(text);
           interimCommitTimer = setTimeout(() => {
             if (commandCaptureActive && lastInterimText && lastInterimText.trim().length > 1) {
               commitCapturedCommand(lastInterimText);
             }
-          }, 1700);
+          }, smartWait);
           interimWatchdog = setTimeout(() => {
             if (ApolloStore.get().mode === 'LISTENING' && commandCaptureActive) {
               if (lastInterimText && lastInterimText.trim().length > 1) {
@@ -4782,6 +5017,7 @@
         }
         try { localStorage.setItem('apollo_brightness', String(clamped)); } catch (_) {}
         FreeKioskBridge.setBrightness(clamped);
+        DeviceControlEngine.sendMacro('brightness', clamped);
         return clamped;
       }
 
@@ -4929,6 +5165,32 @@
           CardRenderer.show({ type: 'memory' });
           await speak(spokenReply || (removed ? `I have forgotten ${removed.text}, ${MasterMemoryEngine.getAddressName()}.` : 'I could not find that in my memory, master.'));
           return true;
+        }
+        if (type === 'teach_rule' && action.trigger && action.value) {
+          const rule = MasterMemoryEngine.teachRule(action.trigger, action.value, Boolean(action.is_action));
+          CardRenderer.show({ type: 'memory' });
+          await speak(spokenReply || (rule ? `Got it, ${MasterMemoryEngine.getAddressName()}. When you say "${rule.trigger}", I will handle that for you.` : 'Please tell me what phrase to learn.'));
+          return true;
+        }
+        if (type === 'device_control') {
+          const cmd = action.cmd || 'hub';
+          if (cmd === 'hub') {
+            CardRenderer.show({ type: 'device_controls' });
+            await speak(spokenReply || `Opening tablet device controls, ${MasterMemoryEngine.getAddressName()}.`);
+            return true;
+          }
+          if (cmd === 'open_app' && action.target) {
+            const res = DeviceControlEngine.openAppOrSetting(action.target);
+            await speak(spokenReply || (res.ok ? `Opening ${res.label}, ${MasterMemoryEngine.getAddressName()}.` : `To open ${action.target} automatically, connect MacroDroid in Settings.`));
+            return true;
+          }
+          if (cmd === 'toggle_setting' && action.target) {
+            const res = await DeviceControlEngine.toggleSetting(action.target, action.state || 'toggle');
+            await speak(spokenReply || (res.ok
+              ? (res.via === 'macro' ? `Updated ${action.target}, ${MasterMemoryEngine.getAddressName()}.` : `Opened ${action.target} settings on your tablet, ${MasterMemoryEngine.getAddressName()}.`)
+              : `Open ${action.target} settings on your device, or connect MacroDroid in Apollo Settings for hands-free control.`));
+            return true;
+          }
         }
         if (type === 'show_memory') {
           CardRenderer.show({ type: 'memory' });
@@ -5328,6 +5590,93 @@
             }, null, myTurn);
             return;
           }
+        }
+
+        // 2A. Custom Taught Rules (0ms instant execution for anything anyone taught Apollo!)
+        const taughtHit = MasterMemoryEngine.matchTaughtRule(lower);
+        if (taughtHit && !/^when i say\b|^teach\b|^learn\b|^forget\b/i.test(lower)) {
+          if (taughtHit.isAction) {
+            await processUserCommand(taughtHit.value);
+          } else {
+            CardRenderer.show({ type: 'summary', data: { title: query, body: taughtHit.value } });
+            await speak(taughtHit.value);
+          }
+          return;
+        }
+
+        // Teach custom rule: "when I say study mode, start a 50 minute pomodoro" or "when I say X, say Y"
+        const teachRuleSay = query.match(/^(?:when i say|if i say)\s+["']?(.+?)["']?\s*,?\s*(?:reply|respond|say|answer)\s+["']?(.+?)["']?$/i);
+        if (teachRuleSay) {
+          await executeAction({ type: 'teach_rule', trigger: teachRuleSay[1].trim(), value: teachRuleSay[2].trim(), is_action: false }, null, myTurn);
+          return;
+        }
+        const teachRuleDo = query.match(/^(?:when i say|if i say)\s+["']?(.+?)["']?\s*,?\s*(?:then\s+)?(.+)$/i);
+        if (teachRuleDo) {
+          await executeAction({ type: 'teach_rule', trigger: teachRuleDo[1].trim(), value: teachRuleDo[2].trim(), is_action: true }, null, myTurn);
+          return;
+        }
+        const teachFact = query.match(/^(?:please\s+)?(?:teach you|learn|note|save)\s+(?:that\s+)?(.+)/i);
+        if (teachFact && teachFact[1].trim()) {
+          await executeAction({ type: 'save_memory', fact: teachFact[1].trim() }, null, myTurn);
+          return;
+        }
+
+        // Tablet Device Controls ("device controls", "open WhatsApp", "turn on/off wifi/bluetooth/flashlight/dnd")
+        if (/^(?:open\s+|show\s+)?(?:device controls|tablet controls|tablet settings|control center|device hub)[!.?]*$/.test(lower)) {
+          await executeAction({ type: 'device_control', cmd: 'hub' }, null, myTurn);
+          return;
+        }
+        const toggleDevM = lower.match(/\b(turn on|turn off|enable|disable|toggle|open)\s+(?:my\s+|the\s+)?(wi-?fi|bluetooth|flashlight|torch|do not disturb|dnd|display settings|sound settings|settings)\b/);
+        if (toggleDevM) {
+          const verb = toggleDevM[1];
+          const stateVal = /on|enable/.test(verb) ? 'on' : (/off|disable/.test(verb) ? 'off' : 'toggle');
+          await executeAction({ type: 'device_control', cmd: 'toggle_setting', target: toggleDevM[2], state: stateVal }, null, myTurn);
+          return;
+        }
+        const openTabletApp = query.match(/^(?:open|launch)\s+(youtube|spotify|whatsapp|instagram|chrome|google maps|maps|google calendar|calendar|gmail|calculator|clock|camera|settings)\b$/i);
+        if (openTabletApp) {
+          await executeAction({ type: 'device_control', cmd: 'open_app', target: openTabletApp[1].trim() }, null, myTurn);
+          return;
+        }
+
+        // 2A-2. Conversational Repair, Voice Speed Control & Context Continuity Fast-Paths
+        if (/^(?:stop|quiet|be quiet|shut up|never\s*mind|cancel that|hold on|wait)[!.?]*$/.test(lower)) {
+          stopAudioPlayback();
+          cancelActiveTurn();
+          if (/wait|hold on/.test(lower)) {
+            await speak(`Take your time, ${MasterMemoryEngine.getAddressName()}.`, { skipRememberLast: true });
+          } else {
+            returnToIdle(false);
+          }
+          return;
+        }
+        if (/^(?:repeat|repeat that|say that again|come again|pardon|what did you say|can you repeat that)[!.?]*$/.test(lower)) {
+          if (lastSpokenAnswer) {
+            await speak(lastSpokenAnswer, { skipRememberLast: true });
+          } else {
+            await speak(`I haven't said anything yet, ${MasterMemoryEngine.getAddressName()}.`, { skipRememberLast: true });
+          }
+          return;
+        }
+        if (/\b(speak slower|talk slower|slow down|slower voice|too fast)\b/.test(lower)) {
+          const r = setSpeechRate(speechRate - 0.14);
+          await speak(`Slowing down to ${Math.round(r * 100)} percent speed, ${MasterMemoryEngine.getAddressName()}.`, { skipRememberLast: true });
+          return;
+        }
+        if (/\b(speak faster|talk faster|speed up|faster voice|too slow)\b/.test(lower)) {
+          const r = setSpeechRate(speechRate + 0.14);
+          await speak(`Speeding up to ${Math.round(r * 100)} percent speed, ${MasterMemoryEngine.getAddressName()}.`, { skipRememberLast: true });
+          return;
+        }
+        if (/\b(normal speed|reset speed|default speed|normal voice speed)\b/.test(lower)) {
+          setSpeechRate(1.0);
+          await speak(`Voice speed is back to normal, ${MasterMemoryEngine.getAddressName()}.`, { skipRememberLast: true });
+          return;
+        }
+        if (/^(?:explain simpler|simpler|make it simpler|eli5|in simple words|explain like i'?m 5|tell me more|go deeper|give an example|give me an example|make it shorter|shorter|summarize that)[!.?]*$/.test(lower) && lastUserQuery) {
+          query = `${query} (referring to your previous answer to "${lastUserQuery}": "${(lastSpokenAnswer || '').slice(0, 180)}")`;
+        } else {
+          lastUserQuery = query;
         }
 
         // 2B. Master Memory Fast-Paths ("my name is...", "remember that...", "what do you remember about me", "forget...")
@@ -5789,23 +6138,39 @@
         }
 
         // Synchronized reveal: keep subtle Thinking pill until first audio syllable plays -> ZERO silence gap!
+        const displayBody = aiResult.display || aiResult.speak;
+        lastDisplayAnswer = displayBody;
+        const cleanTitle = lastUserQuery || query;
         await speak(aiResult.speak, {
           deferVisualUntilAudio: true,
           onAudioStart: () => {
             hideThinking();
-            CardRenderer.show({ type: 'summary', data: { title: query, body: aiResult.speak } });
+            CardRenderer.show({
+              type: 'summary',
+              data: {
+                title: cleanTitle,
+                body: displayBody,
+                followups: Array.isArray(aiResult.followups) ? aiResult.followups.slice(0, 3) : []
+              }
+            });
           }
         });
       }
 
+      const THINKING_PHRASES = ['Checking that…', 'One moment…', 'Let me see…'];
+      let thinkingPhraseIdx = 0;
       function showThinking(label) {
         ApolloStore.setMode('THINKING');
         UIMotion.syncTargets();
         clearTimeout(thinkingPillTimer);
-        $('status-pill-text').textContent = label || 'Thinking…';
+        const phrase = label && label !== 'Thinking…' ? label : THINKING_PHRASES[(thinkingPhraseIdx++) % THINKING_PHRASES.length];
+        $('status-pill-text').textContent = phrase;
         thinkingPillTimer = setTimeout(() => {
-          if (ApolloStore.get().mode === 'THINKING') $('status-pill').classList.add('visible');
-        }, 900);
+          if (ApolloStore.get().mode === 'THINKING') {
+            $('status-pill').classList.add('visible');
+            playThinkingCue();
+          }
+        }, 1050);
       }
 
       function hideThinking() {
@@ -5843,8 +6208,11 @@
         try {
           const parsed = JSON.parse(candidate);
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const rawFollowups = Array.isArray(parsed.followups) ? parsed.followups : [];
             return {
               speak: sanitizeSpeechText(parsed.speak || parsed.reply || ''),
+              display: parsed.display ? String(parsed.display).trim() : '',
+              followups: rawFollowups.map((x) => String(x || '').trim()).filter((x) => x.length >= 2 && x.length <= 48).slice(0, 3),
               action: parsed.action && typeof parsed.action === 'object' && !Array.isArray(parsed.action) ? parsed.action : { type: 'none' }
             };
           }
@@ -5874,7 +6242,7 @@
 
         const sys = `You are Apollo, a calm, articulate, quietly authoritative personal desk assistant modeled after the Greek god Apollo. Address the user as "master" sparingly and naturally.
 Always respond with STRICT JSON only in this exact schema:
-{"speak":"1-2 natural spoken sentences max, no markdown","action":{"type":"none"}}
+{"speak":"1-2 crisp, natural spoken sentences that pass the one-breath test (no markdown, no robotic filler like Certainly/As an AI, put the key answer first)","display":"optional fuller scannable screen text if details help (otherwise omit or match speak)","followups":["2-3 short tappable/sayable next steps, e.g. Explain simpler, Give an example"],"action":{"type":"none"}}
 
 You can autonomously control the desk hardware by choosing one of these action objects when the user's intent matches:
 - {"type":"add_calendar_event","title":"Event Name","date":"YYYY-MM-DD","start_time":"HH:MM or empty for all-day","duration_minutes":60,"recurrence":"YEARLY|MONTHLY|WEEKLY|DAILY|NONE","details":""}
@@ -5908,7 +6276,9 @@ You can autonomously control the desk hardware by choosing one of these action o
 - {"type":"set_theme","tod":"auto|dawn|morning|afternoon|evening|night"}
 - {"type":"set_clock_precision","mode":"hm|hms|hmsms"}
 - {"type":"set_brightness","level":60}
-- {"type":"save_memory","fact":"concise fact about master","master_name":"optional name if shared"}
+- {"type":"save_memory","fact":"concise fact about user","master_name":"optional name if shared"}
+- {"type":"teach_rule","trigger":"phrase user will say","value":"custom spoken reply or apollo command","is_action":false}
+- {"type":"device_control","cmd":"hub|open_app|toggle_setting","target":"app or wifi/bluetooth/flashlight/dnd/settings","state":"on|off|toggle"}
 - {"type":"forget_memory","query":"keyword to forget"}
 - {"type":"show_memory"}
 - {"type":"show_help"}
@@ -6076,6 +6446,7 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
         init, speak, summonApollo, returnToIdle, enterDeepSleep, wakeFromDeepSleep, toggleMute,
         stopAudioPlayback, enterFollowUpWindow, ensureMicAmplitude, playHarmonicChime, testMicNow,
         unlockAudio, setAppVolume, setScreenBrightness, resumeIdleListening,
+        submitText: (txt) => { if (txt) processUserCommand(txt); },
         finishRecordingNow() {
           if (activeRecorder && activeRecorder.state === 'recording') {
             activeRecorder.stop();
@@ -7178,18 +7549,68 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
                 ${topTools.length ? `<span class="cal-badge mono">TOP: ${escHTML(topTools[0])}</span>` : ''}
               </div>
               <div class="card-list stagger-item stagger-2">
+                ${(m.taughtRules || []).map((r) => `
+                  <div class="card-list-row">
+                    <span class="row-text"><strong class="mono" style="color:var(--accent);margin-right:6px;">RULE</strong>"${escHTML(r.trigger)}" → ${escHTML(r.value)}</span>
+                    <button class="hw-btn danger row-del-btn" data-rule-del="${r.id}" type="button">Del</button>
+                  </div>`).join('')}
                 ${m.facts.length ? m.facts.map((f) => `
                   <div class="card-list-row">
                     <span class="row-text">${escHTML(f.text)}</span>
                     <button class="hw-btn danger row-del-btn" data-mem-del="${f.id}" type="button">Del</button>
-                  </div>`).join('') : '<div class="card-subtitle">No saved facts yet. Say "Apollo, my name is..." or "Apollo, remember that..."</div>'}
+                  </div>`).join('') : (!(m.taughtRules || []).length ? '<div class="card-subtitle">Teach me anything! Say "My name is...", "Remember that...", or "When I say study mode, start a 50 minute pomodoro"</div>' : '')}
+              </div>
+              <div class="card-actions stagger-item stagger-3">
+                <button class="hw-btn danger" id="btn-mem-reset" type="button">New User / Reset Memory</button>
               </div>
             </div>`;
           mount.querySelectorAll('[data-mem-del]').forEach((btn) => {
-            btn.onclick = () => {
-              MasterMemoryEngine.removeFactById(Number(btn.dataset.memDel));
-              render(card);
-            };
+            btn.onclick = () => { MasterMemoryEngine.removeFactById(Number(btn.dataset.memDel)); render(card); };
+          });
+          mount.querySelectorAll('[data-rule-del]').forEach((btn) => {
+            btn.onclick = () => { MasterMemoryEngine.removeRuleById(Number(btn.dataset.ruleDel)); render(card); };
+          });
+          const resetBtn = $('btn-mem-reset');
+          if (resetBtn) resetBtn.onclick = () => { MasterMemoryEngine.resetAll(); showToast('Memory cleared for new user'); render(card); };
+        } else if (card.type === 'device_controls') {
+          const macroOn = Boolean(DeviceControlEngine.getMacroUrl());
+          mount.innerHTML = `
+            <div class="apollo-card">
+              <div class="card-header stagger-item stagger-1">
+                <div class="card-kicker mono"><span class="dot"></span><span>TABLET DEVICE CONTROLS · ${macroOn ? 'MACRODROID LINKED' : 'STANDALONE'}</span></div>
+                <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
+              </div>
+              <div class="card-subtitle mono stagger-item stagger-2">VOLUME</div>
+              <div class="ctrl-row stagger-item stagger-2">
+                <button class="hw-btn mono" data-dev-vol="0" type="button">Mute</button>
+                <button class="hw-btn mono" data-dev-vol="35" type="button">35%</button>
+                <button class="hw-btn mono" data-dev-vol="70" type="button">70%</button>
+                <button class="hw-btn mono" data-dev-vol="100" type="button">100%</button>
+              </div>
+              <div class="card-subtitle mono stagger-item stagger-2" style="margin-top:12px;">BRIGHTNESS</div>
+              <div class="ctrl-row stagger-item stagger-2">
+                <button class="hw-btn mono" data-dev-brt="25" type="button">25%</button>
+                <button class="hw-btn mono" data-dev-brt="50" type="button">50%</button>
+                <button class="hw-btn mono" data-dev-brt="75" type="button">75%</button>
+                <button class="hw-btn mono" data-dev-brt="100" type="button">100%</button>
+              </div>
+              <div class="card-subtitle mono stagger-item stagger-3" style="margin-top:12px;">APPS &amp; TABLET SETTINGS</div>
+              <div class="ctrl-row stagger-item stagger-3">
+                <button class="hw-btn" data-dev-app="youtube" type="button">YouTube</button>
+                <button class="hw-btn" data-dev-app="whatsapp" type="button">WhatsApp</button>
+                <button class="hw-btn" data-dev-app="wifi" type="button">Wi-Fi</button>
+                <button class="hw-btn" data-dev-app="bluetooth" type="button">Bluetooth</button>
+                <button class="hw-btn" data-dev-app="settings" type="button">Settings</button>
+              </div>
+            </div>`;
+          mount.querySelectorAll('[data-dev-vol]').forEach((b) => {
+            b.onclick = () => { const v = VoiceEngine.setAppVolume(Number(b.dataset.devVol)); showToast(`Volume ${v}%`); };
+          });
+          mount.querySelectorAll('[data-dev-brt]').forEach((b) => {
+            b.onclick = () => { const v = VoiceEngine.setScreenBrightness(Number(b.dataset.devBrt)); showToast(`Brightness ${v}%`); };
+          });
+          mount.querySelectorAll('[data-dev-app]').forEach((b) => {
+            b.onclick = () => { DeviceControlEngine.openAppOrSetting(b.dataset.devApp); };
           });
         } else if (card.type === 'help') {
           const examples = [
@@ -7249,7 +7670,17 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
               </div>
               <div class="card-subtitle stagger-item stagger-2">${escHTML(d.title)}</div>
               <div class="card-body-text stagger-item stagger-3">${escHTML(d.body)}</div>
+              ${Array.isArray(d.followups) && d.followups.length ? `
+                <div class="followup-row stagger-item stagger-4">
+                  ${d.followups.map((f) => `<button class="followup-chip" type="button" data-followup="${escHTML(f)}">${escHTML(f)}</button>`).join('')}
+                </div>` : ''}
             </div>`;
+          mount.querySelectorAll('[data-followup]').forEach((btn) => {
+            btn.onclick = () => {
+              const phrase = btn.dataset.followup;
+              if (phrase && typeof VoiceEngine.submitText === 'function') VoiceEngine.submitText(phrase);
+            };
+          });
         }
 
         const dismissBtn = $('btn-card-dismiss');
@@ -7704,12 +8135,14 @@ Live context: Local time ${nowStr}, City ${st.config.city}, Temp ${st.weather ? 
       };
       // Unlock Web Audio + ensure hands-free wake recognition is running on first user gesture
       let firstGestureDone = false;
-      ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => {
+      ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((ev) => {
         window.addEventListener(ev, () => {
           VoiceEngine.unlockAudio();
-          if (!firstGestureDone) {
+          const dot = $('presence-dot');
+          const needsTap = dot && dot.classList.contains('needs-tap');
+          if (!firstGestureDone || needsTap) {
             firstGestureDone = true;
-            VoiceEngine.resumeIdleListening();
+            VoiceEngine.resumeIdleListening(true);
           }
         }, { passive: true });
       });
