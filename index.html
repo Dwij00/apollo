@@ -1752,11 +1752,19 @@
     let toastTimer = null;
     function showToast(msg) {
       const el = $('toast-pill');
+      if (!el) return;
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
     }
+
+    window.addEventListener('error', (ev) => {
+      try {
+        const msg = ev?.message || 'Unknown script error';
+        if (typeof showToast === 'function') showToast('Apollo error: ' + msg.slice(0, 80));
+      } catch (_) {}
+    });
 
     /* =========================================================================
        MODULE 2: DECOUPLED REACTIVE STORE (ApolloStore)
@@ -10572,6 +10580,63 @@
         }
 
         // Polite decline after "Anything else, master?" (respects sticky Timer/Stopwatch/Pomodoro)
+        if (/^(?:no|nope|nah|no thanks|no thank you|nothing|nothing else|all good|i'?m good|im good|that'?s it|thats it|not really|all set)[!.?]*$/.test(lower)) {
+          if (st.youtube.active) { YouTubeStreamer.close(true); return; }
+          const completed = await speak('Very well, master.', { enterFollowUp: false });
+          if (completed && myTurn === turnSeq) returnToIdle();
+          return;
+        }
+
+        // Taught Custom Rules & Voice Macros ("when I say..., reply..." / "when I say..., do...")
+        const teachRuleSay = query.match(/^(?:when i say|if i say)\s+["']?(.+?)["']?\s*,?\s*(?:reply|respond|say|answer)\s+["']?(.+?)["']?$/i);
+        if (teachRuleSay) {
+          await executeAction({ type: 'teach_rule', trigger: teachRuleSay[1].trim(), value: teachRuleSay[2].trim(), is_action: false }, null, myTurn);
+          return;
+        }
+        const teachRuleDo = query.match(/^(?:when i say|if i say)\s+["']?(.+?)["']?\s*,?\s*(?:then\s+)?(.+)$/i);
+        if (teachRuleDo) {
+          await executeAction({ type: 'teach_rule', trigger: teachRuleDo[1].trim(), value: teachRuleDo[2].trim(), is_action: true }, null, myTurn);
+          return;
+        }
+
+        // Tablet Device Controls ("device controls", "open WhatsApp", "turn on/off wifi/bluetooth/flashlight/dnd")
+        if (/^(?:open\s+|show\s+)?(?:device controls|tablet controls|tablet settings|control center|device hub)[!.?]*$/.test(lower)) {
+          await executeAction({ type: 'device_control', cmd: 'hub' }, null, myTurn);
+          return;
+        }
+        const toggleDevM = lower.match(/\b(turn on|turn off|enable|disable|toggle|open)\s+(?:my\s+|the\s+)?(wi-?fi|bluetooth|flashlight|torch|do not disturb|dnd|display settings|sound settings|settings)\b/);
+        if (toggleDevM) {
+          const verb = toggleDevM[1];
+          const stateVal = /on|enable/.test(verb) ? 'on' : (/off|disable/.test(verb) ? 'off' : 'toggle');
+          await executeAction({ type: 'device_control', cmd: 'toggle_setting', target: toggleDevM[2], state: stateVal }, null, myTurn);
+          return;
+        }
+        const openTabletApp = query.match(/^(?:open|launch)\s+(youtube|youtube music|spotify|whatsapp|instagram|chrome|google maps|maps|google calendar|calendar|gmail|google|calculator|clock|camera|settings)\b$/i);
+        if (openTabletApp) {
+          await executeAction({ type: 'device_control', cmd: 'open_app', target: openTabletApp[1].trim() }, null, myTurn);
+          return;
+        }
+
+        // 2B. Master Memory Fast-Paths ("my name is...", "remember that...", "what do you remember about me", "forget...")
+        const nameMatch = query.match(/^(?:my name is|call me|i am)\s+([a-zA-Z][a-zA-Z\s'-]{1,24})[!.?]*$/i);
+        if (nameMatch && !/^(fine|good|okay|ok|back|here|ready|tired|busy|awake|sleepy|bored|happy|sad)$/i.test(nameMatch[1].trim())) {
+          const savedName = MasterMemoryEngine.setMasterName(nameMatch[1].trim());
+          if (savedName) {
+            MasterMemoryEngine.addFact(`Master's name is ${savedName}`);
+            CardRenderer.show({ type: 'memory' });
+            await speak(`Pleased to remember you, ${savedName}. I will keep that in mind, master.`);
+            return;
+          }
+        }
+        if (/^(?:what do you remember(?: about me)?|show(?: my)? memory|my profile|what do you know about me)[?.!]*$/.test(lower)) {
+          await executeAction({ type: 'show_memory' }, null, myTurn);
+          return;
+        }
+        if (/^(?:read back(?: my)? memory(?: profile)?|read my profile)[?.!]*$/.test(lower)) {
+          CardRenderer.show({ type: 'memory' });
+          await speak(MasterMemoryEngine.getSpokenProfileSummary());
+          return;
+        }
 
         // 2C. Skills Library Fast-Paths ("show my skills", "save this as a skill called...", "save a skill called...", "update ... skill to ...")
         if (/^(?:show|list|open|view)\s+(?:my\s+)?skills?(?:\s+library)?[?.!]*$/.test(lower)) {
@@ -11264,31 +11329,104 @@
         return null;
       }
 
-      function parseStructuredAI(raw) {
-        const cleaned = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
-        const candidate = extractFirstJsonObject(cleaned) || cleaned;
-        try {
-          const parsed = JSON.parse(candidate);
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            return {
-              speak: sanitizeSpeechText(parsed.speak || parsed.reply || ''),
-              display: parsed.display ? String(parsed.display).trim() : '',
-              action: parsed.action && typeof parsed.action === 'object' && !Array.isArray(parsed.action) ? parsed.action : { type: 'none' }
-            };
-          }
-        } catch (_) {}
-        // Rescue "speak":"..." from truncated JSON so Apollo never reads raw braces/quotes aloud
-        const rescued = cleaned.match(/"(?:speak|reply)"\s*:\s*"((?:\\.|[^"\\])*)"/);
-        if (rescued && rescued[1]) {
-          try {
-            return { speak: sanitizeSpeechText(JSON.parse(`"${rescued[1]}"`)), display: '', action: { type: 'none' } };
-          } catch (_) {
-            return { speak: sanitizeSpeechText(rescued[1]), display: '', action: { type: 'none' } };
+      function sanitizeJsonControls(str) {
+        let out = '';
+        let inStr = false;
+        let esc = false;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str[i];
+          if (inStr) {
+            if (esc) {
+              out += ch;
+              esc = false;
+            } else if (ch === '\\') {
+              out += ch;
+              esc = true;
+            } else if (ch === '"') {
+              out += ch;
+              inStr = false;
+            } else if (ch === '\n') {
+              out += '\\n';
+            } else if (ch === '\r') {
+              out += '\\r';
+            } else if (ch === '\t') {
+              out += '\\t';
+            } else if (ch.charCodeAt(0) < 32) {
+              out += ' ';
+            } else {
+              out += ch;
+            }
+          } else {
+            if (ch === '"') inStr = true;
+            out += ch;
           }
         }
-        // Strip accidental JSON punctuation if plain text fallback is used
-        const safeText = (cleaned.startsWith('{') || cleaned.startsWith('[')) ? 'I had a brief hiccup forming that reply, master. Please ask again.' : cleaned;
-        return { speak: sanitizeSpeechText(safeText), display: '', action: { type: 'none' } };
+        return out.replace(/,\s*([}\]])/g, '$1');
+      }
+
+      function unescapeJsonFragment(raw) {
+        return String(raw || '')
+          .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+          .replace(/\\n/g, '\n')
+          .replace(/\\r/g, '')
+          .replace(/\\t/g, ' ')
+          .replace(/\\"/g, '"')
+          .replace(/\\\\/g, '\\')
+          .replace(/\\+$/, '')
+          .trim();
+      }
+
+      function parseStructuredAI(raw) {
+        let cleaned = String(raw || '').trim();
+        const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+        if (fenced && fenced[1] && fenced[1].includes('{')) {
+          cleaned = fenced[1].trim();
+        } else {
+          cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+        }
+        const candidate = extractFirstJsonObject(cleaned) || cleaned;
+        for (const attempt of [candidate, sanitizeJsonControls(candidate)]) {
+          try {
+            const parsed = JSON.parse(attempt);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              const sp = sanitizeSpeechText(parsed.speak || parsed.reply || '');
+              const dp = parsed.display ? String(parsed.display).trim() : '';
+              const act = parsed.action && typeof parsed.action === 'object' && !Array.isArray(parsed.action) ? parsed.action : { type: 'none' };
+              if (sp || dp || (act.type && act.type !== 'none')) {
+                return {
+                  speak: sp || sanitizeSpeechText(dp).slice(0, 220) || 'Here are the details, master.',
+                  display: dp,
+                  action: act
+                };
+              }
+            }
+          } catch (_) {}
+        }
+        // Rescue complete OR truncated "speak"/"reply" and "display" fields from cut-off JSON
+        const speakComplete = cleaned.match(/"(?:speak|reply)"\s*:\s*"((?:\\.|[^"\\])*)"/);
+        const speakTrunc = !speakComplete ? cleaned.match(/"(?:speak|reply)"\s*:\s*"([\s\S]*)$/) : null;
+        const dispComplete = cleaned.match(/"display"\s*:\s*"((?:\\.|[^"\\])*)"/);
+        const dispTrunc = !dispComplete ? cleaned.match(/"display"\s*:\s*"([\s\S]*)$/) : null;
+
+        const rescuedSpeak = sanitizeSpeechText(unescapeJsonFragment((speakComplete && speakComplete[1]) || (speakTrunc && speakTrunc[1]) || ''));
+        const rescuedDisp = unescapeJsonFragment((dispComplete && dispComplete[1]) || (dispTrunc && dispTrunc[1]) || '');
+        if (rescuedSpeak || rescuedDisp) {
+          return {
+            speak: rescuedSpeak || sanitizeSpeechText(rescuedDisp).slice(0, 220),
+            display: rescuedDisp,
+            action: { type: 'none' }
+          };
+        }
+        // Strip accidental JSON punctuation only if non-JSON plain text was returned; otherwise mark _hiccup for failover!
+        if (!cleaned || cleaned.startsWith('{') || cleaned.startsWith('[')) {
+          return {
+            speak: sanitizeSpeechText('I had a brief hiccup forming that reply, master. Please ask again.'),
+            display: '',
+            action: { type: 'none' },
+            _hiccup: true
+          };
+        }
+        return { speak: sanitizeSpeechText(cleaned), display: '', action: { type: 'none' } };
       }
 
       const BACKOFF_MS = [45000, 120000, 300000];
@@ -11482,7 +11620,7 @@
         const needsLive = lane.key === 'web';
         const isHard = lane.key === 'study' || lane.key === 'web';
         const isMcpLane = lane.key === 'mcp';
-        const maxTok = isHard ? 660 : (isMcpLane ? 420 : 280);
+        const maxTok = isHard ? 920 : (isMcpLane ? 540 : 480);
         const histSliceCount = lane.key === 'study' ? -8 : -4;
 
         const nowStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -11588,6 +11726,10 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
         let lastCloudErr = '';
 
         const recordWin = (providerId, label, parsed, startedAt) => {
+          if (!parsed || parsed._hiccup) {
+            lastCloudErr = `${label} malformed reply`;
+            return null;
+          }
           const ms = Math.max(1, Math.round(performance.now() - startedAt));
           ProviderHealth.recordSuccess(providerId, ms);
           if (st.routerDiag) {
@@ -11631,6 +11773,7 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
           const finalize = (providerId, label, startedAt) => {
             if (!fullRaw.trim()) return null;
             const parsed = parseStructuredAI(fullRaw);
+            if (!parsed || parsed._hiccup) return null;
             const firstOut = splitFirstSentence(parsed.speak || '').first;
             if (preTts && (!parsed.action || parsed.action.type === 'none') && firstOut && firstOut.toLowerCase() === preTts.text.toLowerCase()) {
               parsed.preTts = preTts;
@@ -14806,12 +14949,6 @@ Live context: Time ${nowStr}, City ${st.config.city}, Visible Card: ${activeCard
     /* =========================================================================
        MODULE 12: BOOTSTRAP & INTERACTION WIRING
        ========================================================================= */
-    window.addEventListener('error', (ev) => {
-      try {
-        const msg = ev?.message || 'Unknown script error';
-        if (typeof showToast === 'function') showToast('Apollo error: ' + msg.slice(0, 70));
-      } catch (_) {}
-    });
 
     window.addEventListener('DOMContentLoaded', () => {
       const safeInit = (name, fn) => {
