@@ -2129,7 +2129,7 @@
         },
         youtube: { active: false, videoId: '', title: '', paused: false },
         bridge: { online: false, host: '', os: '', ollamaReady: false, ollamaModel: '', lastError: '', mcpTools: [], mcpServers: [] },
-        gateway: { online: false, kvEnabled: false, aiEnabled: false, providers: [], lastError: '' },
+        gateway: { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: '' },
         routerDiag: { lastLane: '—', lastProvider: '—', lastLatencyMs: 0, lastSearchSource: '—', hedgedWins: 0, health: {} },
         ttsDiag: {
           level: config.geminiKey ? 'warn' : 'err',
@@ -8585,31 +8585,34 @@
         const st = ApolloStore.get();
         const url = st.config.gatewayUrl;
         if (!url) {
-          st.gateway = { online: false, kvEnabled: false, aiEnabled: false, providers: [], lastError: '' };
+          st.gateway = { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: '' };
           ApolloStore.emit('gateway');
           return false;
         }
         try {
           const res = await fetchWithTimeout(`${url}/api/status`, { method: 'GET', headers: authHeaders() }, 4000);
           if (!res.ok) {
-            st.gateway = { online: false, kvEnabled: false, aiEnabled: false, providers: [], lastError: `HTTP ${res.status}` };
+            st.gateway = { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: `HTTP ${res.status}` };
             ApolloStore.emit('gateway');
             return false;
           }
           const d = await res.json();
+          const isGuest = Boolean(d.guest_mode || d.role === 'guest');
           st.gateway = {
             online: true,
-            kvEnabled: Boolean(d.kv_enabled),
+            guest: isGuest,
+            kvEnabled: !isGuest && Boolean(d.kv_enabled),
             aiEnabled: Boolean(d.ai_enabled),
+            ttsEnabled: Boolean(d.tts_enabled),
             providers: Array.isArray(d.providers) ? d.providers : [],
             lastError: ''
           };
           ApolloStore.emit('gateway');
-          if (!quiet) showToast(`Edge Gateway online (${st.gateway.providers.length} secrets)`);
-          if (st.gateway.kvEnabled) syncMemory('pull').catch(() => {});
+          if (!quiet) showToast(isGuest ? `Edge Gateway GUEST (${st.gateway.providers.length} secrets · memory isolated)` : `Edge Gateway online (${st.gateway.providers.length} secrets)`);
+          if (st.gateway.kvEnabled && !isGuest) syncMemory('pull').catch(() => {});
           return true;
         } catch (e) {
-          st.gateway = { online: false, kvEnabled: false, aiEnabled: false, providers: [], lastError: e?.message || 'unreachable' };
+          st.gateway = { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: e?.message || 'unreachable' };
           ApolloStore.emit('gateway');
           return false;
         }
@@ -8661,9 +8664,22 @@
         } catch (_) { return null; }
       }
 
+      async function tts(text, voice = 'Zubenelgenubi', signal = null) {
+        const st = ApolloStore.get();
+        if (!st.config.gatewayUrl) return null;
+        try {
+          const res = await fetchWithTimeout(`${st.config.gatewayUrl}/api/tts`, {
+            method: 'POST', headers: authHeaders(), body: JSON.stringify({ text, voice })
+          }, 9500, signal);
+          if (!res.ok) return null;
+          const d = await res.json();
+          return (d && d.ok && d.data) ? d : null;
+        } catch (_) { return null; }
+      }
+
       async function syncMemory(mode = 'both') {
         const st = ApolloStore.get();
-        if (!st.config.gatewayUrl) return false;
+        if (!st.config.gatewayUrl || st.gateway.guest || !st.gateway.kvEnabled) return false;
         try {
           if (mode === 'pull' || mode === 'both') {
             const res = await fetchWithTimeout(`${st.config.gatewayUrl}/api/memory`, {
@@ -8728,7 +8744,7 @@
         if (ApolloStore.get().config.gatewayUrl) ping(true);
       }
 
-      return { init, ping, search, browse, ask, proxyLLM, syncMemory };
+      return { init, ping, search, browse, ask, tts, proxyLLM, syncMemory };
     })();
 
     /* =========================================================================
@@ -9461,6 +9477,21 @@
         }
 
         if (!apiKey) {
+          if (st.config.gatewayUrl && CloudGateway.tts) {
+            const gwTts = await CloudGateway.tts(cleanText, ConfigLoader.activeVoiceName(st.config) || 'Zubenelgenubi', sig);
+            if (gwTts && gwTts.data) {
+              try {
+                const rawBuf = b64ToArrayBuffer(gwTts.data);
+                const isWav = hasRiffHeader(rawBuf) || /wav/i.test(gwTts.mimeType || '');
+                const decodeBuf = isWav ? rawBuf : wrapPcmAsWav(rawBuf, 24000, 1);
+                let dec = null;
+                try { dec = await getAudioContext().decodeAudioData(decodeBuf.slice(0)); } catch (_) {}
+                ApolloStore.setTTSDiag('ok', `Voice: Edge Gateway (${gwTts.provider || 'worker'})`, 'Worker key vault voice active');
+                if (cleanText.length <= 80) geminiTtsMemo.set(memoKey, { buffer: dec, rawWavBuf: decodeBuf });
+                return { buffer: dec, rawWavBuf: decodeBuf, error: null, provider: 'gateway' };
+              } catch (_) {}
+            }
+          }
           if (groqKey) {
             const groqRes = await synthesizeGroqTTS(cleanText, sig, 'No Gemini key');
             if (groqRes && (groqRes.buffer || groqRes.rawWavBuf || groqRes.error === 'aborted')) return groqRes;
@@ -17828,7 +17859,11 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         if (mLine) {
           const mcpCnt = Array.isArray(b.mcpTools) ? b.mcpTools.length : 0;
           const gwText = st.config.gatewayUrl
-            ? (st.gateway.online ? `Gateway: ONLINE (${st.gateway.providers.length} secrets${st.gateway.kvEnabled ? ' + KV' : ''})` : `Gateway: Offline (${st.gateway.lastError || 'unreachable'})`)
+            ? (st.gateway.online
+                ? (st.gateway.guest
+                    ? `Gateway: GUEST (${st.gateway.providers.length} AI secrets · Memory Isolated)`
+                    : `Gateway: ONLINE (${st.gateway.providers.length} secrets${st.gateway.kvEnabled ? ' + KV' : ''})`)
+                : `Gateway: Offline (${st.gateway.lastError || 'unreachable'})`)
             : 'Gateway: Not linked';
           const rtMode = NativeBridge.isAvailable()
             ? 'Local APK'
