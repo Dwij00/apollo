@@ -475,31 +475,22 @@
     #card-mount.exiting { opacity: 0 !important; transform: translate3d(0, 12px, 0) scale(0.96) !important; transition: opacity 0.18s ease, transform 0.2s ease !important; }
     body[data-state="THINKING"] .status-pill { border-color: rgba(229, 169, 76, 0.48); box-shadow: 0 0 18px rgba(229, 169, 76, 0.14); }
 
-    /* Study Formula Card, Weekly Bars & Quiz Option Pills */
-    .study-eq-box {
-      padding: 12px 14px; border-radius: 12px; background: var(--surface-elevated);
-      border-left: 3px solid var(--accent); font-size: 15.5px; line-height: 1.5; color: var(--ink-primary);
-    }
-    .study-step-row {
-      padding: 9px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--hairline); font-size: 15px; line-height: 1.45; color: var(--ink-primary);
-    }
+    /* Study Weekly Bars */
     .stats-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 96px; padding: 8px 4px 0; }
     .stats-bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
     .stats-bar-fill { width: 100%; min-height: 4px; border-radius: 6px 6px 2px 2px; background: var(--accent); opacity: 0.85; transition: height 0.4s ease; }
     .stats-bar-lbl { font-size: 12px; color: var(--ink-secondary); margin-top: 6px; }
 
-    /* Compact Animated Weather + Basic AQI Widget */
+    /* Compact Matte Weather + Basic AQI Widget */
     .weather-widget {
-      position: relative; width: 286px; height: 99px; border-radius: 20px; overflow: hidden;
-      border: 1px solid var(--hairline); background: var(--surface-card);
-      box-shadow: inset 0 1px 0 var(--highlight-top); cursor: pointer; flex-shrink: 0;
+      position: relative; width: 280px; height: 96px; border-radius: 10px; overflow: hidden;
+      border: 1px solid var(--hairline-strong); background: var(--surface-card);
+      box-shadow: none; cursor: pointer; flex-shrink: 0;
       contain: layout style paint;
       transition: transform 0.08s cubic-bezier(0.2, 0, 0, 1), background-color var(--theme-xfade), border-color var(--theme-xfade);
     }
     .weather-widget:active { transform: scale(0.965); }
-    #weather-sky-canvas { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.9; }
-    body[data-tod="night"] #weather-sky-canvas { opacity: 0.72; }
+    #weather-sky-canvas { display: none; }
     .wx-widget-inner { position: relative; z-index: 1; height: 100%; padding: 11px 15px 10px 14px; display: flex; flex-direction: column; justify-content: space-between; }
     .wx-widget-top { display: flex; align-items: center; justify-content: space-between; }
     .wx-widget-top > * + * { margin-left: 10px; }
@@ -573,31 +564,156 @@
       background: radial-gradient(circle at var(--sun-x, 50%) var(--sun-y, 12%), rgba(255, 255, 255, 0.16) 0%, transparent 62%);
     }
 
-    /* 4 Clock Personalities: flip (Braun Split-Flap), minimal (Horizon Minimal), solar (Solar Chrono), nightstand (Zero-Blue Red) */
+    /* 6 Curated Clock Personalities: flip (Fliqlo Studio), standby (StandBy Bold), analog (Braun AB 1), leica (Rangefinder), editorial (Stacked), nightstand (Ember) */
     #solar-chrono-wrap {
-      position: absolute; top: 50%; left: 50%; width: 540px; height: 540px;
-      margin-top: -270px; margin-left: -270px; pointer-events: none; z-index: 0;
-      opacity: 0; transform: scale(0.92); transition: opacity 0.6s ease, transform 0.6s ease;
+      position: absolute; top: 50%; left: 50%; width: 320px; height: 320px;
+      margin-top: -160px; margin-left: -160px; pointer-events: none; z-index: 10;
+      opacity: 0; transform: scale(0.92); transition: opacity 0.5s ease, transform 0.5s ease;
     }
-    body[data-clock-style="solar"] #solar-chrono-wrap { opacity: 0.92; transform: scale(1); }
+    body[data-clock-style="analog"] #solar-chrono-wrap,
+    body[data-clock-style="solar"] #solar-chrono-wrap { opacity: 1; transform: scale(1); }
+    body[data-clock-style="analog"] .clock-digits-row,
+    body[data-clock-style="solar"] .clock-digits-row {
+      margin-top: 122px; padding: 4px 10px; border-radius: 4px;
+      background: var(--surface-elevated); border: 1px solid var(--hairline-strong);
+      z-index: 11;
+    }
+    body[data-clock-style="analog"] .clock-digits-row > * + *,
+    body[data-clock-style="solar"] .clock-digits-row > * + * { margin-left: 4px; }
+    body[data-clock-style="analog"] .flip-card,
     body[data-clock-style="solar"] .flip-card {
-      background: var(--surface-card); border-color: var(--hairline-strong);
-      box-shadow: inset 0 1px 0 var(--highlight-top), 0 8px 22px rgba(0, 0, 0, 0.24);
+      width: 24px !important; height: 34px !important; border-radius: 0 !important;
+      border: 0 !important; background: transparent !important; box-shadow: none !important;
     }
+    body[data-clock-style="analog"] .flip-card::before,
+    body[data-clock-style="analog"] .flip-card::after,
+    body[data-clock-style="analog"] .flip-slit,
+    body[data-clock-style="analog"] .clock-sun-sheen,
+    body[data-clock-style="analog"] .ampm-badge,
+    body[data-clock-style="solar"] .flip-card::before,
+    body[data-clock-style="solar"] .flip-card::after,
+    body[data-clock-style="solar"] .flip-slit,
+    body[data-clock-style="solar"] .clock-sun-sheen,
+    body[data-clock-style="solar"] .ampm-badge { display: none !important; }
+    body[data-clock-style="analog"] .flip-half,
+    body[data-clock-style="solar"] .flip-half { font-size: 26px !important; background: transparent !important; font-family: 'JetBrains Mono', monospace !important; }
+    body[data-clock-style="analog"] .flip-half span,
+    body[data-clock-style="solar"] .flip-half span { height: 34px !important; transform: none !important; }
+    body[data-clock-style="analog"] .clock-colon span,
+    body[data-clock-style="solar"] .clock-colon span { width: 4px !important; height: 4px !important; border-radius: 50%; }
+    body[data-clock-style="analog"] .clock-colon span + span,
+    body[data-clock-style="solar"] .clock-colon span + span { margin-top: 6px !important; }
+
+    /* Option 1 (Default) & Nightstand: Authentic 2-Tile Fliqlo / Braun Split-Flap */
+    body[data-clock-style="flip"] .flip-pair:not(.sub-pair),
+    body[data-clock-style="nightstand"] .flip-pair:not(.sub-pair) {
+      position: relative;
+      width: var(--clock-tile-w, 306px);
+      height: var(--clock-card-h, 290px);
+      border-radius: 16px;
+      background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-top-b) 49.4%, var(--flap-bot-a) 50.6%, var(--flap-bot-b) 100%);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: inset 0 1px 0 var(--highlight-top), 0 12px 28px rgba(0, 0, 0, 0.42);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+      transition: width 0.52s var(--ease-out), height 0.52s var(--ease-out), background-color var(--theme-xfade);
+    }
+    body[data-clock-style="flip"] .flip-pair:not(.sub-pair)::after,
+    body[data-clock-style="nightstand"] .flip-pair:not(.sub-pair)::after {
+      content: ''; position: absolute; left: 0; right: 0; top: 50%;
+      height: 3px; margin-top: -1.5px;
+      background: var(--flap-slit); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05);
+      z-index: 9; pointer-events: none;
+    }
+    body[data-clock-style="flip"] .flip-card:not(.sub-card),
+    body[data-clock-style="nightstand"] .flip-card:not(.sub-card) {
+      width: 47%; height: 100%; border-radius: 0; border: 0;
+      background: transparent; box-shadow: none;
+    }
+    body[data-clock-style="flip"] .flip-card:not(.sub-card)::before,
+    body[data-clock-style="flip"] .flip-card:not(.sub-card)::after,
+    body[data-clock-style="flip"] .flip-card:not(.sub-card) .flip-slit,
+    body[data-clock-style="nightstand"] .flip-card:not(.sub-card)::before,
+    body[data-clock-style="nightstand"] .flip-card:not(.sub-card)::after,
+    body[data-clock-style="nightstand"] .flip-card:not(.sub-card) .flip-slit { display: none; }
+    body[data-clock-style="flip"] .flip-pair:not(.sub-pair) > .flip-card + .flip-card,
+    body[data-clock-style="nightstand"] .flip-pair:not(.sub-pair) > .flip-card + .flip-card { margin-left: -6px; }
+    body[data-clock-style="flip"] .ampm-badge,
+    body[data-clock-style="nightstand"] .ampm-badge {
+      position: absolute; top: 14px; left: 16px; bottom: auto;
+      font-size: 13px; font-weight: 600; letter-spacing: 0.16em;
+      color: var(--ink-secondary); opacity: 0.85; z-index: 12;
+    }
+
+    /* Option 2: StandBy Bold (plus legacy 'minimal' alias) */
+    body[data-clock-style="standby"] .flip-card,
+    body[data-clock-style="standby"] .ms-readout-card,
     body[data-clock-style="minimal"] .flip-card,
     body[data-clock-style="minimal"] .ms-readout-card {
       background: transparent !important; border-color: transparent !important; box-shadow: none !important;
     }
+    body[data-clock-style="standby"] .flip-card::before,
+    body[data-clock-style="standby"] .flip-card::after,
+    body[data-clock-style="standby"] .flip-slit,
+    body[data-clock-style="standby"] .clock-sun-sheen,
+    body[data-clock-style="standby"] .ms-readout-card::before,
     body[data-clock-style="minimal"] .flip-card::before,
     body[data-clock-style="minimal"] .flip-card::after,
     body[data-clock-style="minimal"] .flip-slit,
     body[data-clock-style="minimal"] .clock-sun-sheen,
     body[data-clock-style="minimal"] .ms-readout-card::before { opacity: 0 !important; }
+    body[data-clock-style="standby"] .flip-upper-static,
+    body[data-clock-style="standby"] .flip-lower-static,
+    body[data-clock-style="standby"] .flip-leaf-upper,
+    body[data-clock-style="standby"] .flip-leaf-lower,
     body[data-clock-style="minimal"] .flip-upper-static,
     body[data-clock-style="minimal"] .flip-lower-static,
     body[data-clock-style="minimal"] .flip-leaf-upper,
     body[data-clock-style="minimal"] .flip-leaf-lower { background: transparent !important; }
+    body[data-clock-style="standby"] .flip-half { font-family: 'Inter', sans-serif; font-weight: 600; letter-spacing: -0.04em; }
+    body[data-clock-style="standby"] .clock-colon span { border-radius: 50%; }
     body[data-clock-style="minimal"] .flip-half { font-weight: 400; letter-spacing: 0.01em; }
+
+    /* Option 4: Leica Rangefinder Viewfinder Brackets */
+    body[data-clock-style="leica"] .clock-digits-row { position: relative; padding: 14px 28px; }
+    body[data-clock-style="leica"] .clock-digits-row::before,
+    body[data-clock-style="leica"] .clock-digits-row::after {
+      content: ''; position: absolute; left: 0; right: 0; height: 14px; pointer-events: none;
+      border-left: 1.5px solid var(--ink-secondary); border-right: 1.5px solid var(--ink-secondary); opacity: 0.55;
+    }
+    body[data-clock-style="leica"] .clock-digits-row::before { top: 0; border-top: 1.5px solid var(--ink-secondary); }
+    body[data-clock-style="leica"] .clock-digits-row::after { bottom: 0; border-bottom: 1.5px solid var(--ink-secondary); }
+    body[data-clock-style="leica"] .flip-card { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+    body[data-clock-style="leica"] .flip-card::before,
+    body[data-clock-style="leica"] .flip-card::after,
+    body[data-clock-style="leica"] .flip-slit,
+    body[data-clock-style="leica"] .clock-sun-sheen { opacity: 0 !important; }
+    body[data-clock-style="leica"] .flip-upper-static,
+    body[data-clock-style="leica"] .flip-lower-static,
+    body[data-clock-style="leica"] .flip-leaf-upper,
+    body[data-clock-style="leica"] .flip-leaf-lower { background: transparent !important; }
+    body[data-clock-style="leica"] .flip-half { font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+    body[data-clock-style="leica"] .ampm-badge { top: 4px; left: auto; right: -4px; bottom: auto; color: var(--tod-accent); }
+
+    /* Option 5: Editorial Vertical Stack (07 over 25) */
+    body[data-clock-style="editorial"] .clock-digits-row { flex-direction: column; align-items: center; }
+    body[data-clock-style="editorial"] .clock-digits-row > * + * { margin-left: 0 !important; margin-top: 4px; }
+    body[data-clock-style="editorial"] .clock-colon { display: none; }
+    body[data-clock-style="editorial"] .flip-card {
+      height: var(--clock-sub-h, 150px) !important; background: transparent !important;
+      border-color: transparent !important; box-shadow: none !important;
+    }
+    body[data-clock-style="editorial"] .flip-card::before,
+    body[data-clock-style="editorial"] .flip-card::after,
+    body[data-clock-style="editorial"] .flip-slit,
+    body[data-clock-style="editorial"] .clock-sun-sheen { opacity: 0 !important; }
+    body[data-clock-style="editorial"] .flip-upper-static,
+    body[data-clock-style="editorial"] .flip-lower-static,
+    body[data-clock-style="editorial"] .flip-leaf-upper,
+    body[data-clock-style="editorial"] .flip-leaf-lower { background: transparent !important; }
+    body[data-clock-style="editorial"] .flip-half { font-size: var(--clock-sub-font, 155px) !important; }
+    body[data-clock-style="editorial"] .flip-half span { height: var(--clock-sub-h, 150px) !important; }
+    body[data-clock-style="editorial"] #pair-min .flip-half { color: var(--tod-accent); opacity: 0.88; }
 
     body[data-clock-style="nightstand"] {
       --bg-base: #060404 !important; --bg-vignette-center: #0A0605 !important; --bg-vignette-edge: #030202 !important;
@@ -609,8 +725,21 @@
       --accent: #C24338 !important; --accent-rgb: 194, 67, 56 !important;
       --tod-glow: transparent !important;
     }
+    body[data-clock-style="nightstand"] .flip-pair:not(.sub-pair),
     body[data-clock-style="nightstand"] .flip-card,
     body[data-clock-style="nightstand"] .flip-half { text-shadow: none !important; box-shadow: none !important; }
+
+    /* Razor-Sharp Inline SVG Solar Horizon (Replaces stretched 320x200 canvas line) */
+    #solar-horizon-svg {
+      position: absolute; left: 50%; bottom: 76px; width: 520px; max-width: 68vw; height: 24px;
+      margin-left: -260px; pointer-events: none; z-index: 4; opacity: 0.92;
+      transition: opacity 0.6s ease;
+    }
+    @media (max-width: 780px) { #solar-horizon-svg { margin-left: -34vw; } }
+    body[data-clock-style="nightstand"] #solar-horizon-svg,
+    body[data-clock-style="analog"] #solar-horizon-svg,
+    body[data-clock-style="solar"] #solar-horizon-svg,
+    body[data-clock-style="editorial"] #solar-horizon-svg { opacity: 0.16; }
 
     /* 60%-Scale Precision Seconds & Milliseconds Module (Baseline-Aligned + Silky 2-Way Transition) */
     .clock-precision-wrap {
@@ -739,11 +868,15 @@
     @keyframes shadeReveal { 0% { opacity: 0.68; } 100% { opacity: 0; } }
 
     .flip-slit { position: absolute; top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--flap-slit); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04); z-index: 7; pointer-events: none; }
-    .ampm-badge { position: absolute; bottom: 16px; left: 18px; z-index: 7; font-size: 13px; font-weight: 500; letter-spacing: 0.14em; color: var(--ink-whisper); pointer-events: none; }
-    .clock-colon { display: flex; flex-direction: column; align-items: center; justify-content: center; }
-    .clock-colon span + span { margin-top: 28px; }
-    .clock-colon span { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-secondary); animation: colonBreathe 2s ease-in-out infinite; }
-    @keyframes colonBreathe { 0%, 100% { opacity: 0.54; transform: scale(1); } 50% { opacity: 0.16; transform: scale(0.86); } }
+    .ampm-badge { position: absolute; top: 14px; left: 16px; z-index: 12; font-size: 13px; font-weight: 600; letter-spacing: 0.16em; color: var(--ink-secondary); opacity: 0.85; pointer-events: none; }
+    .clock-colon { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 4px; }
+    .clock-colon span + span { margin-top: var(--clock-colon-sep, 54px); }
+    .clock-colon span {
+      width: var(--clock-colon-dot, 18px); height: var(--clock-colon-dot, 18px); border-radius: 4px;
+      background: var(--ink-primary); opacity: 0.78;
+      animation: colonCalmPulse 2s ease-in-out infinite;
+    }
+    @keyframes colonCalmPulse { 0%, 100% { opacity: 0.86; } 50% { opacity: 0.48; } }
 
     /* =========================================================================
        4. BOTTOM WHISPER RAIL (18% HEIGHT, AUTO-HIDING WHEN EMPTY)
@@ -795,16 +928,88 @@
     .status-pill .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: calmDotBreathe 2.6s ease-in-out infinite; }
 
     .active-middle { flex: 1; width: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: 28px; pointer-events: none; }
-    #card-mount { width: 650px; max-width: 56vw; pointer-events: auto; opacity: 0; transform: translate3d(0, 18px, 0) scale(0.96); contain: layout style; will-change: transform, opacity; }
+    body[data-thinking-style="vustrip"] .active-middle { justify-content: center; padding-right: 0; }
+    #card-mount { width: 720px; max-width: 74vw; pointer-events: auto; opacity: 0; transform: translate3d(0, 18px, 0) scale(0.96); contain: layout style; will-change: transform, opacity; }
+    body[data-thinking-style="vustrip"] #card-mount { max-width: 80vw; }
 
     .apollo-card {
-      background: var(--surface-card); border: 1px solid var(--hairline);
-      border-radius: 22px; padding: 22px 26px;
-      box-shadow: inset 0 1px 0 var(--highlight-top), 0 14px 36px rgba(0, 0, 0, 0.45);
+      background: var(--surface-card); border: 1px solid var(--hairline-strong);
+      border-top: 2px solid var(--accent);
+      border-radius: 10px; padding: 20px 24px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
       display: flex; flex-direction: column;
       max-height: 540px; overflow-y: auto; -webkit-overflow-scrolling: touch; contain: layout style paint;
     }
-    .apollo-card > * + * { margin-top: 14px; }
+    .apollo-card > * + * { margin-top: 12px; }
+    .apollo-card .card-header { padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
+    .apollo-card .card-header .hw-btn { min-height: 36px; border-radius: 6px; padding: 0 12px; font-size: 12.5px; }
+    .ans-prompt-echo { font-size: 14.5px; color: var(--ink-secondary); font-style: italic; line-height: 1.4; }
+    .ans-stamp { font-size: 11px; color: var(--ink-secondary); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
+    .ans-action-rail { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--hairline); }
+    .ans-action-rail > * { margin: 4px 8px 0 0; }
+    .ans-util-group { display: inline-flex; align-items: center; }
+    .ans-util-group > * + * { margin-left: 6px; }
+    .ans-util-btn {
+      min-height: 34px; padding: 0 11px; border-radius: 6px; background: var(--surface-elevated);
+      border: 1px solid var(--hairline-strong); color: var(--ink-primary); font-size: 12px; cursor: pointer;
+    }
+    .ans-util-btn:active { transform: scale(0.96); border-color: var(--accent); }
+    .cal-saved-badge {
+      display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 6px;
+      background: rgba(94, 155, 118, 0.14); border: 1px solid rgba(94, 155, 118, 0.45); color: #7FD4A4;
+      font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .cal-queued-badge {
+      display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 6px;
+      background: rgba(208, 146, 62, 0.14); border: 1px solid rgba(208, 146, 62, 0.45); color: #E5A94C;
+      font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    }
+
+    /* 3 Creative Thinking Hardware Animations (Split-Flap Scramble, Braun Escapement, 24-Bar VU Strip) */
+    .thinking-stage {
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      pointer-events: none; z-index: 4;
+    }
+    body[data-state="THINKING"] .thinking-stage { display: flex; }
+    body[data-state="THINKING"] .status-pill { display: none; }
+    .thinking-flap-row { display: none; align-items: center; }
+    body[data-thinking-style="scramble"] .thinking-flap-row { display: inline-flex; }
+    .thinking-flap-row > * + * { margin-left: 4px; }
+    .tf-tile {
+      position: relative; width: 32px; height: 44px; border-radius: 6px; overflow: hidden;
+      background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-top-b) 49%, var(--flap-bot-a) 51%, var(--flap-bot-b) 100%);
+      border: 1px solid var(--hairline-strong);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 600; color: var(--ink-primary);
+    }
+    .tf-tile::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; margin-top: -0.75px; background: var(--flap-slit); }
+    .tf-tile.flip { animation: tfFlip 0.22s ease; }
+    @keyframes tfFlip { 0% { transform: rotateX(0deg); } 50% { transform: rotateX(-75deg); } 100% { transform: rotateX(0deg); } }
+
+    .thinking-escapement {
+      display: none; position: relative; width: 240px; height: 22px; align-items: center;
+    }
+    body[data-thinking-style="escapement"] .thinking-escapement { display: flex; }
+    .esc-rail { position: relative; width: 100%; height: 1px; background: var(--hairline-strong); display: flex; align-items: center; justify-content: space-between; }
+    .esc-tick { width: 1px; height: 6px; background: var(--ink-secondary); opacity: 0.55; }
+    .esc-bead {
+      position: absolute; top: 50%; left: 0; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%;
+      background: #DA5928; animation: escSweep 1.55s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+    }
+    @keyframes escSweep { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(233px, 0, 0); } }
+    .thinking-sub-label { margin-top: 6px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-secondary); }
+
+    .vu-strip-wrap { display: none; align-items: center; justify-content: center; height: 28px; padding: 0 10px; }
+    body[data-thinking-style="vustrip"][data-state="LISTENING"] .vu-strip-wrap,
+    body[data-thinking-style="vustrip"][data-state="THINKING"] .vu-strip-wrap,
+    body[data-thinking-style="vustrip"][data-state="SPEAKING"] .vu-strip-wrap,
+    body[data-thinking-style="vustrip"][data-state="FOLLOW_UP"] .vu-strip-wrap { display: flex; }
+    body[data-thinking-style="vustrip"] #singularity-canvas { display: none !important; }
+    .vu-bar { width: 3px; height: 4px; border-radius: 2px; margin-right: 4px; background: rgba(242, 240, 229, 0.16); transition: height 0.08s linear, background-color 0.15s ease; }
+    .vu-bar:last-child { margin-right: 0; }
+    .vu-bar.orange { background: #DA5928; }
+    .vu-bar.brass { background: #C6974F; }
+    .vu-bar.chalk { background: var(--ink-primary); }
     #card-sw-ring { transition: none !important; }
     .stagger-item { opacity: 0; transform: translate3d(0, 9px, 0); animation: staggerReveal 0.34s cubic-bezier(0.2, 0, 0, 1) forwards; }
     .stagger-1 { animation-delay: 20ms; } .stagger-2 { animation-delay: 55ms; } .stagger-3 { animation-delay: 90ms; } .stagger-4 { animation-delay: 125ms; }
@@ -870,9 +1075,9 @@
     .web-sources-row { display: flex; flex-wrap: wrap; align-items: center; }
     .web-sources-row > * { margin: 0 8px 6px 0; }
     .web-source-chip {
-      display: inline-flex; align-items: center; min-height: 44px; max-width: 260px; padding: 0 13px;
-      border-radius: 12px; background: var(--surface-elevated); border: 1px solid var(--hairline-strong);
-      color: var(--ink-primary); font-size: 13.5px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      display: inline-flex; align-items: center; min-height: 36px; max-width: 240px; padding: 0 11px;
+      border-radius: 4px; background: var(--surface-elevated); border: 1px solid var(--hairline-strong);
+      color: var(--ink-primary); font-size: 13px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .web-source-chip:active { transform: scale(0.96); border-color: var(--accent); }
     .card-list-row {
@@ -912,9 +1117,20 @@
     @media (max-width: 1000px) { .transcript-line { font-size: 18px; min-height: 32px; max-height: 76px; } .active-middle { padding-right: 16px; } }
     .transcript-line.muted-hint { font-size: 16px; color: var(--ink-secondary); letter-spacing: 0.04em; }
 
-    .md-heading { font-size: 15px; font-weight: 600; color: var(--accent); letter-spacing: 0.05em; text-transform: uppercase; margin: 10px 0 4px 0; }
+    .md-heading { font-size: 13px; font-weight: 600; color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase; margin: 12px 0 4px 0; }
     .md-heading:first-child { margin-top: 0; }
-    .md-bullet-row { padding: 8px 12px; border-radius: 10px; background: var(--surface-elevated); border: 1px solid var(--hairline); font-size: 16px; line-height: 1.48; color: var(--ink-primary); }
+    .md-bullet-row { display: flex; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--hairline); background: transparent; border-radius: 0; font-size: 17px; line-height: 1.56; color: var(--ink-primary); }
+    .md-bullet-row:last-child { border-bottom: 0; }
+    .md-bullet-sq { width: 5px; height: 5px; border-radius: 1px; background: var(--accent); margin: 10px 10px 0 0; flex-shrink: 0; }
+    .study-eq-box {
+      padding: 10px 14px; border-radius: 0 6px 6px 0; background: var(--surface-elevated);
+      border-left: 2.5px solid var(--accent); font-size: 15.5px; line-height: 1.5; color: var(--ink-primary);
+    }
+    .study-step-row {
+      padding: 8px 0; border-bottom: 1px solid var(--hairline); background: transparent;
+      border-radius: 0; font-size: 16.5px; line-height: 1.56; color: var(--ink-primary);
+    }
+    .study-step-row:last-child { border-bottom: 0; }
     .md-inline-code { padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.08); font-family: 'JetBrains Mono', monospace; font-size: 0.9em; }
 
     /* Contextual Quick-Reply Chips */
@@ -1025,8 +1241,7 @@
     }
     .conn-pill > * + * { margin-left: 6px; }
     .conn-dot { width: 6px; height: 6px; border-radius: 50%; background: #5fa876; opacity: 0.65; }
-    .conn-pill.state-online { background: transparent; border-color: transparent; padding: 4px 6px; }
-    .conn-pill.state-online .conn-label { display: none; }
+    .conn-pill.state-online { display: none; }
     .conn-pill.state-lan { border-color: rgba(216, 155, 60, 0.45); color: #d89b3c; }
     .conn-pill.state-lan .conn-dot { background: #d89b3c; opacity: 0.95; }
     .conn-pill.state-offline { border-color: rgba(201, 106, 93, 0.5); color: #c96a5d; }
@@ -1359,7 +1574,7 @@
     #toast-pill.show { opacity: 1; transform: translate3d(-50%, 0, 0); }
   </style>
 </head>
-<body data-tod="afternoon" data-state="AMBIENT_IDLE" data-idle-dimmed="false">
+<body data-tod="afternoon" data-state="AMBIENT_IDLE" data-idle-dimmed="false" data-thinking-style="scramble">
   <div id="studio-backdrop"></div>
   <div id="tod-ambient-glow"></div>
   <canvas id="living-sky-canvas" width="320" height="200" aria-hidden="true"></canvas>
@@ -1471,19 +1686,25 @@
 
       <section class="clock-stage" id="clock-stage" aria-label="Tap to wake Apollo">
         <div id="solar-chrono-wrap" aria-hidden="true">
-          <svg viewBox="0 0 220 220" style="width:100%;height:100%;transform:rotate(-90deg);">
-            <circle cx="110" cy="110" r="102" fill="none" stroke="var(--hairline)" stroke-width="1"/>
-            <circle cx="110" cy="110" r="95" fill="none" stroke="var(--hairline-strong)" stroke-width="1" stroke-dasharray="1.5 52.1"/>
-            <circle id="solar-chrono-arc" cx="110" cy="110" r="102" fill="none" stroke="var(--tod-accent)" stroke-width="1.8" stroke-linecap="butt" stroke-dasharray="640.88" stroke-dashoffset="640.88" opacity="0.82"/>
+          <svg viewBox="0 0 220 220" style="width:100%;height:100%;">
+            <circle cx="110" cy="110" r="102" fill="none" stroke="var(--hairline-strong)" stroke-width="1"/>
+            <circle cx="110" cy="110" r="97" fill="none" stroke="var(--ink-secondary)" stroke-width="2.5" opacity="0.35" stroke-dasharray="1 9.06" transform="rotate(-90 110 110)"/>
+            <circle cx="110" cy="110" r="94" fill="none" stroke="var(--ink-primary)" stroke-width="5" opacity="0.65" stroke-dasharray="1.5 47.69" transform="rotate(-90 110 110)"/>
+            <circle id="solar-chrono-arc" cx="110" cy="110" r="102" fill="none" stroke="var(--tod-accent)" stroke-width="1.6" stroke-linecap="butt" stroke-dasharray="640.88" stroke-dashoffset="640.88" opacity="0.82" transform="rotate(-90 110 110)"/>
+            <line id="braun-hour-hand" x1="110" y1="110" x2="110" y2="54" stroke="var(--ink-primary)" stroke-width="3.6" stroke-linecap="round"/>
+            <line id="braun-min-hand" x1="110" y1="110" x2="110" y2="30" stroke="var(--ink-primary)" stroke-width="2.2" stroke-linecap="round"/>
+            <line id="braun-sec-hand" x1="110" y1="122" x2="110" y2="24" stroke="#DA5928" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="110" cy="110" r="4" fill="#DA5928"/>
           </svg>
         </div>
         <div class="clock-digits-row">
-          <div class="flip-pair">
-            <div class="flip-card" id="digit-h1"><span class="ampm-badge mono" id="ampm-badge">PM</span></div>
+          <div class="flip-pair" id="pair-hour">
+            <span class="ampm-badge mono" id="ampm-badge">PM</span>
+            <div class="flip-card" id="digit-h1"></div>
             <div class="flip-card" id="digit-h2"></div>
           </div>
           <div class="clock-colon" aria-hidden="true"><span></span><span></span></div>
-          <div class="flip-pair">
+          <div class="flip-pair" id="pair-min">
             <div class="flip-card" id="digit-m1"></div>
             <div class="flip-card" id="digit-m2"></div>
           </div>
@@ -1503,6 +1724,8 @@
           </div>
         </div>
       </section>
+
+      <svg id="solar-horizon-svg" viewBox="0 0 640 24" aria-hidden="true"></svg>
 
       <footer class="whisper-rail empty" id="whisper-rail">
         <div class="whisper-slot hidden-slot" id="whisper-alarm-slot">
@@ -1533,6 +1756,21 @@
         <span class="pill-dot"></span>
         <span id="status-pill-text">Thinking…</span>
       </div>
+      <div class="thinking-stage" id="thinking-stage" aria-hidden="true">
+        <div class="thinking-flap-row" id="thinking-flap-row">
+          <span class="tf-tile">T</span><span class="tf-tile">H</span><span class="tf-tile">I</span><span class="tf-tile">N</span>
+          <span class="tf-tile">K</span><span class="tf-tile">I</span><span class="tf-tile">N</span><span class="tf-tile">G</span>
+        </div>
+        <div class="thinking-escapement" id="thinking-escapement">
+          <div class="esc-rail">
+            <span class="esc-tick"></span><span class="esc-tick"></span><span class="esc-tick"></span>
+            <span class="esc-tick"></span><span class="esc-tick"></span><span class="esc-tick"></span>
+            <span class="esc-tick"></span><span class="esc-tick"></span><span class="esc-tick"></span>
+            <span class="esc-bead"></span>
+          </div>
+        </div>
+        <div class="thinking-sub-label mono" id="thinking-sub-label">Processing request…</div>
+      </div>
     </div>
 
     <div class="active-middle">
@@ -1540,6 +1778,14 @@
     </div>
 
     <div class="active-bottom">
+      <div class="vu-strip-wrap" id="vu-strip-wrap" aria-hidden="true">
+        <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+        <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+        <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+        <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+        <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+        <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+      </div>
       <div class="transcript-line" id="transcript-line"></div>
       <div class="quick-chips-row empty" id="quick-chips-row"></div>
       <div class="active-controls-row" role="toolbar" aria-label="Apollo Controls">
@@ -1770,10 +2016,21 @@
     <div class="diag-section">
       <div class="diag-label mono">Clock Personality</div>
       <div class="diag-grid" id="diag-clock-style-grid">
-        <button class="diag-chip" data-clock-style="flip" type="button">Braun Split-Flap</button>
-        <button class="diag-chip" data-clock-style="minimal" type="button">Horizon Minimal</button>
-        <button class="diag-chip" data-clock-style="solar" type="button">Solar Chrono</button>
-        <button class="diag-chip" data-clock-style="nightstand" type="button">Nightstand Red</button>
+        <button class="diag-chip" data-clock-style="flip" type="button">Fliqlo Studio</button>
+        <button class="diag-chip" data-clock-style="standby" type="button">StandBy Bold</button>
+        <button class="diag-chip" data-clock-style="analog" type="button">Braun Analog</button>
+        <button class="diag-chip" data-clock-style="leica" type="button">Leica Frame</button>
+        <button class="diag-chip" data-clock-style="editorial" type="button">Editorial Stack</button>
+        <button class="diag-chip" data-clock-style="nightstand" type="button">Nightstand Ember</button>
+      </div>
+    </div>
+
+    <div class="diag-section">
+      <div class="diag-label mono">Thinking Animation</div>
+      <div class="diag-grid" id="diag-thinking-style-grid">
+        <button class="diag-chip" data-thinking-style="scramble" type="button">Split-Flap Board</button>
+        <button class="diag-chip" data-thinking-style="escapement" type="button">Braun Escapement</button>
+        <button class="diag-chip" data-thinking-style="vustrip" type="button">24-Bar VU Strip</button>
       </div>
     </div>
 
@@ -1927,7 +2184,8 @@
       AUTO_LEARN: 'apollo_auto_learn_v1',
       CLOCK_STYLE: 'apollo_clock_style_v1',
       THEME_PACK: 'apollo_theme_pack_v1',
-      DAYLIGHT_PAPER_AUTO: 'apollo_daylight_paper_auto_v1'
+      DAYLIGHT_PAPER_AUTO: 'apollo_daylight_paper_auto_v1',
+      THINKING_STYLE: 'apollo_thinking_style_v1'
     };
 
     const ConfigLoader = {
@@ -1962,7 +2220,8 @@
           bridgeToken: (localStorage.getItem(LS.BRIDGE_TOKEN) || '').trim(),
           brainMode: localStorage.getItem(LS.BRAIN_MODE) || 'auto', // 'auto' (Cloud -> Ollama backup) | 'ollama' (Ollama -> Cloud)
           themePack: localStorage.getItem(LS.THEME_PACK) || 'braun',
-          daylightPaperAuto: localStorage.getItem(LS.DAYLIGHT_PAPER_AUTO) === '1'
+          daylightPaperAuto: localStorage.getItem(LS.DAYLIGHT_PAPER_AUTO) === '1',
+          thinkingStyle: localStorage.getItem(LS.THINKING_STYLE) || 'scramble'
         };
         if (location.hash && location.hash.length > 1) {
           const changed = this.applyParamString(location.hash.slice(1), cfg);
@@ -2362,14 +2621,15 @@
         ambEl.style.transform = `scale(${ambientScale.value.toFixed(4)})`;
         ambEl.style.pointerEvents = ambientOpacity.value > 0.5 ? 'auto' : 'none';
 
-        $('singularity-canvas').style.opacity = singOpacity.value.toFixed(4);
+        const isVu = document.body.getAttribute('data-thinking-style') === 'vustrip';
+        $('singularity-canvas').style.opacity = isVu ? '0' : singOpacity.value.toFixed(4);
 
         const cardEl = $('card-mount');
         const cp = cardProgress.value;
         cardEl.style.opacity = Math.max(0, Math.min(1, cp)).toFixed(4);
         cardEl.style.transform = `translate3d(0, ${((1 - cp) * 18).toFixed(2)}px, 0) scale(${(0.96 + cp * 0.04).toFixed(4)})`;
 
-        SingularityRenderer.setLayoutOffset(singOffsetX.value, wakeThread.value);
+        if (!isVu) SingularityRenderer.setLayoutOffset(singOffsetX.value, wakeThread.value);
 
         if (moving) {
           rafId = requestAnimationFrame(tick);
@@ -2401,12 +2661,13 @@
         const isYT = st.mode === 'YOUTUBE_MODE';
         const hasCard = !isIdle && !isMusic && !isSleep && !isYT && Boolean(st.activeCard);
 
+        const isVu = document.body.getAttribute('data-thinking-style') === 'vustrip';
         ambientOpacity.setTarget(isIdle ? 1 : ((isMusic || isSleep || isYT) ? 0 : (hasCard ? 0.08 : 0.14)));
         ambientScale.setTarget(isIdle ? 1 : 0.92);
-        singOpacity.setTarget((isIdle || isSleep || isYT) ? 0 : (isMusic ? 0.52 : 1));
+        singOpacity.setTarget((isIdle || isSleep || isYT || isVu) ? 0 : (isMusic ? 0.52 : 1));
         singOffsetX.setTarget(hasCard ? -0.25 : 0);
         cardProgress.setTarget(hasCard ? 1 : 0);
-        wakeThread.setTarget((isIdle || isSleep || isYT) ? 0 : 1);
+        wakeThread.setTarget((isIdle || isSleep || isYT || isVu) ? 0 : 1);
 
         $('active-overlay').classList.toggle('interactive', !isIdle && !isMusic && !isSleep && !isYT);
         $('music-layer').classList.toggle('active', isMusic);
@@ -2414,12 +2675,126 @@
         $('youtube-layer').classList.toggle('active', isYT);
         WeatherPollutionService.setPaused(st.mode === 'BLACKOUT_SLEEP' || isYT);
 
-        if (isSleep || isYT) SingularityRenderer.stop();
+        if (isSleep || isYT || isVu) SingularityRenderer.stop();
         else if (!isIdle) SingularityRenderer.start();
+        if (typeof ThinkingAnimEngine !== 'undefined') ThinkingAnimEngine.sync(st.mode);
         ensureRunning();
       }
 
       return { syncTargets };
+    })();
+
+    const ThinkingAnimEngine = (() => {
+      const VALID = ['scramble', 'escapement', 'vustrip'];
+      let style = 'scramble';
+      try {
+        const saved = localStorage.getItem(LS.THINKING_STYLE);
+        if (VALID.includes(saved)) style = saved;
+      } catch (_) {}
+      let flapTimer = null;
+      let wordIdx = 0;
+      let curChars = ['T', 'H', 'I', 'N', 'K', 'I', 'N', 'G'];
+      let vuRaf = null;
+      let lastVuMs = 0;
+      let smoothAudio = 0;
+
+      function getWords(hint = '') {
+        const h = String(hint || '').toLowerCase();
+        if (/search|live|source|web/.test(h)) return ['SEARCHES', 'READINGS', 'VERIFIES', 'DRAFTING'];
+        if (/calendar|schedule|sync/.test(h)) return ['CALENDAR', 'CHECKING', 'SYNCING ', 'UPDATING'];
+        return ['LISTENS ', 'THINKING', 'ANALYZES', 'DRAFTING'];
+      }
+
+      function renderFlapWord(word) {
+        const row = $('thinking-flap-row');
+        if (!row) return;
+        const tiles = row.querySelectorAll('.tf-tile');
+        const target = String(word || 'THINKING').toUpperCase().padEnd(8, ' ').slice(0, 8);
+        for (let i = 0; i < tiles.length; i++) {
+          const ch = target[i] || ' ';
+          if (curChars[i] !== ch) {
+            curChars[i] = ch;
+            tiles[i].textContent = ch === ' ' ? '\u00A0' : ch;
+            tiles[i].classList.remove('flip');
+            void tiles[i].offsetWidth;
+            tiles[i].classList.add('flip');
+          }
+        }
+      }
+
+      function setCaption(txt) {
+        const cap = $('thinking-sub-label');
+        if (cap && txt) cap.textContent = txt;
+      }
+
+      function vuFrame(now) {
+        const st = ApolloStore.get();
+        const isVu = style === 'vustrip';
+        const active = isVu && (st.mode === 'LISTENING' || st.mode === 'THINKING' || st.mode === 'SPEAKING' || st.mode === 'FOLLOW_UP');
+        if (!active) { vuRaf = null; return; }
+        vuRaf = requestAnimationFrame(vuFrame);
+        if (now - lastVuMs < 33) return;
+        lastVuMs = now;
+        const wrap = $('vu-strip-wrap');
+        if (!wrap) return;
+        const bars = wrap.querySelectorAll('.vu-bar');
+        const n = bars.length;
+        const t = now * 0.001;
+        let lvl = st.audioLevel || 0;
+        if (st.simAudio) lvl = 0.42 + 0.30 * Math.sin(t * 5.6);
+        smoothAudio += (lvl - smoothAudio) * 0.24;
+        if (st.mode === 'THINKING') {
+          const crest = (t * 2.2) % 1;
+          for (let i = 0; i < n; i++) {
+            const dist = Math.abs((i / (n - 1)) - crest);
+            const wave = Math.max(0, 1 - dist * 4.2);
+            bars[i].className = wave > 0.25 ? 'vu-bar brass' : 'vu-bar';
+            bars[i].style.height = `${Math.round(4 + 18 * wave)}px`;
+          }
+          return;
+        }
+        const cls = st.mode === 'SPEAKING' ? 'vu-bar chalk' : 'vu-bar orange';
+        const mid = (n - 1) * 0.5;
+        for (let i = 0; i < n; i++) {
+          const shape = Math.max(0.2, 1 - (Math.abs(i - mid) / mid) * 0.72);
+          const e = Math.min(1, 0.14 + smoothAudio * 0.92 + Math.abs(Math.sin(t * 5.2 + i * 0.45)) * 0.25);
+          bars[i].className = cls;
+          bars[i].style.height = `${Math.max(4, Math.min(24, Math.round(4 + 20 * shape * e)))}px`;
+        }
+      }
+
+      function sync(mode, captionHint = '') {
+        document.body.setAttribute('data-thinking-style', style);
+        if (captionHint) setCaption(captionHint);
+        if (mode === 'THINKING') {
+          const words = getWords(captionHint || ($('thinking-sub-label')?.textContent || ''));
+          if (!flapTimer && style === 'scramble') {
+            wordIdx = 0;
+            renderFlapWord(words[0]);
+            flapTimer = setInterval(() => {
+              wordIdx = (wordIdx + 1) % words.length;
+              renderFlapWord(words[wordIdx]);
+            }, 1350);
+          }
+        } else {
+          if (flapTimer) { clearInterval(flapTimer); flapTimer = null; }
+        }
+        if (style === 'vustrip' && (mode === 'LISTENING' || mode === 'THINKING' || mode === 'SPEAKING' || mode === 'FOLLOW_UP')) {
+          if (!vuRaf) vuRaf = requestAnimationFrame(vuFrame);
+        } else if (vuRaf) {
+          cancelAnimationFrame(vuRaf); vuRaf = null;
+        }
+      }
+
+      function setStyle(next) {
+        style = VALID.includes(next) ? next : 'scramble';
+        try { localStorage.setItem(LS.THINKING_STYLE, style); } catch (_) {}
+        document.body.setAttribute('data-thinking-style', style);
+        UIMotion.syncTargets();
+        return style;
+      }
+
+      return { sync, setStyle, setCaption, getStyle: () => style };
     })();
 
     /* =========================================================================
@@ -3083,7 +3458,7 @@
                 ok = okBr || okGw;
               } else if (item.kind === 'calendar_create' && typeof CalendarFeedService !== 'undefined' && CalendarFeedService.createEvent) {
                 const res = await CalendarFeedService.createEvent(item.payload);
-                ok = Boolean(res && res.ok);
+                ok = Boolean(res && (res.syncedToGoogle || res.ok));
               } else {
                 ok = true;
               }
@@ -3298,6 +3673,21 @@
         ApolloStore.saveTasksV2();
         syncMirrorLegacyTasks();
         SyncOutboxEngine.enqueue('memory_push', { taskId: t.id });
+        if (typeof CalendarFeedService !== 'undefined' && CalendarFeedService.createEvent) {
+          const sd = new Date(startMs);
+          const isoDate = `${sd.getFullYear()}-${String(sd.getMonth() + 1).padStart(2, '0')}-${String(sd.getDate()).padStart(2, '0')}`;
+          const startTime24 = `${String(sd.getHours()).padStart(2, '0')}:${String(sd.getMinutes()).padStart(2, '0')}`;
+          CalendarFeedService.createEvent({
+            title: t.title,
+            startTs: startMs,
+            allDay: false,
+            isoDate,
+            startTime24,
+            durationMinutes: dur,
+            details: 'Scheduled Apollo Task',
+            recurrence: t.rrule || 'NONE'
+          });
+        }
         return { ok: true, task: t, conflict: chk.conflict ? { reason: chk.reason, suggestedStart: ScheduleConflictEngine.findNextFreeSlot(dur, startMs, t.id) } : null };
       }
 
@@ -5701,6 +6091,11 @@
         lastLevel = pct;
         lastCharging = Boolean(charging);
         if (!el) return;
+        // Hide battery badge when plugged in & charged >= 80%; show only if unplugged or < 80%
+        if (lastCharging && pct >= 80) {
+          el.classList.remove('visible');
+          return;
+        }
         el.textContent = `${lastCharging ? '⚡ ' : ''}${pct}% BAT`;
         el.classList.add('visible');
       }
@@ -6265,6 +6660,58 @@
       };
     })();
 
+    const SolarHorizonSVG = (() => {
+      let lastKey = '';
+      function render(force = false) {
+        const svg = $('solar-horizon-svg');
+        if (!svg) return;
+        const st = ApolloStore.get();
+        const astro = st.astro || TimeThemeEngine.getAstroState();
+        const isPaper = document.body.getAttribute('data-theme') === 'daylight-paper';
+        const minBucket = Math.floor(Date.now() / 60000);
+        const priv = PrivacyEngine.isEnabled();
+        const k = `${minBucket}:${isPaper ? 1 : 0}:${priv ? 1 : 0}:${st.tod}:${(st.weather && st.weather.sunriseMs) || 0}`;
+        if (!force && k === lastKey) return;
+        lastKey = k;
+
+        const W = 640, y = 12, x0 = 60, x1 = 580, span = x1 - x0, mid = 320;
+        const lineCol = isPaper ? 'rgba(16, 15, 15, 0.22)' : 'rgba(242, 240, 229, 0.16)';
+        const tickCol = isPaper ? 'rgba(16, 15, 15, 0.34)' : 'rgba(242, 240, 229, 0.28)';
+        const dayLen = Math.max(3600000, (astro.sunsetMs || 0) - (astro.sunriseMs || 0));
+        const nowMs = Date.now();
+        let markerSvg = '';
+        if (astro.solarElev >= 0) {
+          const frac = Math.max(0, Math.min(1, (nowMs - (astro.sunriseMs || nowMs)) / dayLen));
+          const sx = Math.round(x0 + span * frac);
+          const sunFill = st.tod === 'morning' ? '#DA5928' : '#C6974F';
+          markerSvg = `<circle cx="${sx}" cy="${y}" r="3.2" fill="${sunFill}"/>`;
+        } else {
+          const nightHalf = Math.min(1, Math.max(0, Math.abs(astro.solarElev || 0.2)));
+          const mx = Math.round(x0 + span * (0.14 + 0.72 * (1 - nightHalf)));
+          const moonCol = isPaper ? 'rgba(16, 15, 15, 0.55)' : 'rgba(236, 234, 226, 0.62)';
+          markerSvg = `<path d="M${mx - 2} ${y + 3} A3.4 3.4 0 1 0 ${mx + 3} ${y + 7.5} A2.6 2.6 0 1 1 ${mx - 2} ${y + 3} Z" fill="${moonCol}"/>`;
+        }
+        let calSvg = '';
+        if (!priv && typeof CalendarFeedService !== 'undefined') {
+          const evs = CalendarFeedService.getUpcoming(5);
+          for (const ev of evs) {
+            const diff = ev.startTs - (astro.sunriseMs || nowMs);
+            if (diff >= 0 && diff <= dayLen) {
+              const ex = Math.round(x0 + span * (diff / dayLen));
+              calSvg += `<rect x="${ex - 1}" y="${y - 5}" width="3" height="3" fill="#D0923E" opacity="0.85"/>`;
+            }
+          }
+        }
+        svg.innerHTML =
+          `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="${lineCol}" stroke-width="1" shape-rendering="crispEdges"/>` +
+          `<line x1="${x0}" y1="${y - 3}" x2="${x0}" y2="${y + 3}" stroke="${tickCol}" stroke-width="1" shape-rendering="crispEdges"/>` +
+          `<line x1="${mid}" y1="${y - 3}" x2="${mid}" y2="${y + 3}" stroke="${tickCol}" stroke-width="1" shape-rendering="crispEdges"/>` +
+          `<line x1="${x1}" y1="${y - 3}" x2="${x1}" y2="${y + 3}" stroke="${tickCol}" stroke-width="1" shape-rendering="crispEdges"/>` +
+          calSvg + markerSvg;
+      }
+      return { render };
+    })();
+
     const LivingSkyRenderer = (() => {
       let canvas = null;
       let ctx = null;
@@ -6272,70 +6719,12 @@
       let lastDrawAt = 0;
       let slowFrames = 0;
       let ecoFallback = false;
-      // 18 hairline outer-margin rain ticks max (never crossing center clock digits)
+      // 18 hairline outer-margin rain ticks max (horizon rendered crisp in SolarHorizonSVG)
       const DROPS = Array.from({ length: 18 }, (_, i) => ({
         side: i % 2 === 0 ? 'L' : 'R',
         xFrac: ((i * 37) % 100) / 100,
         y: (i * 29) % 200
       }));
-
-      function drawHorizonArc(W, H, st, astro) {
-        const isPaper = document.body.getAttribute('data-theme') === 'daylight-paper';
-        const yBase = H - 14;
-        const x0 = Math.round(W * 0.24);
-        const x1 = Math.round(W * 0.76);
-        const arcW = x1 - x0;
-        const xMid = Math.round((x0 + x1) * 0.5);
-
-        // 1px Solar Horizon baseline + Sunrise / Solar Noon / Sunset ticks
-        ctx.strokeStyle = isPaper ? 'rgba(16, 15, 15, 0.16)' : 'rgba(242, 240, 229, 0.14)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x0, yBase);
-        ctx.lineTo(x1, yBase);
-        ctx.moveTo(x0, yBase - 3); ctx.lineTo(x0, yBase + 3);
-        ctx.moveTo(xMid, yBase - 3); ctx.lineTo(xMid, yBase + 3);
-        ctx.moveTo(x1, yBase - 3); ctx.lineTo(x1, yBase + 3);
-        ctx.stroke();
-
-        const dayLen = Math.max(3600000, (astro.sunsetMs || 0) - (astro.sunriseMs || 0));
-        const nowMs = Date.now();
-        if (astro.solarElev >= 0) {
-          const frac = Math.max(0, Math.min(1, (nowMs - (astro.sunriseMs || nowMs)) / dayLen));
-          const dotX = x0 + Math.round(arcW * frac);
-          // Crisp 4px (r=2) Braun Signal Orange / Brass solar marker
-          ctx.fillStyle = st.tod === 'morning' ? '#DA5928' : '#C6974F';
-          ctx.beginPath();
-          ctx.arc(dotX, yBase, 2, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          // Dips softly below the horizon line at night with a tiny monochrome phase crescent
-          const nightHalf = Math.min(1, Math.max(0, Math.abs(astro.solarElev || 0.2)));
-          const moonX = x0 + Math.round(arcW * (0.15 + 0.7 * (1 - nightHalf)));
-          const moonY = yBase + 4;
-          ctx.fillStyle = isPaper ? 'rgba(16, 15, 15, 0.45)' : 'rgba(228, 226, 220, 0.52)';
-          ctx.beginPath();
-          ctx.arc(moonX, moonY, 2.6, 0, Math.PI * 2);
-          ctx.fill();
-          const cutOffset = (astro.moonPhase <= 0.5 ? -1 : 1) * (1.1 + astro.moonIllum * 1.8);
-          ctx.fillStyle = isPaper ? '#E6E4D9' : (getComputedStyle(document.body).getPropertyValue('--bg-base').trim() || '#141413');
-          ctx.beginPath();
-          ctx.arc(moonX + cutOffset, moonY, 2.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        if (!PrivacyEngine.isEnabled() && typeof CalendarFeedService !== 'undefined') {
-          const evs = CalendarFeedService.getUpcoming(4);
-          for (const ev of evs) {
-            const diff = ev.startTs - (astro.sunriseMs || nowMs);
-            if (diff >= 0 && diff <= dayLen) {
-              const ex = x0 + Math.round(arcW * (diff / dayLen));
-              ctx.fillStyle = 'rgba(208, 146, 62, 0.78)';
-              ctx.fillRect(ex - 1, yBase - 4, 2, 2);
-            }
-          }
-        }
-      }
 
       function renderFrame() {
         const st = ApolloStore.get();
@@ -6344,7 +6733,6 @@
         const sky = (st.skyOverride && st.skyOverride !== 'live') ? st.skyOverride : '';
         const w = st.weather || {};
         const aqi = Number(st.air?.naqi?.value || 0);
-        const astro = st.astro || TimeThemeEngine.getAstroState();
         const code = Number(w.code || 0);
         const isRain = sky === 'rain' || (code >= 51 && code <= 67) || (code >= 80 && code <= 99);
         const isHaze = sky === 'haze' || code === 45 || code === 48 || aqi >= 200;
@@ -6354,6 +6742,7 @@
         const isPaper = document.body.getAttribute('data-theme') === 'daylight-paper';
 
         ctx.clearRect(0, 0, W, H);
+        SolarHorizonSVG.render();
 
         if (isHaze) {
           ctx.fillStyle = 'rgba(208, 146, 62, 0.06)';
@@ -6375,8 +6764,6 @@
           }
           ctx.stroke();
         }
-
-        drawHorizonArc(W, H, st, astro);
       }
 
       function isBusyUi() {
@@ -6451,9 +6838,9 @@
 
       function stripTags(s) {
         return String(s || '')
-          .replace(/<!--[\s\S]*?-->/g, ' ')
-          .replace(/<(script|style|noscript|iframe|object|embed|svg)\b[\s\S]*?<\/\1>/gi, ' ')
-          .replace(/<[^>]+>/g, ' ')
+          .replace(/\x3c!--[\s\S]*?--\x3e/g, ' ')
+          .replace(/\x3c(script|style|noscript|iframe|object|embed|svg)\b[\s\S]*?\x3c\/\1\x3e/gi, ' ')
+          .replace(/\x3c[^\x3e]+\x3e/g, ' ')
           .replace(/&nbsp;/gi, ' ')
           .replace(/&amp;/gi, '&')
           .replace(/&quot;/gi, '"')
@@ -7011,7 +7398,21 @@
         const useGw = !url && hasGatewayCal();
         const isAppsScript = /script\.google\.com\/macros\/s\//i.test(url);
         if (!isAppsScript && !useGw) {
-          return { savedLocally: true, syncedToGoogle: false, error: 'No Apps Script URL configured' };
+          return { savedLocally: true, syncedToGoogle: false, queuedForSync: false, error: 'No Apps Script URL configured' };
+        }
+        const enqueueFallback = (errReason) => {
+          if (!evData.fromOutbox && typeof SyncOutboxEngine !== 'undefined' && SyncOutboxEngine.enqueue) {
+            SyncOutboxEngine.enqueue('calendar_create', { ...evData, fromOutbox: true });
+          }
+          return {
+            savedLocally: true,
+            syncedToGoogle: false,
+            queuedForSync: !evData.fromOutbox,
+            error: errReason || 'Queued for Google Calendar sync'
+          };
+        };
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          return enqueueFallback('Offline — queued for Google Calendar sync');
         }
 
         try {
@@ -7056,11 +7457,14 @@
             localRec.synced = true;
             saveLocalEvents();
             fetchFeed(true);
-            return { savedLocally: true, syncedToGoogle: true, error: '' };
+            return { savedLocally: true, syncedToGoogle: true, queuedForSync: false, error: '' };
           }
-          return { savedLocally: true, syncedToGoogle: false, error: errMsg || 'Apps Script did not confirm creation' };
+          if (/unauthorized|secret/i.test(errMsg)) {
+            return { savedLocally: true, syncedToGoogle: false, queuedForSync: false, error: errMsg };
+          }
+          return enqueueFallback(errMsg || 'Apps Script did not confirm creation');
         } catch (e) {
-          return { savedLocally: true, syncedToGoogle: false, error: e?.message || 'Network error' };
+          return enqueueFallback(e?.message || 'Network error');
         }
       }
 
@@ -7252,12 +7656,19 @@
         }
 
         TimeThemeEngine.apply();
-        if (clockStyle === 'solar') {
+        SolarHorizonSVG.render();
+        if (clockStyle === 'analog' || clockStyle === 'solar') {
           const arc = $('solar-chrono-arc');
+          const secs = now.getSeconds() + (now.getMilliseconds() / 1000);
           if (arc) {
-            const secFrac = (now.getSeconds() + (now.getMilliseconds() / 1000)) / 60;
-            arc.setAttribute('stroke-dashoffset', (640.88 * (1 - secFrac)).toFixed(2));
+            arc.setAttribute('stroke-dashoffset', (640.88 * (1 - secs / 60)).toFixed(2));
           }
+          const hDeg = ((now.getHours() % 12) + now.getMinutes() / 60) * 30;
+          const mDeg = (now.getMinutes() + now.getSeconds() / 60) * 6;
+          const sDeg = now.getSeconds() * 6;
+          if ($('braun-hour-hand')) $('braun-hour-hand').setAttribute('transform', `rotate(${hDeg.toFixed(1)} 110 110)`);
+          if ($('braun-min-hand')) $('braun-min-hand').setAttribute('transform', `rotate(${mDeg.toFixed(1)} 110 110)`);
+          if ($('braun-sec-hand')) $('braun-sec-hand').setAttribute('transform', `rotate(${sDeg.toFixed(1)} 110 110)`);
         }
         checkReminders(now);
       }
@@ -7267,41 +7678,46 @@
         const H = window.innerHeight || document.documentElement.clientHeight || 800;
         const padX = Math.max(24, Math.round(W * 0.028));
         const usableW = W - padX * 2;
-        const pairGap = Math.max(6, Math.round(W * 0.007));
-        const colonGap = Math.max(12, Math.round(W * 0.014));
-        const extraUnits = precisionMode === 'hmsms' ? 2.15 : (precisionMode === 'hms' ? 1.35 : 0);
-        const totalUnits = 4 + extraUnits;
-        const extraGaps = precisionMode === 'hmsms' ? 62 : (precisionMode === 'hms' ? 36 : 0);
-        const maxCardW = Math.floor((usableW - pairGap * 2 - colonGap * 2 - 14 - extraGaps) / totalUnits);
-        const targetH = Math.round(H * (precisionMode === 'hm' ? 0.72 : 0.66));
-        const cardH = Math.max(195, Math.min(targetH, Math.round(maxCardW * 2.08)));
-        const cardW = Math.max(104, Math.min(maxCardW, Math.round(cardH * 0.50)));
-        const fontSize = Math.round(cardH * 0.80);
-        // Exact 60% scale for Seconds & Milliseconds
-        const subH = Math.round(cardH * 0.60);
-        const subW = Math.round(cardW * 0.60);
+        const pairGap = 4;
+        const isPrecise = precisionMode !== 'hm';
+        const baseCardH = Math.max(180, Math.min(Math.round(H * 0.52), 340));
+        const maxTileW = isPrecise ? Math.floor(usableW * 0.29) : Math.floor((usableW - 64) * 0.44);
+        const cardH = Math.max(170, Math.min(baseCardH, Math.round(maxTileW / 1.06)));
+        const tileW = Math.round(cardH * 1.06);
+        const cardW = Math.round(cardH * 0.42);
+        const fontSize = Math.round(cardH * 0.78);
+        const colonDot = Math.max(12, Math.round(fontSize * 0.082));
+        const colonSep = Math.max(26, Math.round(fontSize * 0.24));
+        const colonGap = Math.max(14, Math.round(cardH * 0.075));
+
+        const subH = Math.round(cardH * 0.56);
+        const subW = Math.round(cardW * 0.62);
         const subFont = Math.round(subH * 0.78);
         const msW = Math.round(subW * 1.48);
         const msFont = Math.round(subH * 0.58);
 
         const r = document.documentElement.style;
+        r.setProperty('--clock-tile-w', tileW + 'px');
         r.setProperty('--clock-card-w', cardW + 'px');
         r.setProperty('--clock-card-h', cardH + 'px');
         r.setProperty('--clock-font-size', fontSize + 'px');
         r.setProperty('--clock-pair-gap', pairGap + 'px');
         r.setProperty('--clock-colon-gap', colonGap + 'px');
+        r.setProperty('--clock-colon-dot', colonDot + 'px');
+        r.setProperty('--clock-colon-sep', colonSep + 'px');
         r.setProperty('--clock-sub-w', subW + 'px');
         r.setProperty('--clock-sub-h', subH + 'px');
         r.setProperty('--clock-sub-font', subFont + 'px');
+
         const subGap = Math.max(10, Math.round(colonGap * 0.85));
-        const subPairGap = Math.max(5, Math.round(pairGap * 0.75));
+        const subPairGap = 4;
         const msWrapW = msW + 15 + 10;
         const hmsW = subGap + 8 + subW * 2 + subPairGap;
         const precW = precisionMode === 'hmsms' ? (hmsW + msWrapW + 12) : (hmsW + 8);
         const rail = $('whisper-rail');
         const whisperEmpty = !rail || rail.classList.contains('empty');
-        const topBound = 126;
-        const botBound = whisperEmpty ? (H - 22) : (H - 86);
+        const topBound = 114;
+        const botBound = whisperEmpty ? (H - 46) : (H - 102);
         const centerY = Math.max(topBound + Math.round(cardH / 2), Math.round((topBound + botBound) / 2));
 
         r.setProperty('--clock-sub-gap', subGap + 'px');
@@ -7343,10 +7759,15 @@
       }
 
       function setClockStyle(style) {
-        if (!['flip', 'minimal', 'solar', 'nightstand'].includes(style)) style = 'flip';
+        const valid = ['flip', 'standby', 'analog', 'leica', 'editorial', 'nightstand', 'minimal', 'solar'];
+        if (!valid.includes(style)) style = 'flip';
+        if (style === 'solar') style = 'analog';
+        if (style === 'minimal') style = 'standby';
         clockStyle = style;
         try { localStorage.setItem(LS.CLOCK_STYLE, style); } catch (_) {}
         document.body.setAttribute('data-clock-style', style);
+        fitStandbyClock();
+        update(false);
         if (typeof LivingSkyRenderer !== 'undefined' && LivingSkyRenderer.renderOnce) LivingSkyRenderer.renderOnce();
       }
 
@@ -7496,98 +7917,7 @@
       }));
 
       function startSkyCanvas() {
-        const canvas = $('weather-sky-canvas');
-        const ctx = canvas.getContext('2d');
-        const W = 286, H = 99;
-        const dpr = (navigator.deviceMemory && navigator.deviceMemory <= 2) ? 1 : Math.min(window.devicePixelRatio || 1, 1.25);
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        const gradCache = {};
-        function getBaseGrad(key, c0, c1) {
-          if (!gradCache[key]) {
-            const g = ctx.createLinearGradient(0, 0, W, H);
-            g.addColorStop(0, c0); g.addColorStop(1, c1);
-            gradCache[key] = g;
-          }
-          return gradCache[key];
-        }
-
-        let lastFrame = 0;
-        skyDrawFn = function draw(now) {
-          if (skyPaused || document.hidden || ApolloStore.get().mode !== 'AMBIENT_IDLE') {
-            skyRaf = null;
-            return;
-          }
-          skyRaf = requestAnimationFrame(draw);
-          if (now - lastFrame < 200) return; // ~5 FPS — crisp & cool on Helio P22T
-          lastFrame = now;
-          const t = now * 0.001;
-          const mode = resolveSkyType();
-          const isNightTheme = ApolloStore.get().tod === 'night';
-
-          if (isNightTheme) ctx.fillStyle = getBaseGrad('night-theme', '#120B09', '#0A0605');
-          else if (mode === 'clear-day') ctx.fillStyle = getBaseGrad('clear-day', '#1C2636', '#121822');
-          else if (mode === 'clear-night') ctx.fillStyle = getBaseGrad('clear-night', '#101420', '#0C0F18');
-          else if (mode === 'rain') ctx.fillStyle = getBaseGrad('rain', '#141B24', '#0E131A');
-          else if (mode === 'haze') ctx.fillStyle = getBaseGrad('haze', '#231D18', '#14110F');
-          else ctx.fillStyle = getBaseGrad('cloudy', '#181C24', '#11141A');
-          ctx.fillRect(0, 0, W, H);
-
-          if (mode === 'clear-day' && !isNightTheme) {
-            const g = ctx.createRadialGradient(42, 24, 4, 42, 24, 72);
-            g.addColorStop(0, `rgba(244, 199, 123, ${0.22 + Math.sin(t * 1.1) * 0.04})`);
-            g.addColorStop(1, 'rgba(244, 199, 123, 0)');
-            ctx.fillStyle = g;
-            ctx.fillRect(0, 0, W, H);
-          } else if (mode === 'clear-night' || isNightTheme) {
-            const starRgb = isNightTheme ? '207, 149, 96' : '232, 223, 200';
-            for (const p of particles) {
-              const a = 0.22 + 0.5 * (0.5 + 0.5 * Math.sin(t * 1.6 + p.ph));
-              ctx.fillStyle = `rgba(${starRgb}, ${a.toFixed(2)})`;
-              ctx.beginPath();
-              ctx.arc(p.x * W, p.y * (H * 0.72), p.r, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          } else if (mode === 'rain') {
-            ctx.strokeStyle = 'rgba(130, 198, 255, 0.28)';
-            ctx.lineWidth = 1;
-            for (const p of particles) {
-              const rx = ((p.x * W - t * 24 * p.v) % W + W) % W;
-              const ry = ((p.y * H + t * 75 * p.v) % H + H) % H;
-              ctx.beginPath();
-              ctx.moveTo(rx, ry);
-              ctx.lineTo(rx - 4, ry + 11);
-              ctx.stroke();
-            }
-          } else if (mode === 'haze') {
-            for (let i = 0; i < 3; i++) {
-              const hx = (Math.sin(t * 0.25 + i * 2) * 26) + 120;
-              const g = ctx.createRadialGradient(hx, 28 + i * 18, 10, hx, 28 + i * 18, 120);
-              g.addColorStop(0, 'rgba(214, 170, 120, 0.14)');
-              g.addColorStop(1, 'rgba(214, 170, 120, 0)');
-              ctx.fillStyle = g;
-              ctx.fillRect(0, 0, W, H);
-            }
-          } else {
-            for (let i = 0; i < 3; i++) {
-              const cx = ((t * (7 + i * 3) + i * 95) % (W + 120)) - 60;
-              const g = ctx.createRadialGradient(cx, 24 + i * 14, 8, cx, 24 + i * 14, 66);
-              g.addColorStop(0, 'rgba(205, 215, 228, 0.13)');
-              g.addColorStop(1, 'rgba(205, 215, 228, 0)');
-              ctx.fillStyle = g;
-              ctx.fillRect(0, 0, W, H);
-            }
-          }
-        };
-        if (!skyPaused && !document.hidden) skyRaf = requestAnimationFrame(skyDrawFn);
-        document.addEventListener('visibilitychange', () => {
-          if (document.hidden) { if (skyRaf) { cancelAnimationFrame(skyRaf); skyRaf = null; } }
-          else if (!skyPaused && ApolloStore.get().mode === 'AMBIENT_IDLE' && !skyRaf && skyDrawFn) {
-            skyRaf = requestAnimationFrame(skyDrawFn);
-          }
-        });
+        // Unified flat matte widget frame (#weather-sky-canvas hidden via CSS)
       }
 
       function renderWidget() {
@@ -11528,7 +11858,7 @@
       const TERMINAL_ACTIONS = new Set([
         'set_alarm', 'set_timer', 'timer_control', 'start_pomodoro', 'stop_pomodoro', 'stopwatch',
         'play_youtube', 'pause_youtube', 'resume_youtube', 'close_youtube', 'play_ytmusic', 'open_ytmusic',
-        'pc_media', 'pc_control', 'set_brightness', 'set_theme', 'set_theme_pack', 'set_clock_precision', 'set_clock_style', 'deep_sleep',
+        'pc_media', 'pc_control', 'set_brightness', 'set_theme', 'set_theme_pack', 'set_clock_precision', 'set_clock_style', 'set_thinking_style', 'deep_sleep',
         'standby', 'add_task', 'complete_task', 'delete_task', 'clear_completed_tasks', 'set_reminder',
         'delete_reminder', 'add_calendar_event', 'set_city', 'save_memory', 'forget_memory', 'compact_memory', 'teach_rule',
         'learn_skill', 'update_skill', 'delete_skill', 'list_skills',
@@ -12013,6 +12343,7 @@
           const ev = buildGoogleCalendarEvent(action);
           const writeRes = await CalendarFeedService.createEvent(ev);
           ev.syncedToGoogle = Boolean(writeRes && writeRes.syncedToGoogle);
+          ev.queuedForSync = Boolean(writeRes && writeRes.queuedForSync);
           renderWhisperRail();
           CardRenderer.show({ type: 'calendar_event', data: ev });
           const recurText = ev.recurrence !== 'NONE' ? `, repeating ${ev.recurrence.toLowerCase()}` : '';
@@ -12020,6 +12351,9 @@
           if (ev.syncedToGoogle) {
             showToast(`Added "${ev.title}" (${ev.durationMinutes}m) to Google Calendar`);
             await speak(spokenReply || `Done, master. I added ${ev.title} for ${ev.displayDate}${timePart} (${ev.durationMinutes} minutes)${recurText} directly to your Google Calendar.`);
+          } else if (ev.queuedForSync) {
+            showToast(`Queued "${ev.title}" for Google Calendar sync`);
+            await speak(spokenReply || `Saved ${ev.title} for ${ev.displayDate}${timePart}, master. I will sync it to Google Calendar automatically as soon as the connection recovers.`);
           } else {
             const hasUrl = Boolean(st.config.calendarUrl || st.gateway?.calendarEnabled);
             showToast(`Saved "${ev.title}" locally (Google auto-sync unavailable)`);
@@ -12584,9 +12918,17 @@
           return true;
         }
         if (type === 'set_clock_style' && action.style) {
-          FlipClockRenderer.setClockStyle(action.style);
+          const applied = FlipClockRenderer.setClockStyle(action.style);
           playActionTick();
-          const completed = await speak(spokenReply || `Switched to ${action.style} clock personality, ${MasterMemoryEngine.getAddressName()}.`, { enterFollowUp: false });
+          const completed = await speak(spokenReply || `Switched to ${applied} clock personality, ${MasterMemoryEngine.getAddressName()}.`, { enterFollowUp: false });
+          if (completed && !isStale()) returnToIdle();
+          return true;
+        }
+        if (type === 'set_thinking_style' && action.style) {
+          const applied = ThinkingAnimEngine.setStyle(action.style);
+          playActionTick();
+          const styleName = applied === 'vustrip' ? '24-Bar VU Strip' : (applied === 'escapement' ? 'Braun Escapement' : 'Split-Flap Departure Board');
+          const completed = await speak(spokenReply || `Switched thinking animation to ${styleName}, ${MasterMemoryEngine.getAddressName()}.`, { enterFollowUp: false });
           if (completed && !isStale()) returnToIdle();
           return true;
         }
@@ -13527,11 +13869,23 @@
           await executeAction({ type: 'set_theme', tod: todMatch[1] }, null, myTurn);
           return;
         }
-        const clkStyleM = lower.match(/\b(?:switch\s+to|use|set)\s+(?:the\s+)?(?:(split[- ]?flap|braun|minimal|horizon|solar|chronograph|nightstand(?:\s+red)?)\s+(?:clock|personality|style)|(nightstand\s+red))\b/);
+        const clkStyleM = lower.match(/\b(?:switch\s+to|use|set|try)\s+(?:the\s+)?(?:(split[- ]?flap|fliqlo|standby|braun\s+analog|analog|leica(?:\s+mono)?|editorial|minimal|horizon|solar|chronograph|nightstand(?:\s+red)?)\s+(?:clock|personality|style|dial)?|(nightstand\s+red))\b/);
         if (clkStyleM) {
           const rawS = clkStyleM[1] || clkStyleM[2] || '';
-          const sKey = /minimal|horizon/.test(rawS) ? 'minimal' : (/solar|chrono/.test(rawS) ? 'solar' : (/nightstand/.test(rawS) ? 'nightstand' : 'flip'));
+          const sKey = /analog/.test(rawS) ? 'analog'
+            : (/standby/.test(rawS) ? 'standby'
+            : (/leica|mono/.test(rawS) ? 'leica'
+            : (/editorial/.test(rawS) ? 'editorial'
+            : (/minimal|horizon|solar|chrono/.test(rawS) ? 'standby'
+            : (/nightstand/.test(rawS) ? 'nightstand' : 'flip')))));
           await executeAction({ type: 'set_clock_style', style: sKey }, null, myTurn);
+          return;
+        }
+        const thinkStyleM = lower.match(/\b(?:switch\s+to|use|set|try)\s+(?:the\s+)?(?:(split[- ]?flap(?:\s+board)?|scramble|escapement|pendulum|vu\s*strip|meter\s*strip|level\s*bars)\s+(?:thinking\s*(?:animation|style)?|animation|loader)|(split[- ]?flap\s+thinking|escapement\s+thinking|vu\s*strip\s+thinking))\b/);
+        if (thinkStyleM) {
+          const rawT = thinkStyleM[1] || thinkStyleM[2] || '';
+          const tKey = /vu|meter|level/.test(rawT) ? 'vustrip' : (/escape|pendulum/.test(rawT) ? 'escapement' : 'scramble');
+          await executeAction({ type: 'set_thinking_style', style: tKey }, null, myTurn);
           return;
         }
 
@@ -13749,9 +14103,11 @@
         const slowWarnTimer = (!silentNightTurn && isComplexOrLive) ? setTimeout(() => {
           if (brainSettled || myTurn !== turnSeq || ApolloStore.get().mode !== 'THINKING') return;
           slowHintSpoken = true;
-          $('status-pill-text').textContent = estLane.key === 'web'
+          const slowTxt = estLane.key === 'web'
             ? 'Checking live sources — this will take a few seconds…'
             : 'Working carefully on a thorough answer…';
+          $('status-pill-text').textContent = slowTxt;
+          if (typeof ThinkingAnimEngine !== 'undefined') ThinkingAnimEngine.setCaption(slowTxt);
           $('status-pill').classList.add('visible');
           $('transcript-line').classList.add('muted-hint');
           $('transcript-line').textContent = 'Taking a moment to gather accurate details…';
@@ -13772,7 +14128,9 @@
         }, 2800) : null;
         const patientWarnTimer = setTimeout(() => {
           if (brainSettled || myTurn !== turnSeq || ApolloStore.get().mode !== 'THINKING') return;
-          $('status-pill-text').textContent = 'Still working — waiting patiently for the best answer…';
+          const patTxt = 'Still working — waiting patiently for the best answer…';
+          $('status-pill-text').textContent = patTxt;
+          if (typeof ThinkingAnimEngine !== 'undefined') ThinkingAnimEngine.setCaption(patTxt);
           $('status-pill').classList.add('visible');
         }, 10000);
 
@@ -13843,11 +14201,15 @@
           enterFollowUp: shouldOpenFollowUp(aiResult?.action?.type || 'none', speakText),
           onAudioStart: () => {
             hideThinking();
+            const rdNow = ApolloStore.get().routerDiag || {};
             CardRenderer.show({
               type: 'summary',
               data: {
                 title: query,
                 body: aiResult.display || speakText,
+                speakText,
+                provider: rdNow.lastProvider || '',
+                latencyMs: rdNow.lastLatencyMs || 0,
                 sources: aiResult.sources || [],
                 searchUrl: aiResult.searchUrl || ''
               }
@@ -13865,6 +14227,7 @@
       function showThinking(label, immediate = false) {
         ApolloStore.setMode('THINKING');
         UIMotion.syncTargets();
+        if (typeof ThinkingAnimEngine !== 'undefined') ThinkingAnimEngine.sync('THINKING', label || 'Thinking…');
         clearTimeout(thinkingPillTimer);
         clearTimeout(thinkingPulseTimer);
         $('status-pill-text').textContent = label || 'Thinking…';
@@ -14189,7 +14552,8 @@
         { lane: ['fast'], schema: '{"type":"set_city","city":"City Name"}' },
         { lane: ['fast'], schema: '{"type":"set_theme","tod":"auto|dawn|morning|afternoon|evening|night"}' },
         { lane: ['fast'], schema: '{"type":"set_theme_pack","pack":"braun|flexoki-dark|leica|espresso|daylight-paper"}' },
-        { lane: ['fast'], schema: '{"type":"set_clock_style","style":"flip|minimal|solar|nightstand"}' },
+        { lane: ['fast'], schema: '{"type":"set_clock_style","style":"flip|standby|analog|leica|editorial|nightstand"}' },
+        { lane: ['fast'], schema: '{"type":"set_thinking_style","style":"scramble|escapement|vustrip"}' },
         { lane: ['fast'], schema: '{"type":"set_brightness","level":60}' },
         { lane: ['fast'], schema: '{"type":"teach_rule","trigger":"phrase","value":"reply or command","is_action":false}' },
         { lane: ['mcp', 'study', 'fast'], schema: '{"type":"learn_skill","name":"skill name","steps_text":"steps to follow"}' },
@@ -17403,6 +17767,14 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         } else if (card.type === 'calendar_event') {
           const ev = card.data || { title: 'Event', displayDate: '', timeLabel: 'All Day', recurrence: 'NONE', url: 'https://calendar.google.com' };
           const safeCalUrl = /^https:\/\/calendar\.google\.com\//i.test(String(ev.url || '')) ? ev.url : 'https://calendar.google.com';
+          const statusBadge = ev.syncedToGoogle
+            ? '<span class="cal-saved-badge mono">✓ SAVED TO GOOGLE CALENDAR</span>'
+            : (ev.queuedForSync
+                ? '<span class="cal-queued-badge mono">⏳ QUEUED FOR GOOGLE CALENDAR (OFFLINE)</span>'
+                : `<a class="hw-btn accent" id="btn-cal-open" href="${escHTML(safeCalUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Add to Google Calendar</a>`);
+          const undoBtnHtml = ev.syncedToGoogle
+            ? '<button class="hw-btn danger" id="btn-cal-undo" type="button">Undo / Delete</button>'
+            : '';
           mount.innerHTML = `
             <div class="apollo-card">
               <div class="card-header stagger-item stagger-1">
@@ -17416,11 +17788,20 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
                 ${ev.recurrence && ev.recurrence !== 'NONE' ? `<span class="cal-badge mono">REPEATS ${escHTML(ev.recurrence)}</span>` : ''}
               </div>
               <div class="card-actions stagger-item stagger-3">
-                <a class="hw-btn accent" id="btn-cal-open" href="${escHTML(safeCalUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Add to Google Calendar</a>
+                ${statusBadge}
+                ${undoBtnHtml}
                 <button class="hw-btn" id="btn-cal-local" type="button">Save Local Reminder</button>
               </div>
             </div>`;
-          const localBtn = $('btn-cal-local');
+          const undoBtn = mount.querySelector('#btn-cal-undo');
+          if (undoBtn) undoBtn.onclick = async () => {
+            undoBtn.disabled = true;
+            undoBtn.textContent = 'Removing…';
+            await CalendarFeedService.deleteEvent(ev.id || ev.title);
+            showToast(`Removed "${ev.title}" from Google Calendar`);
+            VoiceEngine.returnToIdle(true);
+          };
+          const localBtn = mount.querySelector('#btn-cal-local');
           if (localBtn) localBtn.onclick = () => {
             st.reminders.unshift({
               id: Date.now(),
@@ -17808,11 +18189,10 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           const d = card.data || { title: 'Apollo', body: '' };
           const validSources = (Array.isArray(d.sources) ? d.sources : []).filter((s) => s && WebSearchService.isSafePublicHttpsUrl(s.url));
           const safeGoogleUrl = d.searchUrl && /^https:\/\/www\.google\.com\/search\?/i.test(String(d.searchUrl)) ? d.searchUrl : '';
-          const sourcesHtml = (validSources.length || safeGoogleUrl) ? `
-            <div class="web-sources-row stagger-item stagger-4">
-              ${validSources.slice(0, 4).map((s, idx) => `<a class="web-source-chip" href="${escHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escHTML(s.title)}</a><button class="hw-btn mono" data-browse-idx="${idx}" type="button">Read Page</button>`).join('')}
-              ${safeGoogleUrl ? `<a class="hw-btn accent" href="${escHTML(safeGoogleUrl)}" target="_blank" rel="noopener noreferrer">Open in Google</a>` : ''}
-            </div>` : '';
+          const stampParts = [];
+          if (d.provider) stampParts.push(String(d.provider).split(/[:/]/)[0].toUpperCase());
+          if (d.latencyMs) stampParts.push(`${(Number(d.latencyMs) / 1000).toFixed(1)}s`);
+          const stampHtml = stampParts.length ? `<span class="ans-stamp mono">${escHTML(stampParts.join(' · '))}</span>` : '';
           // Safe XSS-proof Markdown formatter (headings, **bold**, *italic*, `code`, bullet/step lists, equations)
           const formatInlineMd = (safeEscaped) => safeEscaped
             .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
@@ -17829,21 +18209,33 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
                 }
                 if (/^[-*•]\s+/.test(l)) {
                   const bTxt = l.replace(/^[-*•]\s+/, '');
-                  return `<div class="md-bullet-row">• ${formatInlineMd(escHTML(bTxt))}</div>`;
+                  return `<div class="md-bullet-row"><span class="md-bullet-sq"></span><span>${formatInlineMd(escHTML(bTxt))}</span></div>`;
                 }
                 const isEq = /=|→|⇒|≈/.test(l) && l.length < 110 && !/^\*\*/.test(l);
                 return `<div class="${isEq ? 'study-eq-box mono' : 'study-step-row'}">${formatInlineMd(escHTML(l))}</div>`;
               }).join('')}</div>`
             : `<div class="card-body-text stagger-item stagger-3">${formatInlineMd(escHTML(rawBody))}</div>`;
+          const sourcesChipHtml = (validSources.length || safeGoogleUrl) ? `
+            <div class="web-sources-row">
+              ${validSources.slice(0, 4).map((s, idx) => `<a class="web-source-chip" href="${escHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escHTML(s.title)}</a><button class="ans-util-btn mono" data-browse-idx="${idx}" type="button">Read</button>`).join('')}
+              ${safeGoogleUrl ? `<a class="web-source-chip" href="${escHTML(safeGoogleUrl)}" target="_blank" rel="noopener noreferrer">Google Search</a>` : ''}
+            </div>` : '';
           mount.innerHTML = `
             <div class="apollo-card">
               <div class="card-header stagger-item stagger-1">
-                <div class="card-kicker mono"><span class="dot"></span><span>APOLLO RESPONSE</span></div>
-                <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
+                <div class="card-kicker mono"><span class="dot"></span><span>APOLLO · ANSWER</span>${stampHtml}</div>
+                <button class="hw-btn" id="btn-card-dismiss" type="button">Done</button>
               </div>
-              <div class="card-subtitle stagger-item stagger-2">${escHTML(d.title)}</div>
+              <div class="ans-prompt-echo stagger-item stagger-2">“${escHTML(d.title || '')}”</div>
               ${bodyHtml}
-              ${sourcesHtml}
+              <div class="ans-action-rail stagger-item stagger-4">
+                ${sourcesChipHtml}
+                <div class="ans-util-group">
+                  <button class="ans-util-btn mono" id="btn-card-copy" type="button">Copy</button>
+                  <button class="ans-util-btn mono" id="btn-card-simpler" type="button">Simpler</button>
+                  <button class="ans-util-btn mono" id="btn-card-example" type="button">Example</button>
+                </div>
+              </div>
             </div>`;
           mount.querySelectorAll('[data-browse-idx]').forEach((btn) => {
             btn.onclick = () => {
@@ -17851,6 +18243,21 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
               if (target && target.url) VoiceEngine.runExternalCommand(`Summarize ${target.url}`);
             };
           });
+          const copyBtn = mount.querySelector('#btn-card-copy');
+          if (copyBtn) copyBtn.onclick = async () => {
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(rawBody);
+                showToast('Copied answer to clipboard');
+              } else {
+                showToast('Clipboard unavailable');
+              }
+            } catch (_) { showToast('Clipboard permission denied'); }
+          };
+          const simplerBtn = mount.querySelector('#btn-card-simpler');
+          if (simplerBtn) simplerBtn.onclick = () => VoiceEngine.runExternalCommand(`Explain "${String(d.title || '').slice(0, 120)}" in simpler words`);
+          const exampleBtn = mount.querySelector('#btn-card-example');
+          if (exampleBtn) exampleBtn.onclick = () => VoiceEngine.runExternalCommand(`Give a concrete example for "${String(d.title || '').slice(0, 120)}"`);
         }
 
         const dismissBtn = $('btn-card-dismiss');
@@ -18035,6 +18442,14 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           const curCs = FlipClockRenderer.getClockStyle ? FlipClockRenderer.getClockStyle() : 'flip';
           $('diag-clock-style-grid').querySelectorAll('.diag-chip').forEach((b) => {
             b.classList.toggle('selected', b.dataset.clockStyle === curCs);
+          });
+        }
+
+        // Thinking Animation chips
+        if ($('diag-thinking-style-grid') && typeof ThinkingAnimEngine !== 'undefined') {
+          const curTs = ThinkingAnimEngine.getStyle();
+          $('diag-thinking-style-grid').querySelectorAll('.diag-chip').forEach((b) => {
+            b.classList.toggle('selected', b.dataset.thinkingStyle === curTs);
           });
         }
 
@@ -18434,6 +18849,15 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
             showToast(`Clock personality: ${btn.textContent}`);
           });
         }
+        if ($('diag-thinking-style-grid') && typeof ThinkingAnimEngine !== 'undefined') {
+          $('diag-thinking-style-grid').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-thinking-style]');
+            if (!btn) return;
+            ThinkingAnimEngine.setStyle(btn.dataset.thinkingStyle);
+            syncUI();
+            showToast(`Thinking animation: ${btn.textContent}`);
+          });
+        }
 
         // State Previews
         document.querySelectorAll('[data-preview-state]').forEach((btn) => {
@@ -18454,6 +18878,9 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
                 : 'It is 27 degrees and clear in Ahmedabad.';
               $('status-pill').classList.toggle('visible', target === 'THINKING');
               UIMotion.syncTargets();
+              if (target === 'THINKING' && typeof ThinkingAnimEngine !== 'undefined') {
+                ThinkingAnimEngine.sync('THINKING', 'Checking air quality…');
+              }
             }
           };
         });
@@ -18550,6 +18977,7 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
       safeInit('Privacy', () => PrivacyEngine.init());
       safeInit('Battery', () => BatteryStrip.init());
       safeInit('WakeLock', () => WakeLockManager.init());
+      safeInit('ThinkingAnim', () => ThinkingAnimEngine.sync(ApolloStore.get().mode));
       safeInit('Rail', () => renderWhisperRail());
       safeInit('Glance', () => GlanceRail.refresh());
       try {
