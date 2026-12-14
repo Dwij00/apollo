@@ -693,14 +693,8 @@ const DiagnosticDrawer = (() => {
         syncUI();
         return;
       }
-      const fmtBtn = e.target.closest('[data-clock-format]');
-      if (fmtBtn) {
-        FlipClockRenderer.setClockFormat(fmtBtn.dataset.clockFormat);
-        syncUI();
-        showToast(`Time format: ${fmtBtn.textContent}`);
-        return;
-      }
       if (e.target.closest('#btn-ctrl-seconds')) {
+        e.stopPropagation();
         const nextSec = FlipClockRenderer.getPrecision ? FlipClockRenderer.getPrecision() === 'hm' : true;
         if (FlipClockRenderer.setPrecision) FlipClockRenderer.setPrecision(nextSec ? 'hms' : 'hm');
         CustomLayoutEngine.update('clock.showSeconds', nextSec, true);
@@ -711,11 +705,19 @@ const DiagnosticDrawer = (() => {
         return;
       }
       if (e.target.closest('#btn-ctrl-flaps')) {
+        e.stopPropagation();
         const nextFlaps = FlipClockRenderer.getClockFlaps ? FlipClockRenderer.getClockFlaps() === 'off' : true;
         if (FlipClockRenderer.setClockFlaps) FlipClockRenderer.setClockFlaps(nextFlaps ? 'on' : 'off');
         CustomLayoutEngine.update('clock.showFlaps', nextFlaps, true);
         syncUI();
         showToast(`Fliqlo flaps: ${nextFlaps ? 'Tiles On' : 'Minimal'}`);
+        return;
+      }
+      const fmtBtn = e.target.closest('[data-clock-format]');
+      if (fmtBtn) {
+        FlipClockRenderer.setClockFormat(fmtBtn.dataset.clockFormat);
+        syncUI();
+        showToast(`Time format: ${fmtBtn.textContent}`);
         return;
       }
     });

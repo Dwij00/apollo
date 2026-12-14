@@ -1952,6 +1952,114 @@ const BedsideSleepEngine = (() => {
 
 const PomodoroEngine = (() => {
   let interval = null;
+  let toastTimer = null;
+
+  function playFocusCompleteChime() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = (typeof VoiceEngine !== 'undefined' && VoiceEngine.getAudioCtx) ? VoiceEngine.getAudioCtx() : new AC();
+      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5
+      for (let i = 0; i < notes.length; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + i * 0.14;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.08, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.36);
+      }
+    } catch (_) {}
+  }
+
+  function showFocusCompleteToast(mins) {
+    let toast = $('focus-complete-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'focus-complete-toast';
+      toast.className = 'mono';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = `✓ ${mins}M FOCUS COMPLETE · STREAK UPDATED`;
+    toast.classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('visible');
+    }, 4200);
+  }
+
+  function ensureFocusHorizonBar() {
+    let bar = $('focus-horizon-bar');
+    if (bar) return bar;
+    bar = document.createElement('div');
+    bar.id = 'focus-horizon-bar';
+    bar.innerHTML =
+      '<div class="focus-horizon-head">' +
+        '<span class="focus-horizon-caption mono" id="focus-horizon-caption">FOCUS · 25:00 LEFT</span>' +
+        '<div class="focus-horizon-actions">' +
+          '<button type="button" class="focus-pill-btn" id="focus-rain-btn">🌧 Rain</button>' +
+          '<button type="button" class="focus-pill-btn" id="focus-pause-btn">Pause</button>' +
+          '<button type="button" class="focus-pill-btn" id="focus-end-btn">End</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="focus-horizon-track"><div class="focus-horizon-fill" id="focus-horizon-fill"></div></div>';
+    const svg = $('solar-horizon-svg');
+    if (svg && svg.parentNode) {
+      svg.parentNode.insertBefore(bar, svg.nextSibling);
+    } else {
+      document.body.appendChild(bar);
+    }
+    const rainBtn = $('focus-rain-btn');
+    if (rainBtn) {
+      rainBtn.onclick = () => {
+        if (typeof SoundscapeEngine !== 'undefined') {
+          SoundscapeEngine.toggle('rain');
+          syncFocusHorizonUI();
+        }
+      };
+    }
+    const pauseBtn = $('focus-pause-btn');
+    if (pauseBtn) {
+      pauseBtn.onclick = () => { togglePause(); };
+    }
+    const endBtn = $('focus-end-btn');
+    if (endBtn) {
+      endBtn.onclick = () => { stop(); };
+    }
+    return bar;
+  }
+
+  function syncFocusHorizonUI() {
+    const p = ApolloStore.get().pomodoro;
+    if (!p.active) {
+      document.body.removeAttribute('data-focus-active');
+      return;
+    }
+    document.body.setAttribute('data-focus-active', 'true');
+    ensureFocusHorizonBar();
+    const capEl = $('focus-horizon-caption');
+    const fillEl = $('focus-horizon-fill');
+    const pauseBtn = $('focus-pause-btn');
+    const rainBtn = $('focus-rain-btn');
+    const label = (p.label || 'FOCUS').toUpperCase();
+    const tag = p.phase === 'focus' ? 'FOCUS' : 'BREAK';
+    if (capEl) capEl.textContent = `${tag} · ${label} · ${formatMMSS(p.remainSec)} LEFT`;
+    const totalSec = Math.max(1, Number(p.phase === 'focus' ? p.focusSec : p.breakSec));
+    const elapsedPct = Math.max(0, Math.min(100, ((totalSec - p.remainSec) / totalSec) * 100));
+    if (fillEl) fillEl.style.width = `${elapsedPct.toFixed(1)}%`;
+    if (pauseBtn) pauseBtn.textContent = p.paused ? 'Resume' : 'Pause';
+    if (rainBtn && typeof SoundscapeEngine !== 'undefined') {
+      const activeSc = SoundscapeEngine.getActive();
+      rainBtn.classList.toggle('active', Boolean(activeSc));
+    }
+  }
 
   function start(focusMin = 25, breakMin = 5, totalCycles = 4, label = 'Pomodoro Focus') {
     const p = ApolloStore.get().pomodoro;
@@ -1966,6 +2074,7 @@ const PomodoroEngine = (() => {
     p.paused = false;
     p.label = label;
     syncMiniChip();
+    syncFocusHorizonUI();
     clearInterval(interval);
     interval = setInterval(tick, 1000);
   }
@@ -1991,6 +2100,7 @@ const PomodoroEngine = (() => {
     p.remainSec--;
     syncMiniChip();
     updateRingUI();
+    syncFocusHorizonUI();
     if (p.remainSec <= 0) advancePhase(true);
   }
 
@@ -1998,7 +2108,13 @@ const PomodoroEngine = (() => {
     const st = ApolloStore.get();
     const p = st.pomodoro;
     if (p.phase === 'focus') {
-      if (typeof StudyStats !== 'undefined') StudyStats.recordFocus(Math.round(p.focusSec / 60), p.label);
+      const completedMins = Math.round(p.focusSec / 60);
+      if (typeof StudyStats !== 'undefined') StudyStats.recordFocus(completedMins, p.label);
+      if (typeof SoundscapeEngine !== 'undefined' && SoundscapeEngine.getActive()) {
+        setTimeout(() => { SoundscapeEngine.stop(); syncFocusHorizonUI(); }, 2000);
+      }
+      playFocusCompleteChime();
+      showFocusCompleteToast(completedMins);
       if (p.cycle >= p.totalCycles) {
         stop();
         if (st.activeCard?.type === 'pomodoro') VoiceEngine.returnToIdle(true);
@@ -2008,6 +2124,7 @@ const PomodoroEngine = (() => {
       p.phase = 'break';
       p.remainSec = p.breakSec;
       syncMiniChip();
+      syncFocusHorizonUI();
       if (st.activeCard?.type === 'pomodoro') CardRenderer.render(st.activeCard);
       if (announce) {
         if (st.mode === 'AMBIENT_IDLE') CardRenderer.show({ type: 'pomodoro' });
@@ -2018,6 +2135,7 @@ const PomodoroEngine = (() => {
       p.phase = 'focus';
       p.remainSec = p.focusSec;
       syncMiniChip();
+      syncFocusHorizonUI();
       if (st.activeCard?.type === 'pomodoro') CardRenderer.render(st.activeCard);
       if (announce) {
         if (st.mode === 'AMBIENT_IDLE') CardRenderer.show({ type: 'pomodoro' });
@@ -2030,6 +2148,7 @@ const PomodoroEngine = (() => {
     const p = ApolloStore.get().pomodoro;
     p.paused = !p.paused;
     syncMiniChip();
+    syncFocusHorizonUI();
     return p.paused;
   }
 
@@ -2042,6 +2161,7 @@ const PomodoroEngine = (() => {
     clearInterval(interval);
     interval = null;
     syncMiniChip();
+    syncFocusHorizonUI();
   }
 
   return { start, togglePause, skipPhase, stop };
@@ -3957,4 +4077,227 @@ const MusicModeRenderer = (() => {
 
   return { openAmbient, openWithSong, nudge, setPaused, togglePause, stop };
 })();
+
+/* =========================================================================
+   FEATURE 3: SILENT 1-TAP QUICK PILL BAR (ZERO-VOICE STANDBY BACKUP)
+   ========================================================================= */
+const QuickActionBar = (() => {
+  let hideTimer = null;
+
+  function show() {
+    const bar = $('quick-action-bar');
+    if (!bar) return;
+    bar.classList.add('visible');
+    const rainBtn = $('qa-rain-btn');
+    if (rainBtn && typeof SoundscapeEngine !== 'undefined') {
+      rainBtn.classList.toggle('active', Boolean(SoundscapeEngine.getActive()));
+    }
+    const focusBtn = $('qa-focus-btn');
+    if (focusBtn) {
+      const p = ApolloStore.get().pomodoro;
+      focusBtn.textContent = (p && p.active) ? '+10m Focus' : 'Focus 25m';
+    }
+    resetHideTimer();
+  }
+
+  function hide() {
+    const bar = $('quick-action-bar');
+    if (bar) bar.classList.remove('visible');
+    clearTimeout(hideTimer);
+    hideTimer = null;
+  }
+
+  function resetHideTimer() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, 6000);
+  }
+
+  function init() {
+    const bar = $('quick-action-bar');
+    if (!bar) return;
+
+    document.addEventListener('click', (e) => {
+      if (bar.contains(e.target)) {
+        resetHideTimer();
+        return;
+      }
+      const st = ApolloStore.get();
+      if (st.mode !== 'AMBIENT_IDLE') return;
+      if (e.target.closest('button, a, .card, #one-card-dock, #mini-chips')) return;
+      const inLowerCenter = e.clientY >= window.innerHeight * 0.56 &&
+        e.clientY <= window.innerHeight - 16 &&
+        Math.abs(e.clientX - window.innerWidth / 2) <= window.innerWidth * 0.36;
+      if (inLowerCenter) {
+        if (bar.classList.contains('visible')) hide();
+        else show();
+      }
+    });
+
+    const focusBtn = $('qa-focus-btn');
+    if (focusBtn) {
+      focusBtn.onclick = () => {
+        const p = ApolloStore.get().pomodoro;
+        if (p && p.active) {
+          p.remainSec += 600;
+          p.focusSec += 600;
+        } else {
+          PomodoroEngine.start(25, 5, 4, 'Focus');
+        }
+        hide();
+      };
+    }
+
+    const todayBtn = $('qa-today-btn');
+    if (todayBtn) {
+      todayBtn.onclick = () => {
+        if (typeof CardRenderer !== 'undefined') CardRenderer.show({ type: 'tasks' });
+        hide();
+      };
+    }
+
+    const rainBtn = $('qa-rain-btn');
+    if (rainBtn) {
+      rainBtn.onclick = () => {
+        if (typeof SoundscapeEngine !== 'undefined') {
+          SoundscapeEngine.toggle('rain');
+          rainBtn.classList.toggle('active', Boolean(SoundscapeEngine.getActive()));
+        }
+        resetHideTimer();
+      };
+    }
+
+    const alarmBtn = $('qa-alarm-btn');
+    if (alarmBtn) {
+      alarmBtn.onclick = () => {
+        if (typeof CardRenderer !== 'undefined') CardRenderer.show({ type: 'alarms' });
+        hide();
+      };
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  return { show, hide };
+})();
+
+/* =========================================================================
+   FEATURE 4: 15-SECOND SMART MORNING BRIEF
+   ========================================================================= */
+const SmartMorningBrief = (() => {
+  const LS_KEY = 'apollo_last_brief_date_v1';
+  let autoDismissTimer = null;
+
+  function getTodayKey() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function isMorningWindow() {
+    const d = new Date();
+    const mins = d.getHours() * 60 + d.getMinutes();
+    return mins >= 300 && mins <= 690; // 5:00 AM (300) to 11:30 AM (690)
+  }
+
+  function canTrigger(force = false) {
+    if (!isMorningWindow() && !force) return false;
+    try {
+      if (localStorage.getItem(LS_KEY) === getTodayKey()) return false;
+    } catch (_) {}
+    return true;
+  }
+
+  function dismiss() {
+    clearTimeout(autoDismissTimer);
+    autoDismissTimer = null;
+    const el = $('morning-brief-card');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    if (typeof ApolloInterruptController !== 'undefined') {
+      ApolloInterruptController.interrupt('user');
+    }
+  }
+
+  function buildLines() {
+    const st = ApolloStore.get();
+    const w = st.weather || {};
+    const city = w.city || 'Ahmedabad';
+    const temp = w.tempC != null ? `${Math.round(w.tempC)}°C` : '24°C';
+    const cond = w.condition || 'Clear';
+    const hiLo = (w.highC != null && w.lowC != null) ? `High ${Math.round(w.highC)}° / Low ${Math.round(w.lowC)}°` : 'High 31° / Low 18°';
+    const aqi = w.aqi != null ? `AQI ${w.aqi}${w.aqiLabel ? ` (${w.aqiLabel})` : ''}` : 'AQI 78 (Satisfactory)';
+    const line1 = `${city} · ${temp} ${cond} · ${hiLo} · ${aqi}`;
+
+    const events = Array.isArray(st.calendarEvents) ? st.calendarEvents : [];
+    const nowMs = Date.now();
+    const nextEv = events.find((ev) => ev && (ev.startMs ? ev.startMs >= nowMs : true));
+    const line2 = nextEv
+      ? `${nextEv.title || 'Event'}${nextEv.timeLabel ? ` at ${nextEv.timeLabel}` : ''}`
+      : 'No calendar events scheduled today';
+
+    const tasks = Array.isArray(st.tasks) ? st.tasks : [];
+    const topTask = tasks.find((t) => t && !t.done && !t.completed);
+    const line3 = topTask ? (topTask.title || topTask.text || 'Top focus ready') : 'Ready to plan your day';
+
+    const spokenTemp = w.tempC != null ? `${Math.round(w.tempC)} degrees` : '24 degrees';
+    const spokenAqi = w.aqiLabel ? ` with ${w.aqiLabel.toLowerCase()} air quality` : ' with satisfactory air quality';
+    const spokenEvent = nextEv
+      ? `Your first event is ${nextEv.title || 'scheduled'}${nextEv.timeLabel ? ` at ${nextEv.timeLabel}` : ''}.`
+      : 'You have no calendar events scheduled today.';
+    const spoken = `Good morning. It's ${spokenTemp} and ${cond.toLowerCase()} in ${city}${spokenAqi}. ${spokenEvent}`;
+
+    return { line1, line2, line3, spoken };
+  }
+
+  function trigger(force = false) {
+    if (!canTrigger(force)) return false;
+    try { localStorage.setItem(LS_KEY, getTodayKey()); } catch (_) {}
+
+    const { line1, line2, line3, spoken } = buildLines();
+    let card = $('morning-brief-card');
+    if (card && card.parentNode) card.parentNode.removeChild(card);
+
+    card = document.createElement('div');
+    card.id = 'morning-brief-card';
+    card.style.cssText = 'position:fixed;left:50%;bottom:74px;transform:translateX(-50%);width:min(460px,90vw);padding:14px 16px;border-radius:12px;background:var(--surface-card);border:1px solid var(--hairline-strong);box-shadow:0 12px 32px rgba(0,0,0,0.32);z-index:44;color:var(--ink-primary);';
+    card.innerHTML =
+      '<div class="mono" style="font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:var(--accent);margin-bottom:8px;">MORNING BRIEF</div>' +
+      `<div style="font-size:13px;line-height:1.45;margin-bottom:4px;">${line1}</div>` +
+      `<div style="font-size:13px;line-height:1.45;margin-bottom:4px;color:var(--ink-secondary);">${line2}</div>` +
+      `<div style="font-size:13px;line-height:1.45;margin-bottom:12px;color:var(--ink-secondary);">${line3}</div>` +
+      '<div style="display:flex;align-items:center;justify-content:flex-end;">' +
+        '<button type="button" class="qa-pill mono" id="mb-focus-btn" style="height:30px;padding:0 12px;">Start Focus 25m</button>' +
+        '<button type="button" class="qa-pill mono" id="mb-dismiss-btn" style="height:30px;padding:0 12px;margin-left:8px;">Dismiss</button>' +
+      '</div>';
+    document.body.appendChild(card);
+
+    const focusBtn = $('mb-focus-btn');
+    if (focusBtn) {
+      focusBtn.onclick = () => {
+        dismiss();
+        PomodoroEngine.start(25, 5, 4, 'Morning Focus');
+      };
+    }
+    const dismissBtn = $('mb-dismiss-btn');
+    if (dismissBtn) {
+      dismissBtn.onclick = () => dismiss();
+    }
+
+    clearTimeout(autoDismissTimer);
+    autoDismissTimer = setTimeout(dismiss, 20000);
+
+    if (typeof VoiceEngine !== 'undefined' && VoiceEngine.speak) {
+      VoiceEngine.speak(spoken, { enterFollowUp: false });
+    }
+    return true;
+  }
+
+  return { trigger, dismiss, canTrigger };
+})();
+window.SmartMorningBrief = SmartMorningBrief;
 

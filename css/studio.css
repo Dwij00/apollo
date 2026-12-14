@@ -110,12 +110,15 @@ body[data-singularity-mode="escapement"] .status-pill {
 body[data-singularity-anchor="top-center"] .thinking-stage {
   position: fixed; top: 84px; left: 50%; transform: translate3d(-50%, 0, 0);
 }
+body[data-singularity-anchor="top-center"] #thinking-flap-board,
+body[data-singularity-anchor="top-center"] #thinking-escapement {
+  top: 96px !important;
+}
 body[data-singularity-anchor="dead-center"]:not(.has-active-card) .thinking-stage {
   position: fixed; top: 48%; left: 50%; transform: translate3d(-50%, -50%, 0);
 }
-body[data-singularity-anchor="dead-center"]:not([data-state="AMBIENT_IDLE"]):not(.has-active-card)[data-singularity-mode="core"] .standby-layer,
-body[data-singularity-anchor="dead-center"]:not([data-state="AMBIENT_IDLE"]):not(.has-active-card)[data-singularity-mode="halo"] .standby-layer {
-  opacity: 0.12 !important;
+body[data-singularity-anchor="dead-center"][data-state]:not([data-state="AMBIENT_IDLE"]) .clock-stage {
+  opacity: 0.12;
   transition: opacity 0.25s ease;
 }
 body[data-singularity-anchor="dead-center"].has-active-card .thinking-stage {
@@ -381,6 +384,204 @@ body[data-state="FOLLOW_UP"] #assistant-light-ribbon {
 @keyframes ribbonBreathe {
   0%, 100% { opacity: 0.65; }
   50% { opacity: 1; }
+}
+
+/* 6-Second Conversational Follow-Up Micro-Pill (Chrome 80 safe) */
+#follow-up-pill {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  align-items: stretch;
+  margin: 10px auto 0;
+  padding: 6px 12px 0;
+  width: 240px;
+  border-radius: 10px;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+  z-index: 25;
+}
+body[data-state="FOLLOW_UP"] #follow-up-pill {
+  display: flex;
+}
+.follow-up-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+.follow-up-dismiss {
+  background: transparent;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  color: var(--ink-primary);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+.follow-up-bar-track {
+  width: 100%;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.follow-up-bar-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(1);
+  transition: transform 6s linear;
+}
+.follow-up-bar-fill.shrinking {
+  transform: scaleX(0);
+}
+
+/* Feature 2: Visual Focus & Study Session Mode (Chrome 80 safe) */
+body[data-focus-active="true"] #solar-horizon-svg {
+  display: none;
+}
+body[data-focus-active="true"] #ambient-weather,
+body[data-focus-active="true"] #today-focus-card,
+body[data-focus-active="true"] .ambient-weather,
+body[data-focus-active="true"] .today-focus {
+  opacity: 0.25;
+  transition: opacity 0.4s ease;
+}
+#focus-horizon-bar {
+  display: none;
+  flex-direction: column;
+  width: var(--horizon-w, 320px);
+  margin: 6px auto 0;
+}
+body[data-focus-active="true"] #focus-horizon-bar {
+  display: flex;
+}
+.focus-horizon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.focus-horizon-caption {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.focus-horizon-actions {
+  display: flex;
+  align-items: center;
+}
+.focus-horizon-actions > * + * {
+  margin-left: 6px;
+}
+.focus-pill-btn {
+  background: var(--surface-card);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  color: var(--ink-primary);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+.focus-pill-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.focus-horizon-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+body.daylight-paper .focus-horizon-track {
+  background: rgba(0, 0, 0, 0.12);
+}
+.focus-horizon-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.6s linear;
+}
+#focus-complete-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 72px;
+  transform: translate(-50%, 10px);
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink-primary);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 45;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+#focus-complete-toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Feature 3: Silent Tap-to-Reveal Quick Pill Bar (Chrome 80 safe) */
+#quick-action-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translate(-50%, 10px);
+  display: flex;
+  align-items: center;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 42;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+#quick-action-bar.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+#quick-action-bar > button + button {
+  margin-left: 8px;
+}
+.qa-pill {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink-primary);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.qa-pill.active {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* =========================================================================

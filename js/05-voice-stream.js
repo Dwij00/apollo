@@ -1610,10 +1610,80 @@ const VoiceEngine = (() => {
   }
 
   /* -----------------------------------------------------------------------
-     CONTINUOUS 10-SECOND FOLLOW-UP LISTENING WINDOW
+     CONTINUOUS 6-SECOND FOLLOW-UP LISTENING WINDOW
      ----------------------------------------------------------------------- */
+  function playFollowUpChime() {
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25]; // Soft two-note C5 -> E5, 180ms total
+      for (let i = 0; i < notes.length; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + i * 0.09;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.06, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.09);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.095);
+      }
+    } catch (_) {}
+  }
+
+  function ensureFollowUpPill() {
+    let pill = document.getElementById('follow-up-pill');
+    if (pill) return pill;
+    pill = document.createElement('div');
+    pill.id = 'follow-up-pill';
+    pill.innerHTML =
+      '<div class="follow-up-row">' +
+      '<span>FOLLOW-UP · LISTENING (6s)</span>' +
+      '<button type="button" class="follow-up-dismiss">Dismiss</button>' +
+      '</div>' +
+      '<div class="follow-up-bar-track"><div class="follow-up-bar-fill"></div></div>';
+    const dismissBtn = pill.querySelector('.follow-up-dismiss');
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        returnToIdle(false);
+      });
+    }
+    const anchor = document.getElementById('singularity-wrap') || document.getElementById('transcript-line')?.parentNode || document.body;
+    anchor.appendChild(pill);
+    return pill;
+  }
+
+  function showFollowUpPill(durationMs) {
+    const pill = ensureFollowUpPill();
+    const fill = pill.querySelector('.follow-up-bar-fill');
+    if (fill) {
+      fill.style.transition = 'none';
+      fill.classList.remove('shrinking');
+      void fill.offsetWidth;
+      fill.style.transition = 'transform ' + ((durationMs || 6000) / 1000) + 's linear';
+      fill.classList.add('shrinking');
+    }
+  }
+
+  function hideFollowUpPill() {
+    const pill = document.getElementById('follow-up-pill');
+    if (!pill) return;
+    const fill = pill.querySelector('.follow-up-bar-fill');
+    if (fill) {
+      fill.style.transition = 'none';
+      fill.classList.remove('shrinking');
+    }
+  }
+
   function clearFollowUpTimer() {
     if (followUpTimer) { clearTimeout(followUpTimer); followUpTimer = null; }
+    hideFollowUpPill();
   }
 
   let conversationHistory = [];
@@ -1655,16 +1725,18 @@ const VoiceEngine = (() => {
     lastInterimText = '';
     if (!isSecondPass) askedAnythingElse = false;
     if (ApolloStore.get().isMuted) {
-      followUpTimer = setTimeout(() => returnToIdle(false), 5000);
+      followUpTimer = setTimeout(() => returnToIdle(false), 6000);
       return;
     }
+    const silenceMs = 6000;
     ApolloStore.setMode('FOLLOW_UP');
     commandCaptureActive = true;
     $('transcript-line').classList.add('muted-hint');
-    $('transcript-line').textContent = isSecondPass ? 'Anything else, master?' : 'Listening for follow-up…';
+    $('transcript-line').textContent = 'Listening for follow-up…';
+    playFollowUpChime();
+    showFollowUpPill(silenceMs);
     UIMotion.syncTargets();
 
-    const silenceMs = isSecondPass ? 6000 : 5000;
     const waitMs = Math.max(0, ttsCooldownUntil - Date.now());
     if (useRecorderFallback) {
       setTimeout(() => {
@@ -1682,7 +1754,9 @@ const VoiceEngine = (() => {
         }
       }, Math.max(120, waitMs));
       followUpTimer = setTimeout(() => {
-        handleFollowUpSilence();
+        if (ApolloStore.get().mode === 'FOLLOW_UP') {
+          returnToIdle(false);
+        }
       }, silenceMs + waitMs);
     }
   }
@@ -1992,6 +2066,9 @@ const VoiceEngine = (() => {
     }
     ApolloStore.setMode('SPEAKING');
     UIMotion.syncTargets();
+    if (typeof SmartMorningBrief !== 'undefined' && SmartMorningBrief.trigger(false)) {
+      return;
+    }
     await speak('I am awake, master.', { enterFollowUp: true });
   }
 

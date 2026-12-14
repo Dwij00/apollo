@@ -154,6 +154,9 @@ body[data-theme="daylight-paper"][data-clock-style="editorial"] .flip-half,
 body[data-theme="daylight-paper"][data-clock-style="analog"] .flip-half { color: #100F0F !important; }
 body[data-theme="daylight-paper"] .flip-card { box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 10px 24px rgba(16, 15, 15, 0.16); }
 /* Daylight Paper High-Contrast Overrides */
+.weather-widget {
+  transition: none !important;
+}
 body[data-theme="daylight-paper"] .weather-widget {
   background: var(--surface-card) !important;
   color: var(--ink-primary) !important;
