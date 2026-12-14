@@ -1,7 +1,7 @@
 /* Apollo v4.0 — Cache-First Service Worker (Instant Offline Desk Boot) */
 'use strict';
 
-var CACHE_NAME = 'apollo-shell-v4-2';
+var CACHE_NAME = 'apollo-shell-v4.2';
 var SHELL_ASSETS = [
   './',
   './index.html',
@@ -67,7 +67,8 @@ self.addEventListener('fetch', function (event) {
   if (url.pathname.indexOf('/api/') !== -1) return;
 
   var isNavigation = req.mode === 'navigate' || url.pathname === '/' || /\/index\.html$/.test(url.pathname);
-  if (isNavigation) {
+  var isShellCode = /\/(js|css)\//.test(url.pathname);
+  if (isNavigation || isShellCode) {
     event.respondWith(
       fetch(req).then(function (networkRes) {
         if (networkRes && networkRes.ok && networkRes.type === 'basic') {
@@ -78,7 +79,9 @@ self.addEventListener('fetch', function (event) {
       }).catch(function () {
         return caches.open(CACHE_NAME).then(function (cache) {
           return cache.match(req).then(function (c) {
-            return c || cache.match('./index.html') || cache.match('./');
+            if (c) return c;
+            if (isNavigation) return cache.match('./index.html') || cache.match('./');
+            return cache.match(url.pathname).then(function (p) { return p || Response.error(); });
           });
         });
       })
