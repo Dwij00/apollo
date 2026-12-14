@@ -7,151 +7,152 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 
   <style>
     /* =========================================================================
-       1. IPS LCD CIRCADIAN DESIGN SYSTEM (5 TIME-OF-DAY THEMES, 2s CROSSFADE)
+       1. TACTILE SWISS INSTRUMENT PALETTE SYSTEM (betterUI.md)
+       Zero purple. Zero neon cyan. Zero ambient glow. Neutral structural borders.
        ========================================================================= */
     :root {
-      --bg-base: #0B0D10;
-      --bg-vignette-center: #12151B;
-      --bg-vignette-edge: #08090C;
-      --flap-top-a: #191C22;
-      --flap-top-b: #14171C;
-      --flap-bot-a: #15181D;
-      --flap-bot-b: #101317;
-      --flap-slit: #07080A;
-      --flap-pin: rgba(236, 234, 228, 0.11);
-      --surface-card: #12151A;
-      --surface-elevated: #181C22;
-      --hairline: rgba(255, 255, 255, 0.08);
-      --hairline-strong: rgba(255, 255, 255, 0.15);
-      --highlight-top: rgba(255, 255, 255, 0.06);
-      --ink-primary: #ECEAE4;
-      --ink-secondary: #8A8E98;
-      --ink-whisper: #7B818E;
-      --tod-accent: #64D2FF;
-      --tod-accent-rgb: 100, 210, 255;
+      --bg-base: #121211;
+      --bg-vignette-center: #161614;
+      --bg-vignette-edge: #0D0D0C;
+      --flap-top-a: #21211E;
+      --flap-top-b: #1C1C19;
+      --flap-bot-a: #1A1A17;
+      --flap-bot-b: #151513;
+      --flap-slit: #0A0A09;
+      --flap-pin: rgba(238, 236, 230, 0.13);
+      --surface-card: #1A1A18;
+      --surface-elevated: #232320;
+      --hairline: rgba(238, 236, 230, 0.08);
+      --hairline-strong: rgba(238, 236, 230, 0.17);
+      --highlight-top: rgba(255, 255, 255, 0.05);
+      --ink-primary: #EEECE6;
+      --ink-secondary: #9A9890;
+      --ink-whisper: #6B6A64;
+      --tod-accent: #C89B54;
+      --tod-accent-rgb: 200, 155, 84;
+      --tod-glow: transparent;
       --accent: var(--tod-accent);
       --accent-rgb: var(--tod-accent-rgb);
-      --radius-card: 18px;
-      --radius-pill: 999px;
-      --radius-btn: 13px;
-      --theme-xfade: 2s ease;
-      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --radius-card: 10px;
+      --radius-pill: 6px;
+      --radius-btn: 6px;
+      --radius-tag: 3px;
+      --theme-xfade: 1.6s ease;
+      --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
     body[data-tod="dawn"] {
-      --bg-base: #12101C; --bg-vignette-center: #211A2E; --bg-vignette-edge: #0B0A12;
-      --flap-top-a: #241F33; --flap-top-b: #1B1727; --flap-bot-a: #1E192A; --flap-bot-b: #161220;
-      --flap-slit: #09070F; --flap-pin: rgba(250, 223, 208, 0.18);
-      --surface-card: #1B1729; --surface-elevated: #262038;
-      --hairline: rgba(240, 168, 130, 0.12); --hairline-strong: rgba(240, 168, 130, 0.24);
-      --ink-primary: #FADFD0; --ink-secondary: #C2A8AA; --ink-whisper: #9A8490;
-      --tod-accent: #F0A882; --tod-accent-rgb: 240, 168, 130;
-      --tod-glow: rgba(240, 148, 118, 0.16);
+      --bg-base: #141210; --bg-vignette-center: #1A1714; --bg-vignette-edge: #0F0D0B;
+      --flap-top-a: #23201D; --flap-top-b: #1E1B18; --flap-bot-a: #1C1916; --flap-bot-b: #171512;
+      --flap-slit: #0A0908; --flap-pin: rgba(235, 228, 218, 0.14);
+      --surface-card: #1C1917; --surface-elevated: #25211E;
+      --hairline: rgba(235, 228, 218, 0.08); --hairline-strong: rgba(235, 228, 218, 0.16);
+      --ink-primary: #EFECE6; --ink-secondary: #A39B91; --ink-whisper: #736C64;
+      --tod-accent: #D96B43; --tod-accent-rgb: 217, 107, 67;
+      --tod-glow: transparent;
     }
 
     body[data-tod="morning"] {
-      --bg-base: #0D1520; --bg-vignette-center: #182536; --bg-vignette-edge: #090E16;
-      --flap-top-a: #1E2939; --flap-top-b: #17202E; --flap-bot-a: #1A2433; --flap-bot-b: #131B26;
-      --flap-slit: #070B11; --flap-pin: rgba(124, 200, 255, 0.2);
-      --surface-card: #152030; --surface-elevated: #1E2D42;
-      --hairline: rgba(124, 200, 255, 0.12); --hairline-strong: rgba(124, 200, 255, 0.24);
-      --ink-primary: #F7F6F0; --ink-secondary: #A2B8D2; --ink-whisper: #8398B0;
-      --tod-accent: #7CC8FF; --tod-accent-rgb: 124, 200, 255;
-      --tod-glow: rgba(110, 192, 255, 0.15);
+      --bg-base: #111211; --bg-vignette-center: #151715; --bg-vignette-edge: #0C0D0C;
+      --flap-top-a: #20221F; --flap-top-b: #1B1D1A; --flap-bot-a: #191B18; --flap-bot-b: #141614;
+      --flap-slit: #090A09; --flap-pin: rgba(240, 238, 232, 0.14);
+      --surface-card: #181917; --surface-elevated: #212320;
+      --hairline: rgba(240, 238, 232, 0.08); --hairline-strong: rgba(240, 238, 232, 0.16);
+      --ink-primary: #F2F0EA; --ink-secondary: #9E9E96; --ink-whisper: #6E6F68;
+      --tod-accent: #E05A2B; --tod-accent-rgb: 224, 90, 43;
+      --tod-glow: transparent;
+    }
+
+    body[data-tod="morning"][data-daylight="paper"],
+    body[data-tod="afternoon"][data-daylight="paper"] {
+      --bg-base: #E6E3DA; --bg-vignette-center: #ECEAE2; --bg-vignette-edge: #DCD8CE;
+      --flap-top-a: #22211F; --flap-top-b: #1C1B19; --flap-bot-a: #1A1917; --flap-bot-b: #141312;
+      --flap-slit: #0A0A09; --flap-pin: rgba(242, 240, 234, 0.16);
+      --surface-card: #EFECE5; --surface-elevated: #F7F5F0;
+      --hairline: rgba(24, 23, 20, 0.11); --hairline-strong: rgba(24, 23, 20, 0.22);
+      --highlight-top: rgba(255, 255, 255, 0.55);
+      --ink-primary: #181715; --ink-secondary: #5A5750; --ink-whisper: #848078;
+      --tod-accent: #D64B1F; --tod-accent-rgb: 214, 75, 31;
+      --tod-glow: transparent;
     }
 
     body[data-tod="afternoon"] {
-      --bg-base: #0B0E13; --bg-vignette-center: #141922; --bg-vignette-edge: #08090C;
-      --flap-top-a: #1A1F28; --flap-top-b: #151921; --flap-bot-a: #161B23; --flap-bot-b: #11151B;
-      --flap-slit: #07080A; --flap-pin: rgba(236, 234, 228, 0.14);
-      --surface-card: #131820; --surface-elevated: #1C232E;
-      --hairline: rgba(255, 255, 255, 0.10); --hairline-strong: rgba(255, 255, 255, 0.18);
-      --ink-primary: #ECEAE4; --ink-secondary: #9CA3B0; --ink-whisper: #828895;
-      --tod-accent: #68D4FF; --tod-accent-rgb: 104, 212, 255;
-      --tod-glow: rgba(104, 212, 255, 0.10);
+      --bg-base: #121211; --bg-vignette-center: #161614; --bg-vignette-edge: #0D0D0C;
+      --flap-top-a: #21211E; --flap-top-b: #1C1C19; --flap-bot-a: #1A1A17; --flap-bot-b: #151513;
+      --flap-slit: #0A0A09; --flap-pin: rgba(238, 236, 230, 0.13);
+      --surface-card: #1A1A18; --surface-elevated: #232320;
+      --hairline: rgba(238, 236, 230, 0.08); --hairline-strong: rgba(238, 236, 230, 0.16);
+      --ink-primary: #EEECE6; --ink-secondary: #9A9890; --ink-whisper: #6B6A64;
+      --tod-accent: #C89B54; --tod-accent-rgb: 200, 155, 84;
+      --tod-glow: transparent;
     }
 
     body[data-tod="evening"] {
-      --bg-base: #140F0B; --bg-vignette-center: #241B12; --bg-vignette-edge: #0B0806;
-      --flap-top-a: #261E16; --flap-top-b: #1D1711; --flap-bot-a: #201912; --flap-bot-b: #17120D;
-      --flap-slit: #080604; --flap-pin: rgba(245, 223, 184, 0.18);
-      --surface-card: #1E1711; --surface-elevated: #2B2118;
-      --hairline: rgba(232, 176, 89, 0.12); --hairline-strong: rgba(232, 176, 89, 0.25);
-      --ink-primary: #F5DFB8; --ink-secondary: #C0A88A; --ink-whisper: #9F886E;
-      --tod-accent: #E8B059; --tod-accent-rgb: 232, 176, 89;
-      --tod-glow: rgba(232, 166, 72, 0.16);
+      --bg-base: #13100D; --bg-vignette-center: #191511; --bg-vignette-edge: #0D0B09;
+      --flap-top-a: #241E19; --flap-top-b: #1E1915; --flap-bot-a: #1C1713; --flap-bot-b: #16120F;
+      --flap-slit: #080605; --flap-pin: rgba(242, 224, 196, 0.15);
+      --surface-card: #1C1814; --surface-elevated: #26201B;
+      --hairline: rgba(242, 224, 196, 0.08); --hairline-strong: rgba(242, 224, 196, 0.17);
+      --ink-primary: #F0DEC2; --ink-secondary: #A6957E; --ink-whisper: #756756;
+      --tod-accent: #D69645; --tod-accent-rgb: 214, 150, 69;
+      --tod-glow: transparent;
     }
 
     body[data-tod="night"] {
-      --bg-base: #050404; --bg-vignette-center: #100B0A; --bg-vignette-edge: #030202;
-      --flap-top-a: #140E0D; --flap-top-b: #0F0B0A; --flap-bot-a: #110C0B; --flap-bot-b: #0B0807;
-      --flap-slit: #040303; --flap-pin: rgba(199, 139, 86, 0.16);
-      --surface-card: #0E0A09; --surface-elevated: #18110F;
-      --hairline: rgba(199, 139, 86, 0.12); --hairline-strong: rgba(199, 139, 86, 0.24);
-      --ink-primary: #CF9560; --ink-secondary: #A67E58; --ink-whisper: #836044;
-      --tod-accent: #B84B32; --tod-accent-rgb: 184, 75, 50;
-      --tod-glow: rgba(184, 75, 50, 0.11);
+      --bg-base: #070504; --bg-vignette-center: #0C0907; --bg-vignette-edge: #040302;
+      --flap-top-a: #15100E; --flap-top-b: #110D0B; --flap-bot-a: #100C0A; --flap-bot-b: #0C0908;
+      --flap-slit: #030202; --flap-pin: rgba(196, 134, 88, 0.14);
+      --surface-card: #100C0A; --surface-elevated: #18120F;
+      --hairline: rgba(196, 134, 88, 0.09); --hairline-strong: rgba(196, 134, 88, 0.18);
+      --ink-primary: #C88C5A; --ink-secondary: #8C6444; --ink-whisper: #5E422D;
+      --tod-accent: #C24338; --tod-accent-rgb: 194, 67, 56;
+      --tod-glow: transparent;
     }
 
-    /* Integrated Material You State Accents per Theme */
-    body[data-tod="dawn"][data-state="LISTENING"],
-    body[data-tod="dawn"][data-state="FOLLOW_UP"]  { --accent: #9CC7FF; --accent-rgb: 156, 199, 255; }
-    body[data-tod="dawn"][data-state="SPEAKING"]   { --accent: #F4B692; --accent-rgb: 244, 182, 146; }
-
-    body[data-tod="morning"][data-state="LISTENING"],
-    body[data-tod="morning"][data-state="FOLLOW_UP"] { --accent: #7CC8FF; --accent-rgb: 124, 200, 255; }
-    body[data-tod="morning"][data-state="SPEAKING"]  { --accent: #E9DFC8; --accent-rgb: 233, 223, 200; }
-
-    body[data-tod="afternoon"][data-state="LISTENING"],
-    body[data-tod="afternoon"][data-state="FOLLOW_UP"] { --accent: #68D4FF; --accent-rgb: 104, 212, 255; }
-    body[data-tod="afternoon"][data-state="SPEAKING"]  { --accent: #E3C082; --accent-rgb: 227, 192, 130; }
-
-    body[data-tod="evening"][data-state="LISTENING"],
-    body[data-tod="evening"][data-state="FOLLOW_UP"] { --accent: #8DB7D4; --accent-rgb: 141, 183, 212; }
-    body[data-tod="evening"][data-state="SPEAKING"]  { --accent: #E8B059; --accent-rgb: 232, 176, 89; }
-
-    body[data-state="THINKING"]   { --accent: #E5A94C; --accent-rgb: 229, 169, 76; }
+    /* Braun / Industrial Semantic State Accents (zero neon cyan / violet) */
+    body[data-state="LISTENING"],
+    body[data-state="FOLLOW_UP"]  { --accent: #E05A2B; --accent-rgb: 224, 90, 43; }
+    body[data-state="SPEAKING"]   { --accent: var(--tod-accent); --accent-rgb: var(--tod-accent-rgb); }
+    body[data-state="THINKING"]   { --accent: #D69645; --accent-rgb: 214, 150, 69; }
     body[data-state="MUSIC_MODE"] { --accent: var(--tod-accent); --accent-rgb: var(--tod-accent-rgb); }
-    body[data-state="ALERT"]      { --accent: #E05A47; --accent-rgb: 224, 90, 71; }
-
+    body[data-state="ALERT"]      { --accent: #C24338; --accent-rgb: 194, 67, 56; }
     body[data-tod="night"][data-state="LISTENING"],
     body[data-tod="night"][data-state="THINKING"],
-    body[data-tod="night"][data-state="FOLLOW_UP"] { --accent: #B84B32; --accent-rgb: 184, 75, 50; }
+    body[data-tod="night"][data-state="FOLLOW_UP"] { --accent: #C24338; --accent-rgb: 194, 67, 56; }
     body[data-tod="night"][data-state="SPEAKING"],
-    body[data-tod="night"][data-state="MUSIC_MODE"] { --accent: #C98A4B; --accent-rgb: 201, 138, 75; }
+    body[data-tod="night"][data-state="MUSIC_MODE"] { --accent: #C88C5A; --accent-rgb: 200, 140, 90; }
 
     /* True Night Eye-Comfort (10:30 PM - 7:00 AM): eliminates harsh blue/white glare everywhere */
     body[data-night-comfort="true"] {
-      --ink-primary: #CF9560;
-      --ink-secondary: #A67E58;
-      --ink-whisper: #836044;
-      --highlight-top: rgba(207, 149, 96, 0.05);
+      --ink-primary: #C88C5A;
+      --ink-secondary: #8C6444;
+      --ink-whisper: #5E422D;
+      --highlight-top: rgba(200, 140, 90, 0.05);
     }
     body[data-night-comfort="true"] #toast-pill,
-    body[data-night-comfort="true"] .tts-status-line { color: #CF9560; }
+    body[data-night-comfort="true"] .tts-status-line { color: #C88C5A; }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
 
     html, body {
       width: 100vw; height: 100vh; overflow: hidden;
       background-color: var(--bg-base); color: var(--ink-primary);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       -webkit-font-smoothing: antialiased;
       transition: background-color var(--theme-xfade), color var(--theme-xfade);
     }
 
     #studio-backdrop {
       position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none;
-      background: radial-gradient(ellipse 76% 70% at 50% 48%, var(--bg-vignette-center) 0%, var(--bg-base) 58%, var(--bg-vignette-edge) 100%);
+      background: var(--bg-base);
     }
     #tod-ambient-glow {
-      position: fixed; top: -10%; right: -10%; bottom: -10%; left: -10%; z-index: 1; pointer-events: none;
-      background: radial-gradient(ellipse 68% 46% at var(--sun-x, 50%) var(--sun-y, 0%), var(--tod-glow, rgba(100,210,255,0.09)) 0%, transparent 72%);
-      transition: opacity 1.8s ease;
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; pointer-events: none;
+      background: transparent; opacity: 0;
     }
     #living-sky-canvas {
       position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100vw; height: 100vh; z-index: 2;
@@ -198,10 +199,10 @@
     .alarm-days-row { display: flex; align-items: center; flex-wrap: wrap; margin-top: 6px; }
     .alarm-days-row > * { margin: 5px 6px 0 0; }
     .alarm-day-chip {
-      min-height: 36px; padding: 0 11px; border-radius: 999px;
-      border: 1px solid var(--hairline); background: rgba(255,255,255,0.04);
+      min-height: 36px; padding: 0 11px; border-radius: var(--radius-tag);
+      border: 1px solid var(--hairline); background: var(--surface-card);
       color: var(--ink-secondary); font-size: 11.5px; letter-spacing: 0.08em; cursor: pointer;
-      transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+      transition: transform 0.14s var(--ease-out), border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
     }
     .alarm-day-chip:active { transform: scale(0.94); }
     .alarm-day-chip.on {
@@ -240,10 +241,10 @@
       transition: transform 0.16s ease, border-color 0.2s ease;
     }
     .alarm-snooze-hero:active { transform: scale(0.985); }
-    .alarm-time-big { font-family: 'Barlow Condensed', 'Inter', sans-serif; font-size: 32px; font-weight: 500; line-height: 1; color: var(--ink-primary); }
+    .alarm-time-big { font-family: 'Barlow Condensed', 'IBM Plex Sans', sans-serif; font-size: 32px; font-weight: 500; line-height: 1; color: var(--ink-primary); }
     .alarm-toggle-pill {
-      min-width: 72px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--hairline-strong);
-      background: rgba(255,255,255,0.05); color: var(--ink-secondary); font-size: 13px; font-weight: 600;
+      min-width: 72px; min-height: 44px; padding: 0 12px; border-radius: var(--radius-btn); border: 1px solid var(--hairline-strong);
+      background: var(--surface-card); color: var(--ink-secondary); font-size: 13px; font-weight: 600;
       letter-spacing: 0.08em; cursor: pointer;
     }
     .alarm-toggle-pill.on {
@@ -258,12 +259,34 @@
     }
 
     .tabular { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
-    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+    .mono { font-family: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 
     #singularity-canvas {
       position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100vw; height: 100vh; z-index: 5;
-      pointer-events: none; opacity: 0; will-change: transform, opacity;
+      pointer-events: none; opacity: 0; will-change: transform, opacity; display: none;
     }
+    body[data-viz="orb"] #singularity-canvas { display: block; }
+
+    /* Hardware Acoustic Strip (Default 24-Bar OP-1 / Braun Telemetry Meter) */
+    .acoustic-strip {
+      display: flex; align-items: center; justify-content: center; height: 28px;
+      padding: 0 12px; opacity: 0; transition: opacity 0.18s var(--ease-out);
+    }
+    body[data-viz="orb"] .acoustic-strip { display: none; }
+    body[data-state="LISTENING"] .acoustic-strip,
+    body[data-state="THINKING"] .acoustic-strip,
+    body[data-state="SPEAKING"] .acoustic-strip,
+    body[data-state="FOLLOW_UP"] .acoustic-strip { opacity: 1; }
+    .ac-bar {
+      width: 3px; height: 4px; border-radius: 2px; margin-right: 4px;
+      background: rgba(242, 240, 234, 0.14); transform-origin: center;
+      transition: height 0.07s linear, background-color 0.15s ease, opacity 0.12s ease;
+    }
+    body[data-daylight="paper"] .ac-bar { background: rgba(24, 23, 20, 0.16); }
+    .ac-bar:last-child { margin-right: 0; }
+    .ac-bar.lit-orange { background: #E05A2B; }
+    .ac-bar.lit-amber { background: #D69645; }
+    .ac-bar.lit-chalk { background: var(--ink-primary); }
 
     /* =========================================================================
        2. STANDBY STAGE — 14% TOP / 68% FLIP CLOCK / 18% WHISPER RAIL
@@ -301,18 +324,17 @@
     }
     .presence-status > * + * { margin-left: 8px; }
     .presence-dot {
-      width: 6.5px; height: 6.5px; border-radius: 50%;
+      width: 6px; height: 6px; border-radius: 50%;
       background: var(--tod-accent); opacity: 0.65;
-      animation: calmDotBreathe 4.6s ease-in-out infinite;
     }
-    .presence-dot.muted { background: var(--ink-whisper); opacity: 0.38; animation: none; }
-    .presence-dot.live { background: #5EC28A; opacity: 0.95; box-shadow: 0 0 8px rgba(94, 194, 138, 0.65); }
-    .presence-dot.needs-tap { background: #F4A261; opacity: 0.95; box-shadow: 0 0 8px rgba(244, 162, 97, 0.65); }
-    .presence-status.is-needs-tap { color: #F4A261; opacity: 0.92; }
-    .presence-status.is-live { color: rgba(164, 232, 192, 0.85); }
+    .presence-dot.muted { background: var(--ink-whisper); opacity: 0.38; }
+    .presence-dot.live { background: #5E9B76; opacity: 0.95; }
+    .presence-dot.needs-tap { background: #C8923E; opacity: 0.95; }
+    .presence-status.is-needs-tap { color: #C8923E; opacity: 0.95; }
+    .presence-status.is-live { color: #5E9B76; }
     .ctrl-row { display: flex; align-items: center; flex-wrap: wrap; margin-top: 8px; }
     .ctrl-row > * + * { margin-left: 8px; }
-    @keyframes calmDotBreathe { 0%, 100% { transform: scale(0.86); opacity: 0.34; } 50% { transform: scale(1.18); opacity: 0.88; } }
+    @keyframes calmDotBreathe { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.92; } }
 
     /* StandBy / Braun-inspired Live Activity Desk Widgets (top-center of Standby Clock) */
     .live-activity-dock {
@@ -321,7 +343,7 @@
     }
     .live-activity-dock > .live-widget + .live-widget { margin-left: 12px; }
     .live-activity-dock.compact > .live-widget + .live-widget { margin-left: 6px; }
-    .live-activity-dock.compact .live-widget { height: 60px; padding: 0 9px 0 8px; border-radius: 16px; }
+    .live-activity-dock.compact .live-widget { height: 58px; padding: 0 9px 0 8px; border-radius: 8px; }
     .live-activity-dock.compact .live-widget > * + * { margin-left: 7px; }
     .live-activity-dock.compact .lw-ring-wrap,
     .live-activity-dock.compact .lw-ring-svg { width: 34px; height: 34px; }
@@ -332,133 +354,133 @@
     .live-activity-dock.compact .lw-ctrl-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 13px; }
 
     .live-widget {
-      display: none; align-items: center; height: 68px; padding: 0 14px 0 12px;
-      border-radius: 20px; background: var(--surface-card);
-      border: 1.5px solid rgba(var(--tod-accent-rgb), 0.34);
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: none; align-items: center; height: 64px; padding: 0 12px 0 10px;
+      border-radius: 10px; background: var(--surface-card);
+      border: 1px solid var(--hairline-strong);
       color: var(--ink-primary); cursor: pointer;
-      transition: transform 0.22s var(--ease-out), border-color 0.25s ease;
+      transition: transform 0.16s var(--ease-out), border-color 0.2s ease;
     }
-    .live-widget.visible { display: inline-flex; animation: liveWidgetIn 0.35s var(--ease-out) both; }
-    .live-widget:active { transform: scale(0.97); }
+    .live-widget.visible { display: inline-flex; animation: liveWidgetIn 0.22s var(--ease-out) both; }
+    .live-widget:active { transform: scale(0.98); }
     .live-widget > * + * { margin-left: 12px; }
-    @keyframes liveWidgetIn { from { opacity: 0; transform: translateY(-8px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes liveWidgetIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 
-    .live-widget.kind-pomo { border-color: rgba(244, 162, 97, 0.48); }
-    .live-widget.kind-timer { border-color: rgba(100, 210, 255, 0.48); }
-    .live-widget.kind-sw { border-color: rgba(94, 194, 138, 0.48); }
-    .live-widget.paused { opacity: 0.78; }
+    .live-widget.kind-pomo { border-color: rgba(224, 90, 43, 0.48); }
+    .live-widget.kind-timer { border-color: rgba(200, 155, 84, 0.48); }
+    .live-widget.kind-sw { border-color: rgba(94, 155, 118, 0.48); }
+    .live-widget.paused { opacity: 0.75; }
 
-    .lw-ring-wrap { position: relative; width: 44px; height: 44px; flex-shrink: 0; }
-    .lw-ring-svg { width: 44px; height: 44px; transform: rotate(-90deg); display: block; }
-    .lw-ring-track { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 3.4; }
+    .lw-ring-wrap { position: relative; width: 42px; height: 42px; flex-shrink: 0; }
+    .lw-ring-svg { width: 42px; height: 42px; transform: rotate(-90deg); display: block; }
+    .lw-ring-track { fill: none; stroke: var(--hairline-strong); stroke-width: 3.4; }
     .lw-ring-prog { fill: none; stroke: var(--tod-accent); stroke-width: 3.6; stroke-linecap: round; transition: stroke-dashoffset 0.35s linear; }
-    .live-widget.kind-pomo .lw-ring-prog { stroke: #F4A261; }
-    .live-widget.kind-timer .lw-ring-prog { stroke: #64D2FF; }
-    .live-widget.kind-sw .lw-ring-prog { stroke: #5EC28A; transition: none; }
+    .live-widget.kind-pomo .lw-ring-prog { stroke: #E05A2B; }
+    .live-widget.kind-timer .lw-ring-prog { stroke: #C89B54; }
+    .live-widget.kind-sw .lw-ring-prog { stroke: #5E9B76; transition: none; }
     .lw-ring-center {
       position: absolute; top: 0; right: 0; bottom: 0; left: 0;
       display: flex; align-items: center; justify-content: center;
-      font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-secondary);
+      font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-secondary);
     }
 
     .lw-meta { display: flex; flex-direction: column; justify-content: center; text-align: left; min-width: 82px; }
     .lw-kicker {
-      font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.10em; text-transform: uppercase;
       color: var(--ink-secondary); line-height: 1.15; white-space: nowrap; max-width: 132px;
       overflow: hidden; text-overflow: ellipsis;
     }
-    .live-widget.kind-pomo .lw-kicker { color: #F4A261; }
-    .live-widget.kind-timer .lw-kicker { color: #64D2FF; }
-    .live-widget.kind-sw .lw-kicker { color: #5EC28A; }
+    .live-widget.kind-pomo .lw-kicker { color: #E05A2B; }
+    .live-widget.kind-timer .lw-kicker { color: #C89B54; }
+    .live-widget.kind-sw .lw-kicker { color: #5E9B76; }
     .lw-value {
       font-size: 26px; font-weight: 600; line-height: 1.08; letter-spacing: -0.02em;
-      color: var(--ink-primary); margin-top: 2px;
+      color: var(--ink-primary); margin-top: 2px; font-variant-numeric: tabular-nums;
     }
 
     .lw-ctrl-btn {
       width: 44px; height: 44px; min-width: 44px; min-height: 44px; border-radius: 50%; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
-      background: rgba(255, 255, 255, 0.08); border: 1px solid var(--hairline);
+      background: var(--surface-elevated); border: 1px solid var(--hairline-strong);
       color: var(--ink-primary); font-size: 14px; cursor: pointer;
     }
-    .lw-ctrl-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.16); }
+    .lw-ctrl-btn:active { transform: scale(0.95); }
 
-    /* Google Calendar Card Badges */
+    /* Hardware Data Tags & Badges (3px stepped architectural radii) */
     .cal-meta-row { display: flex; align-items: center; flex-wrap: wrap; margin-top: 8px; }
     .cal-meta-row > * + * { margin-left: 8px; }
     .cal-badge {
-      display: inline-flex; align-items: center; padding: 5px 11px; border-radius: var(--radius-pill);
-      background: rgba(var(--tod-accent-rgb), 0.14); border: 1px solid rgba(var(--tod-accent-rgb), 0.34);
-      font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-primary);
+      display: inline-flex; align-items: center; padding: 4px 9px; border-radius: var(--radius-tag);
+      background: var(--surface-elevated); border: 1px solid var(--hairline-strong);
+      font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-primary);
     }
     @keyframes gentleSpin { to { transform: rotate(360deg); } }
 
     .bridge-pill {
-      display: none; align-items: center; min-height: 26px; padding: 0 10px;
-      border-radius: var(--radius-pill); background: rgba(94, 194, 138, 0.08);
-      border: 1px solid rgba(94, 194, 138, 0.28); font-size: 12px; letter-spacing: 0.12em;
-      text-transform: uppercase; color: #7FD4A4;
+      display: none; align-items: center; min-height: 24px; padding: 0 8px;
+      border-radius: var(--radius-tag); background: rgba(94, 155, 118, 0.12);
+      border: 1px solid rgba(94, 155, 118, 0.35); font-size: 11px; letter-spacing: 0.10em;
+      text-transform: uppercase; color: #5E9B76;
     }
     .bridge-pill > * + * { margin-left: 6px; }
     body.bridge-online .bridge-pill { display: inline-flex; }
-    .bridge-pill-dot { width: 5px; height: 5px; border-radius: 50%; background: #5EC28A; }
+    .bridge-pill-dot { width: 5px; height: 5px; border-radius: 1px; background: #5E9B76; }
 
-    /* Ambient Glance Rail, Battery Strip & Soundscape Pill */
+    /* Ambient Glance Rail, Battery Strip & Workflow Tag */
     .glance-pill, .battery-pill {
-      display: none; align-items: center; min-height: 26px; padding: 0 10px; max-width: 240px;
-      border-radius: var(--radius-pill); background: rgba(var(--tod-accent-rgb), 0.10);
-      border: 1px solid rgba(var(--tod-accent-rgb), 0.28); font-size: 12px; letter-spacing: 0.08em;
+      display: none; align-items: center; min-height: 24px; padding: 0 9px; max-width: 240px;
+      border-radius: var(--radius-tag); background: var(--surface-elevated);
+      border: 1px solid var(--hairline-strong); font-size: 11px; letter-spacing: 0.08em;
       color: var(--ink-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
     }
     .glance-pill.visible, .battery-pill.visible, .workflow-pill.visible { display: inline-flex; }
     .workflow-pill {
-      display: none; align-items: center; min-height: 26px; padding: 0 10px; max-width: 220px;
-      border-radius: var(--radius-pill); background: rgba(124, 200, 255, 0.12);
-      border: 1px solid rgba(124, 200, 255, 0.34); font-size: 12px; letter-spacing: 0.08em;
-      color: #9ED6FF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+      display: none; align-items: center; min-height: 24px; padding: 0 9px; max-width: 220px;
+      border-radius: var(--radius-tag); background: rgba(200, 155, 84, 0.14);
+      border: 1px solid rgba(200, 155, 84, 0.38); font-size: 11px; letter-spacing: 0.08em;
+      color: var(--tod-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
     }
-    .battery-pill { background: rgba(255, 255, 255, 0.05); border-color: var(--hairline); color: var(--ink-secondary); }
+    .battery-pill { background: var(--surface-elevated); border-color: var(--hairline); color: var(--ink-secondary); }
     body[data-privacy="true"] #whisper-alarm-slot .whisper-line,
     body[data-privacy="true"] #whisper-tasks-slot .whisper-line,
     body[data-privacy="true"] .glance-pill { filter: blur(6px); opacity: 0.35; }
 
-    /* Smooth Card Exit & Thinking Orbital Shimmer */
-    #card-mount.exiting { opacity: 0 !important; transform: translate3d(0, 12px, 0) scale(0.96) !important; transition: opacity 0.18s ease, transform 0.2s ease !important; }
-    body[data-state="THINKING"] .status-pill { border-color: rgba(229, 169, 76, 0.48); box-shadow: 0 0 18px rgba(229, 169, 76, 0.14); }
+    /* Smooth Sheet Exit & Tactile Thinking Sweep */
+    #card-mount.exiting { opacity: 0 !important; transform: translate3d(0, 8px, 0) !important; transition: opacity 0.16s var(--ease-out), transform 0.18s var(--ease-out) !important; }
+    body[data-state="THINKING"] .status-pill { border-color: rgba(214, 150, 69, 0.55); }
 
-    /* Study Formula Card, Weekly Bars & Quiz Option Pills */
+    /* Study Formula Block & Telemetry Weather Widget */
     .study-eq-box {
-      padding: 12px 14px; border-radius: 12px; background: var(--surface-elevated);
-      border-left: 3px solid var(--accent); font-size: 15.5px; line-height: 1.5; color: var(--ink-primary);
+      padding: 10px 14px; border-radius: 4px; background: var(--surface-elevated);
+      border-left: 3px solid var(--accent); font-size: 14.5px; line-height: 1.5; color: var(--ink-primary);
     }
     .study-step-row {
-      padding: 9px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--hairline); font-size: 15px; line-height: 1.45; color: var(--ink-primary);
+      display: flex; align-items: flex-start; padding: 10px 0;
+      border-bottom: 1px solid var(--hairline); font-size: 15.5px; line-height: 1.5; color: var(--ink-primary);
     }
+    .study-step-row:last-child { border-bottom: none; }
     .stats-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 96px; padding: 8px 4px 0; }
     .stats-bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
-    .stats-bar-fill { width: 100%; min-height: 4px; border-radius: 6px 6px 2px 2px; background: var(--accent); opacity: 0.85; transition: height 0.4s ease; }
-    .stats-bar-lbl { font-size: 12px; color: var(--ink-secondary); margin-top: 6px; }
+    .stats-bar-fill { width: 100%; min-height: 4px; border-radius: 3px 3px 1px 1px; background: var(--accent); opacity: 0.88; transition: height 0.25s var(--ease-out); }
+    .stats-bar-lbl { font-size: 11px; color: var(--ink-secondary); margin-top: 6px; }
 
-    /* Compact Animated Weather + Basic AQI Widget */
+    /* Tactile Weather + AQI Instrument Tile */
     .weather-widget {
-      position: relative; width: 286px; height: 99px; border-radius: 20px; overflow: hidden;
-      border: 1px solid var(--hairline); background: var(--surface-card);
-      box-shadow: inset 0 1px 0 var(--highlight-top); cursor: pointer; flex-shrink: 0;
-      contain: layout style paint;
-      transition: transform 0.08s cubic-bezier(0.2, 0, 0, 1), background-color var(--theme-xfade), border-color var(--theme-xfade);
+      position: relative; width: 282px; height: 96px; border-radius: var(--radius-card); overflow: hidden;
+      border: 1px solid var(--hairline-strong); background: var(--surface-card);
+      cursor: pointer; flex-shrink: 0; contain: layout style paint;
+      transition: transform 0.12s var(--ease-out), background-color var(--theme-xfade), border-color var(--theme-xfade);
     }
-    .weather-widget:active { transform: scale(0.965); }
-    #weather-sky-canvas { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.9; }
-    body[data-tod="night"] #weather-sky-canvas { opacity: 0.72; }
-    .wx-widget-inner { position: relative; z-index: 1; height: 100%; padding: 11px 15px 10px 14px; display: flex; flex-direction: column; justify-content: space-between; }
+    .weather-widget:active { transform: scale(0.98); }
+    #weather-sky-canvas { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.72; }
+    body[data-tod="night"] #weather-sky-canvas { opacity: 0.52; }
+    body[data-daylight="paper"] #weather-sky-canvas { opacity: 0.18; }
+    .wx-widget-inner { position: relative; z-index: 1; height: 100%; padding: 11px 14px 10px 14px; display: flex; flex-direction: column; justify-content: space-between; }
     .wx-widget-top { display: flex; align-items: center; justify-content: space-between; }
     .wx-widget-top > * + * { margin-left: 10px; }
     .wx-left-pair { display: flex; align-items: center; }
     .wx-left-pair > * + * { margin-left: 10px; }
-    .wx-svg-slot { width: 39px; height: 39px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-    .wx-temp-val { font-family: 'Barlow Condensed', 'Inter', sans-serif; font-size: 42px; font-weight: 500; line-height: 0.88; color: var(--ink-primary); }
+    .wx-svg-slot { width: 38px; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .wx-temp-val { font-family: 'Barlow Condensed', 'IBM Plex Sans', sans-serif; font-size: 42px; font-weight: 600; line-height: 0.88; color: var(--ink-primary); font-variant-numeric: tabular-nums; }
     .wx-cond-col { display: flex; flex-direction: column; align-items: flex-end; text-align: right; min-width: 0; }
     .wx-cond-col > * + * { margin-top: 3px; }
     .wx-cond-text { font-size: 13.5px; font-weight: 500; color: var(--ink-primary); opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 134px; }
@@ -726,62 +748,122 @@
     .active-top { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; position: relative; }
     .active-mini-clock {
       position: absolute; left: 0; top: 50%; transform: translate3d(0, -50%, 0);
-      padding: 7px 14px; border-radius: var(--radius-pill);
-      background: rgba(var(--accent-rgb), 0.08); border: 1px solid var(--hairline);
-      font-size: 14px; font-weight: 500; letter-spacing: 0.08em; color: var(--ink-primary);
-      opacity: 0.88; pointer-events: auto; cursor: pointer;
+      padding: 6px 12px; border-radius: var(--radius-tag);
+      background: var(--surface-card); border: 1px solid var(--hairline-strong);
+      font-size: 13px; font-weight: 500; letter-spacing: 0.08em; color: var(--ink-primary);
+      opacity: 0.92; pointer-events: auto; cursor: pointer;
     }
-    .active-mini-clock:active { transform: translate3d(0, -50%, 0) scale(0.95); }
+    .active-mini-clock:active { transform: translate3d(0, -50%, 0) scale(0.96); }
     .status-pill {
-      display: inline-flex; align-items: center; padding: 9px 18px;
-      border-radius: var(--radius-pill); background: var(--surface-card);
-      border: 1px solid var(--hairline); font-size: 13px; letter-spacing: 0.14em;
+      display: inline-flex; align-items: center; padding: 7px 14px;
+      border-radius: var(--radius-tag); background: var(--surface-card);
+      border: 1px solid var(--hairline-strong); font-size: 12px; letter-spacing: 0.12em;
       text-transform: uppercase; color: var(--ink-primary);
-      opacity: 0; transform: translate3d(0, -10px, 0);
-      transition: opacity 0.28s ease, transform 0.34s cubic-bezier(0.2, 0, 0, 1);
+      opacity: 0; transform: translate3d(0, -8px, 0);
+      transition: opacity 0.2s var(--ease-out), transform 0.22s var(--ease-out);
     }
-    .status-pill > * + * { margin-left: 9px; }
+    .status-pill > * + * { margin-left: 8px; }
     .status-pill.visible { opacity: 1; transform: translate3d(0, 0, 0); }
-    .status-pill .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: calmDotBreathe 2.6s ease-in-out infinite; }
+    .status-pill .pill-dot { width: 6px; height: 6px; border-radius: 1px; background: var(--accent); animation: calmDotBreathe 2s ease-in-out infinite; }
 
-    .active-middle { flex: 1; width: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: 28px; pointer-events: none; }
-    #card-mount { width: 650px; max-width: 56vw; pointer-events: auto; opacity: 0; transform: translate3d(0, 18px, 0) scale(0.96); contain: layout style; will-change: transform, opacity; }
+    .active-middle { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; padding: 8px 28px; pointer-events: none; }
+    body[data-viz="orb"] .active-middle { justify-content: flex-end; padding-right: 28px; }
+    #card-mount { width: 840px; max-width: 84vw; pointer-events: auto; opacity: 0; transform: translate3d(0, 12px, 0); contain: layout style; will-change: transform, opacity; }
+    body[data-viz="orb"] #card-mount { width: 650px; max-width: 56vw; }
 
     .apollo-card {
-      background: var(--surface-card); border: 1px solid var(--hairline);
-      border-radius: 22px; padding: 22px 26px;
-      box-shadow: inset 0 1px 0 var(--highlight-top), 0 14px 36px rgba(0, 0, 0, 0.45);
+      background: var(--surface-card); border: 1px solid var(--hairline-strong);
+      border-radius: var(--radius-card); padding: 18px 22px;
       display: flex; flex-direction: column;
       max-height: 540px; overflow-y: auto; -webkit-overflow-scrolling: touch; contain: layout style paint;
     }
-    .apollo-card > * + * { margin-top: 14px; }
+    .apollo-card.is-answer-sheet { padding: 0; overflow: hidden; max-height: 560px; }
+    .apollo-card:not(.is-answer-sheet) > * + * { margin-top: 12px; }
     #card-sw-ring { transition: none !important; }
-    .stagger-item { opacity: 0; transform: translate3d(0, 9px, 0); animation: staggerReveal 0.34s cubic-bezier(0.2, 0, 0, 1) forwards; }
-    .stagger-1 { animation-delay: 20ms; } .stagger-2 { animation-delay: 55ms; } .stagger-3 { animation-delay: 90ms; } .stagger-4 { animation-delay: 125ms; }
+    .stagger-item { opacity: 0; transform: translate3d(0, 6px, 0); animation: staggerReveal 0.22s var(--ease-out) forwards; }
+    .stagger-1 { animation-delay: 10ms; } .stagger-2 { animation-delay: 35ms; } .stagger-3 { animation-delay: 60ms; } .stagger-4 { animation-delay: 85ms; }
     @keyframes staggerReveal { to { opacity: 1; transform: translate3d(0, 0, 0); } }
 
-    .card-header { display: flex; align-items: center; justify-content: space-between; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--hairline); }
     .card-header > * + * { margin-left: 12px; }
-    .card-kicker { display: inline-flex; align-items: center; font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-secondary); }
-    .card-kicker > * + * { margin-left: 9px; }
-    .card-kicker .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    .card-kicker { display: inline-flex; align-items: center; font-size: 11.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-secondary); }
+    .card-kicker > * + * { margin-left: 8px; }
+    .card-kicker .dot { width: 6px; height: 6px; border-radius: 1px; background: var(--accent); }
     .card-kicker .dot.pulse { animation: calmDotBreathe 2.2s ease-in-out infinite; }
+
+    /* Integrated Answer Sheet Chrome & Reading Zones (Zero nested bordered bubbles) */
+    .ans-chrome-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 18px; background: var(--surface-elevated);
+      border-bottom: 1px solid var(--hairline); flex-shrink: 0;
+    }
+    .ans-chrome-left { display: flex; align-items: center; min-width: 0; }
+    .ans-chrome-left > * + * { margin-left: 8px; }
+    .ans-tag {
+      display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--radius-tag);
+      background: rgba(var(--accent-rgb), 0.14); border: 1px solid rgba(var(--accent-rgb), 0.35);
+      color: var(--accent); font-size: 10.5px; font-weight: 600; letter-spacing: 0.10em; text-transform: uppercase;
+    }
+    .ans-meta-label { font-size: 11px; color: var(--ink-secondary); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ans-tools { display: flex; align-items: center; flex-shrink: 0; }
+    .ans-tools > * + * { margin-left: 6px; }
+    .ans-tool-btn {
+      min-height: 36px; padding: 0 11px; border-radius: var(--radius-btn);
+      background: transparent; border: 1px solid var(--hairline-strong);
+      color: var(--ink-primary); font-size: 11.5px; font-weight: 500; letter-spacing: 0.06em;
+      text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center;
+    }
+    .ans-tool-btn:active { background: var(--hairline); }
+    .ans-tool-btn.primary { border-color: rgba(var(--accent-rgb), 0.45); color: var(--accent); background: rgba(var(--accent-rgb), 0.10); }
+    .ans-prompt-bar {
+      padding: 13px 22px; border-bottom: 1px solid var(--hairline); flex-shrink: 0;
+      font-size: 17px; font-weight: 500; line-height: 1.35; color: var(--ink-primary);
+    }
+    .ans-body {
+      padding: 16px 22px 20px; overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; min-height: 80px;
+    }
+    .ans-body > * + * { margin-top: 10px; }
+    .ans-prose {
+      font-size: 16.5px; line-height: 1.58; color: var(--ink-primary); max-width: 66ch; white-space: pre-line;
+    }
+    .ans-bullet-row {
+      display: flex; align-items: flex-start; padding: 4px 0; font-size: 15.5px; line-height: 1.52; color: var(--ink-primary); max-width: 66ch;
+    }
+    .ans-bullet-sq {
+      width: 5px; height: 5px; border-radius: 1px; background: var(--accent); margin: 9px 11px 0 0; flex-shrink: 0;
+    }
+    .ans-step-row {
+      display: flex; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--hairline);
+      font-size: 15.5px; line-height: 1.5; color: var(--ink-primary);
+    }
+    .ans-step-row:last-child { border-bottom: none; }
+    .ans-step-num {
+      width: 32px; flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--ink-secondary);
+      padding-top: 3px; letter-spacing: 0.04em;
+    }
+    .ans-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0; }
+    .ans-table th, .ans-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+    .ans-table th { font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-secondary); border-bottom: 1px solid var(--hairline-strong); }
+    .ans-footer-rail {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      padding: 10px 18px; background: var(--surface-elevated); border-top: 1px solid var(--hairline); flex-shrink: 0;
+    }
     .card-hero-row { display: flex; align-items: center; justify-content: space-between; }
     .card-hero-row > * + * { margin-left: 16px; }
     .card-hero-left { display: flex; align-items: center; }
     .card-hero-left > * + * { margin-left: 16px; }
     .card-wx-svg { width: 52px; height: 52px; flex-shrink: 0; }
-    .card-big-num { font-family: 'Barlow Condensed', 'Inter', sans-serif; font-size: 62px; font-weight: 500; line-height: 0.9; color: var(--ink-primary); }
+    .card-big-num { font-family: 'Barlow Condensed', 'IBM Plex Sans', sans-serif; font-size: 62px; font-weight: 600; line-height: 0.9; color: var(--ink-primary); font-variant-numeric: tabular-nums; }
     .card-sub-col { display: flex; flex-direction: column; }
     .card-sub-col > * + * { margin-top: 3px; }
-    .card-title { font-size: 24px; font-weight: 500; color: var(--ink-primary); line-height: 1.3; }
-    .card-subtitle { font-size: 15.5px; color: var(--ink-secondary); }
-    .card-body-text { font-size: 18px; line-height: 1.55; color: var(--ink-primary); opacity: 0.95; max-height: 340px; overflow-y: auto; -webkit-overflow-scrolling: touch; white-space: pre-line; }
+    .card-title { font-size: 22px; font-weight: 500; color: var(--ink-primary); line-height: 1.3; }
+    .card-subtitle { font-size: 15px; color: var(--ink-secondary); }
+    .card-body-text { font-size: 17px; line-height: 1.56; color: var(--ink-primary); max-width: 62ch; max-height: 340px; overflow-y: auto; -webkit-overflow-scrolling: touch; white-space: pre-line; }
 
     /* 5-Day Forecast Strip in Weather Card */
     .wx-forecast-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
     .wx-fc-day {
-      background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: 12px;
+      background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: var(--radius-btn);
       padding: 8px 6px; display: flex; flex-direction: column; align-items: center; text-align: center;
     }
     .wx-fc-day > * + * { margin-top: 4px; }
@@ -816,18 +898,18 @@
     .alarm-row-actions, .row-actions { display: flex; align-items: center; flex-shrink: 0; }
     .alarm-row-actions > * + *, .row-actions > * + * { margin-left: 8px; }
     .row-text { flex: 1; min-width: 0; overflow-wrap: anywhere; margin-right: 10px; }
-    .row-del-btn { min-height: 44px; min-width: 48px; padding: 0 12px; border-radius: 10px; background: transparent; border: 1px solid rgba(224, 90, 71, 0.35); color: #E05A47; font-size: 13px; cursor: pointer; flex-shrink: 0; }
+    .row-del-btn { min-height: 44px; min-width: 48px; padding: 0 12px; border-radius: var(--radius-btn); background: transparent; border: 1px solid rgba(194, 67, 56, 0.42); color: #C24338; font-size: 13px; cursor: pointer; flex-shrink: 0; }
     .web-sources-row { display: flex; flex-wrap: wrap; align-items: center; }
     .web-sources-row > * { margin: 0 8px 6px 0; }
     .web-source-chip {
-      display: inline-flex; align-items: center; min-height: 44px; max-width: 260px; padding: 0 13px;
-      border-radius: 12px; background: var(--surface-elevated); border: 1px solid var(--hairline-strong);
-      color: var(--ink-primary); font-size: 13.5px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      display: inline-flex; align-items: center; min-height: 40px; max-width: 260px; padding: 0 12px;
+      border-radius: var(--radius-btn); background: var(--surface-card); border: 1px solid var(--hairline-strong);
+      color: var(--ink-primary); font-size: 13px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .web-source-chip:active { transform: scale(0.96); border-color: var(--accent); }
     .card-list-row {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 14px 16px; border-radius: 13px; background: var(--surface-elevated);
+      padding: 14px 16px; border-radius: var(--radius-btn); background: var(--surface-elevated);
       border: 1px solid var(--hairline); font-size: 17.5px; color: var(--ink-primary); cursor: pointer;
       min-height: 55px;
     }
@@ -862,10 +944,10 @@
     @media (max-width: 1000px) { .transcript-line { font-size: 18px; min-height: 32px; max-height: 76px; } .active-middle { padding-right: 16px; } }
     .transcript-line.muted-hint { font-size: 16px; color: var(--ink-secondary); letter-spacing: 0.04em; }
 
-    .md-heading { font-size: 15px; font-weight: 600; color: var(--accent); letter-spacing: 0.05em; text-transform: uppercase; margin: 10px 0 4px 0; }
+    .md-heading { font-size: 12px; font-weight: 600; color: var(--accent); letter-spacing: 0.11em; text-transform: uppercase; margin: 14px 0 6px 0; padding-bottom: 5px; border-bottom: 1px solid var(--hairline); }
     .md-heading:first-child { margin-top: 0; }
-    .md-bullet-row { padding: 8px 12px; border-radius: 10px; background: var(--surface-elevated); border: 1px solid var(--hairline); font-size: 16px; line-height: 1.48; color: var(--ink-primary); }
-    .md-inline-code { padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.08); font-family: 'JetBrains Mono', monospace; font-size: 0.9em; }
+    .md-bullet-row { padding: 4px 0; font-size: 15.5px; line-height: 1.5; color: var(--ink-primary); }
+    .md-inline-code { padding: 1px 6px; border-radius: 3px; background: var(--surface-elevated); border: 1px solid var(--hairline); font-family: 'IBM Plex Mono', 'JetBrains Mono', monospace; font-size: 0.88em; }
 
     /* Contextual Quick-Reply Chips */
     .quick-chips-row {
@@ -875,55 +957,49 @@
     .quick-chips-row.empty { display: none; }
     .quick-chips-row > * { margin: 0 4px 6px 4px; }
     .quick-chip {
-      min-height: 44px; padding: 0 16px; border-radius: var(--radius-pill);
-      background: rgba(var(--accent-rgb), 0.09); border: 1px solid rgba(var(--accent-rgb), 0.28);
-      color: var(--ink-primary); font-size: 13.5px; font-weight: 500; cursor: pointer;
+      min-height: 40px; padding: 0 13px; border-radius: var(--radius-btn);
+      background: var(--surface-elevated); border: 1px solid var(--hairline-strong);
+      color: var(--ink-primary); font-size: 13px; font-weight: 500; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center;
-      transition: transform 0.08s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s ease;
+      transition: transform 0.12s var(--ease-out), border-color 0.16s ease, background-color 0.16s ease;
     }
-    .quick-chip:active { transform: scale(0.95); background: rgba(var(--accent-rgb), 0.18); }
+    .quick-chip:active { transform: scale(0.97); border-color: var(--accent); }
 
-    /* Floating Pill Dock (48x48+ touch targets, tactile press) */
+    /* Hardware Dock Controls (Flat Luminance, Crisp 1px Borders) */
     .active-controls-row {
-      display: inline-flex; align-items: center; padding: 6px;
-      border-radius: var(--radius-pill); background: var(--surface-card);
-      border: 1px solid var(--hairline);
-      box-shadow: inset 0 1px 0 var(--highlight-top), 0 10px 28px rgba(0, 0, 0, 0.42);
+      display: inline-flex; align-items: center; padding: 5px;
+      border-radius: var(--radius-btn); background: var(--surface-card);
+      border: 1px solid var(--hairline-strong);
     }
-    .active-controls-row > * + * { margin-left: 6px; }
+    .active-controls-row > * + * { margin-left: 5px; }
     .dock-btn {
-      min-height: 48px; min-width: 48px; padding: 0 16px; border-radius: var(--radius-pill);
+      min-height: 44px; min-width: 44px; padding: 0 15px; border-radius: var(--radius-btn);
       background: transparent; border: 1px solid transparent;
-      color: var(--ink-primary); font-size: 13.5px; font-weight: 500;
+      color: var(--ink-primary); font-size: 13px; font-weight: 500;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-      transition: transform 0.08s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s ease, border-color 0.2s ease;
+      transition: transform 0.12s var(--ease-out), background-color 0.16s ease, border-color 0.16s ease;
     }
     .dock-btn > * + * { margin-left: 7px; }
-    .dock-btn:active { transform: scale(0.95); background: rgba(255, 255, 255, 0.08); }
+    .dock-btn:active { transform: scale(0.97); background: var(--surface-elevated); }
     .dock-btn.accent {
-      background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.45);
+      background: rgba(var(--accent-rgb), 0.14); border-color: rgba(var(--accent-rgb), 0.48);
       color: var(--accent);
     }
     .dock-icon { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
-    /* Google Assistant Bottom Light Ribbon */
+    /* Minimal Precision Telemetry Line (Zero Neon Gradient) */
     #assistant-light-ribbon {
-      position: fixed; left: 0; right: 0; bottom: 0; height: 3.5px; z-index: 45;
+      position: fixed; left: 0; right: 0; bottom: 0; height: 2px; z-index: 45;
       pointer-events: none; opacity: 0;
-      background: linear-gradient(90deg, transparent 0%, rgba(var(--accent-rgb), 0.55) 18%, var(--accent) 50%, rgba(var(--accent-rgb), 0.55) 82%, transparent 100%);
-      transform: scaleX(0.15); transform-origin: center bottom;
-      transition: transform 0.26s cubic-bezier(0.2, 0, 0, 1), opacity 0.24s ease;
+      background: var(--accent);
+      transform: scaleX(0.2); transform-origin: center bottom;
+      transition: transform 0.2s var(--ease-out), opacity 0.18s ease;
     }
     body[data-state="LISTENING"] #assistant-light-ribbon,
     body[data-state="THINKING"] #assistant-light-ribbon,
     body[data-state="SPEAKING"] #assistant-light-ribbon,
     body[data-state="FOLLOW_UP"] #assistant-light-ribbon {
-      opacity: 0.92; transform: scaleX(1);
-      animation: ribbonBreathe 2.2s ease-in-out infinite;
-    }
-    @keyframes ribbonBreathe {
-      0%, 100% { opacity: 0.65; }
-      50% { opacity: 1; }
+      opacity: 0.9; transform: scaleX(1);
     }
 
     /* =========================================================================
@@ -967,20 +1043,20 @@
 
     .conn-pill {
       display: inline-flex; align-items: center;
-      padding: 5px 11px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.04); border: 1px solid var(--hairline);
-      font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+      padding: 4px 8px; border-radius: var(--radius-tag);
+      background: var(--surface-elevated); border: 1px solid var(--hairline-strong);
+      font-size: 11px; letter-spacing: 0.10em; text-transform: uppercase;
       color: var(--ink-secondary); cursor: pointer;
-      transition: border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
+      transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
     }
     .conn-pill > * + * { margin-left: 6px; }
-    .conn-dot { width: 6px; height: 6px; border-radius: 50%; background: #5fa876; opacity: 0.65; }
+    .conn-dot { width: 6px; height: 6px; border-radius: 50%; background: #5E9B76; opacity: 0.72; }
     .conn-pill.state-online { background: transparent; border-color: transparent; padding: 4px 6px; }
     .conn-pill.state-online .conn-label { display: none; }
-    .conn-pill.state-lan { border-color: rgba(216, 155, 60, 0.45); color: #d89b3c; }
-    .conn-pill.state-lan .conn-dot { background: #d89b3c; opacity: 0.95; }
-    .conn-pill.state-offline { border-color: rgba(201, 106, 93, 0.5); color: #c96a5d; }
-    .conn-pill.state-offline .conn-dot { background: #c96a5d; opacity: 0.95; }
+    .conn-pill.state-lan { border-color: rgba(200, 146, 62, 0.50); color: #C8923E; }
+    .conn-pill.state-lan .conn-dot { background: #C8923E; opacity: 0.95; }
+    .conn-pill.state-offline { border-color: rgba(194, 67, 56, 0.55); color: #C24338; }
+    .conn-pill.state-offline .conn-dot { background: #C24338; opacity: 0.95; }
     #sleep-conn-dot {
       width: 4px; height: 4px; border-radius: 50%; display: none;
     }
@@ -996,32 +1072,32 @@
     .taskv2-col { display: flex; flex-direction: column; min-width: 0; }
     .taskv2-col > * + * { margin-top: 8px; }
     .taskv2-card-row {
-      display: flex; align-items: center; padding: 10px 12px; border-radius: 13px;
-      background: var(--surface-elevated); border: 1px solid var(--hairline); min-height: 54px;
+      display: flex; align-items: center; padding: 9px 11px; border-radius: var(--radius-btn);
+      background: var(--surface-elevated); border: 1px solid var(--hairline); min-height: 52px;
     }
     .taskv2-card-row > * + * { margin-left: 10px; }
     .taskv2-check {
-      width: 52px; height: 52px; min-width: 52px; border-radius: 50%;
-      border: 1.5px solid var(--hairline-strong); background: rgba(255,255,255,0.03);
-      color: var(--accent); font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      width: 44px; height: 44px; min-width: 44px; border-radius: var(--radius-tag);
+      border: 1px solid var(--hairline-strong); background: var(--surface-card);
+      color: var(--accent); font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
     }
-    .taskv2-check.done { background: rgba(var(--accent-rgb), 0.22); border-color: var(--accent); }
+    .taskv2-check.done { background: rgba(94, 155, 118, 0.18); border-color: #5E9B76; color: #5E9B76; }
     .taskv2-heat { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
     .taskv2-day-cell {
-      padding: 8px 4px; border-radius: 11px; text-align: center; cursor: pointer;
+      padding: 8px 4px; border-radius: var(--radius-btn); text-align: center; cursor: pointer;
       background: var(--surface-elevated); border: 1px solid var(--hairline);
     }
     .taskv2-day-cell.selected { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.14); }
     .timeline-slot {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 8px 11px; border-radius: 10px; border: 1px solid var(--hairline);
-      background: rgba(255,255,255,0.02); min-height: 44px; font-size: 13px;
+      padding: 8px 11px; border-radius: var(--radius-tag); border: 1px solid var(--hairline);
+      background: var(--surface-elevated); min-height: 44px; font-size: 13px;
     }
     .timeline-slot.is-cal { border-left: 3px solid var(--accent); }
-    .timeline-slot.is-task { border-left: 3px solid #F4A261; }
+    .timeline-slot.is-task { border-left: 3px solid #D69645; }
     .conflict-banner {
-      padding: 12px 14px; border-radius: 13px; border: 1px solid rgba(244, 162, 97, 0.55);
-      background: rgba(244, 162, 97, 0.12);
+      padding: 10px 12px; border-radius: var(--radius-btn); border: 1px solid rgba(200, 146, 62, 0.55);
+      background: rgba(200, 146, 62, 0.12);
     }
 
     /* =========================================================================
@@ -1104,7 +1180,7 @@
       flex: 1 1 auto; text-align: center; transition: transform 1.2s ease;
     }
     .bedside-time {
-      font-family: 'Barlow Condensed', 'Inter', sans-serif;
+      font-family: 'Barlow Condensed', 'IBM Plex Sans', sans-serif;
       font-size: 164px; font-weight: 300; line-height: 0.92; letter-spacing: 0.02em;
       color: #c94538; opacity: 0.62;
       font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1;
@@ -1238,78 +1314,78 @@
     #diag-drawer {
       position: fixed; top: 16px; right: 16px; bottom: 16px;
       width: min(460px, 92vw); z-index: 90;
-      background: #101217; border: 1px solid rgba(255, 255, 255, 0.13);
-      border-radius: 20px; padding: 20px 22px;
+      background: var(--surface-card); border: 1px solid var(--hairline-strong);
+      border-radius: var(--radius-card); padding: 20px 22px;
       display: flex; flex-direction: column; overflow-y: auto;
       transform: translate3d(110%, 0, 0);
-      transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: transform 0.28s var(--ease-out);
     }
     #diag-drawer > * + * { margin-top: 14px; }
     #diag-drawer.open { transform: translate3d(0, 0, 0); }
 
     .diag-head { display: flex; align-items: center; justify-content: space-between; }
     .diag-head > * + * { margin-left: 10px; }
-    .diag-title { font-size: 13px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-primary); }
+    .diag-title { font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-primary); }
 
     /* LIVE TTS DIAGNOSTIC STATUS BOX (PROMINENT AT TOP OF DRAWER) */
     .tts-status-box {
-      background: #161922; border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column;
+      background: var(--surface-elevated); border: 1px solid var(--hairline-strong);
+      border-radius: var(--radius-btn); padding: 12px 14px; display: flex; flex-direction: column;
     }
     /* LIVE TTS DIAGNOSTIC STATUS BOX (PROMINENT AT TOP OF DRAWER) */
     .tts-status-box > * + * { margin-top: 7px; }
-    .tts-status-box.ok { border-color: rgba(94, 194, 138, 0.45); }
-    .tts-status-box.warn { border-color: rgba(229, 169, 76, 0.45); }
-    .tts-status-box.err { border-color: rgba(224, 90, 71, 0.55); }
-    .tts-status-line { display: flex; align-items: flex-start; font-size: 13.5px; line-height: 1.4; color: #F2F2EE; word-break: break-word; }
+    .tts-status-box.ok { border-color: rgba(94, 155, 118, 0.50); }
+    .tts-status-box.warn { border-color: rgba(214, 150, 69, 0.50); }
+    .tts-status-box.err { border-color: rgba(194, 67, 56, 0.58); }
+    .tts-status-line { display: flex; align-items: flex-start; font-size: 13.5px; line-height: 1.4; color: var(--ink-primary); word-break: break-word; }
     .tts-status-line > * + * { margin-left: 8px; }
-    .tts-status-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; background: #8A8E98; }
-    .tts-status-box.ok .tts-status-dot { background: #5EC28A; }
-    .tts-status-box.warn .tts-status-dot { background: #E5A94C; }
-    .tts-status-box.err .tts-status-dot { background: #E05A47; }
-    .tts-meta-sub { font-size: 12.5px; color: #8A8E98; line-height: 1.4; word-break: break-word; }
+    .tts-status-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; background: var(--ink-secondary); }
+    .tts-status-box.ok .tts-status-dot { background: #5E9B76; }
+    .tts-status-box.warn .tts-status-dot { background: #D69645; }
+    .tts-status-box.err .tts-status-dot { background: #C24338; }
+    .tts-meta-sub { font-size: 12.5px; color: var(--ink-secondary); line-height: 1.4; word-break: break-word; }
 
-    .diag-section { display: flex; flex-direction: column; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+    .diag-section { display: flex; flex-direction: column; padding-top: 10px; border-top: 1px solid var(--hairline); }
     .diag-section > * + * { margin-top: 8px; }
-    .diag-label { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #8A8E98; }
+    .diag-label { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-secondary); }
     .diag-grid { display: flex; flex-wrap: wrap; }
     .diag-grid > * { margin: 0 8px 8px 0; }
     .diag-chip {
-      min-height: 44px; padding: 0 14px; border-radius: 11px;
-      background: #171A22; border: 1px solid rgba(255, 255, 255, 0.09);
-      color: #ECEAE4; font-size: 13px; font-weight: 500; cursor: pointer;
+      min-height: 44px; padding: 0 14px; border-radius: var(--radius-btn);
+      background: var(--surface-elevated); border: 1px solid var(--hairline);
+      color: var(--ink-primary); font-size: 13px; font-weight: 500; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center;
     }
     .diag-chip > * + * { margin-left: 6px; }
-    .diag-chip:active { transform: scale(0.96); }
-    .diag-chip.selected { border-color: rgba(100, 210, 255, 0.65); color: #64D2FF; background: rgba(100, 210, 255, 0.1); }
-    .diag-chip.warn { border-color: rgba(224, 90, 71, 0.45); color: #E05A47; }
-    .diag-chip.ok { border-color: rgba(94, 194, 138, 0.45); color: #7FD4A4; }
+    .diag-chip:active { transform: scale(0.97); }
+    .diag-chip.selected { border-color: var(--accent); color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+    .diag-chip.warn { border-color: rgba(194, 67, 56, 0.50); color: #C24338; }
+    .diag-chip.ok { border-color: rgba(94, 155, 118, 0.50); color: #5E9B76; }
     .provider-health-grid { display: flex; flex-wrap: wrap; }
     .provider-health-grid > * { margin: 0 6px 6px 0; }
     .ph-pill {
-      padding: 5px 9px; border-radius: 9px; font-size: 10px; line-height: 1.3;
-      background: #171A22; border: 1px solid rgba(255, 255, 255, 0.09); color: #969CA8;
+      padding: 4px 8px; border-radius: var(--radius-tag); font-size: 10px; line-height: 1.3;
+      background: var(--surface-elevated); border: 1px solid var(--hairline); color: var(--ink-secondary);
       display: inline-flex; align-items: center;
     }
     .ph-pill > * + * { margin-left: 5px; }
-    .ph-pill.closed { border-color: rgba(94, 194, 138, 0.35); color: #A4E8C0; }
-    .ph-pill.half { border-color: rgba(229, 169, 76, 0.45); color: #E5A94C; }
-    .ph-pill.open, .ph-pill.auth { border-color: rgba(224, 90, 71, 0.45); color: #E05A47; }
+    .ph-pill.closed { border-color: rgba(94, 155, 118, 0.40); color: #5E9B76; }
+    .ph-pill.half { border-color: rgba(214, 150, 69, 0.45); color: #D69645; }
+    .ph-pill.open, .ph-pill.auth { border-color: rgba(194, 67, 56, 0.45); color: #C24338; }
     .ph-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 
     /* Non-blocking Toast Pill */
     #toast-pill {
       position: fixed; bottom: 22px; left: 50%; z-index: 100;
       transform: translate3d(-50%, 24px, 0); opacity: 0; pointer-events: none;
-      background: #171A22; border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 999px; padding: 10px 18px; font-size: 12.5px; color: #F2F2EE;
-      transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      background: var(--surface-elevated); border: 1px solid var(--hairline-strong);
+      border-radius: var(--radius-btn); padding: 10px 18px; font-size: 12.5px; color: var(--ink-primary);
+      transition: opacity 0.22s var(--ease-out), transform 0.24s var(--ease-out);
     }
     #toast-pill.show { opacity: 1; transform: translate3d(-50%, 0, 0); }
   </style>
 </head>
-<body data-tod="afternoon" data-state="AMBIENT_IDLE" data-idle-dimmed="false">
+<body data-tod="afternoon" data-state="AMBIENT_IDLE" data-idle-dimmed="false" data-viz="strip" data-daylight="graphite">
   <div id="studio-backdrop"></div>
   <div id="tod-ambient-glow"></div>
   <canvas id="living-sky-canvas" width="320" height="200" aria-hidden="true"></canvas>
@@ -1489,6 +1565,14 @@
     </div>
 
     <div class="active-bottom">
+      <div class="acoustic-strip" id="acoustic-strip" aria-hidden="true">
+        <span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span>
+        <span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span>
+        <span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span>
+        <span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span>
+        <span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span>
+        <span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span><span class="ac-bar"></span>
+      </div>
       <div class="transcript-line" id="transcript-line"></div>
       <div class="quick-chips-row empty" id="quick-chips-row"></div>
       <div class="active-controls-row" role="toolbar" aria-label="Apollo Controls">
@@ -1705,6 +1789,14 @@
     </div>
 
     <div class="diag-section">
+      <div class="diag-label mono">Appearance &amp; Visualizer</div>
+      <div class="diag-grid">
+        <button class="diag-chip" id="btn-daylight-toggle" type="button">Daylight: Graphite</button>
+        <button class="diag-chip" id="btn-viz-toggle" type="button">Visualizer: Acoustic Strip</button>
+      </div>
+    </div>
+
+    <div class="diag-section">
       <div class="diag-label mono">Clock Personality</div>
       <div class="diag-grid" id="diag-clock-style-grid">
         <button class="diag-chip" data-clock-style="flip" type="button">Braun Split-Flap</button>
@@ -1862,7 +1954,9 @@
       WORKFLOW_ACTIVE: 'apollo_workflow_active_v1',
       APOLLO_SESSIONS: 'apollo_sessions_v1',
       AUTO_LEARN: 'apollo_auto_learn_v1',
-      CLOCK_STYLE: 'apollo_clock_style_v1'
+      CLOCK_STYLE: 'apollo_clock_style_v1',
+      DAYLIGHT_STYLE: 'apollo_daylight_style_v1',
+      VIZ_STYLE: 'apollo_viz_style_v1'
     };
 
     const ConfigLoader = {
@@ -1895,7 +1989,9 @@
           fkKey: (localStorage.getItem(LS.FK_KEY) || '').trim(),
           bridgeUrl: (localStorage.getItem(LS.BRIDGE_URL) || '').trim().replace(/\/+$/, ''),
           bridgeToken: (localStorage.getItem(LS.BRIDGE_TOKEN) || '').trim(),
-          brainMode: localStorage.getItem(LS.BRAIN_MODE) || 'auto' // 'auto' (Cloud -> Ollama backup) | 'ollama' (Ollama -> Cloud)
+          brainMode: localStorage.getItem(LS.BRAIN_MODE) || 'auto', // 'auto' (Cloud -> Ollama backup) | 'ollama' (Ollama -> Cloud)
+          daylightStyle: localStorage.getItem(LS.DAYLIGHT_STYLE) || 'graphite',
+          vizStyle: localStorage.getItem(LS.VIZ_STYLE) || 'strip'
         };
         if (location.hash && location.hash.length > 1) {
           const changed = this.applyParamString(location.hash.slice(1), cfg);
@@ -1972,8 +2068,11 @@
         const tavily = (params.get('tavily') || '').trim();
         const exa = (params.get('exa') || '').trim();
         const firecrawl = (params.get('firecrawl') || '').trim();
-        const gateway = (params.get('gateway') || params.get('gw') || '').trim().replace(/\/+$/, '');
-        const gwtoken = (params.get('gwtoken') || params.get('token') || '').trim();
+        const rawGw = (params.get('gateway') || params.get('gw') || params.get('v') || params.get('vault') || '').trim().replace(/\/+$/, '');
+        const gateway = (rawGw && !/^https?:\/\//i.test(rawGw) && /^[a-z0-9.-]+\.[a-z]{2,}(:\d+)?$/i.test(rawGw))
+          ? `https://${rawGw}`
+          : rawGw;
+        const gwtoken = (params.get('gwtoken') || params.get('token') || params.get('t') || '').trim();
         const ollama = (params.get('ollama') || '').trim().replace(/\/+$/, '');
         const calUrl = (params.get('cal') || params.get('calurl') || params.get('cal_url') || params.get('calendar') || params.get('ics') || params.get('ical') || params.get('gcal') || params.get('calendar_url') || '').trim();
         const calSecret = (params.get('calsecret') || params.get('cal_secret') || params.get('calkey') || '').trim();
@@ -2129,7 +2228,7 @@
         },
         youtube: { active: false, videoId: '', title: '', paused: false },
         bridge: { online: false, host: '', os: '', ollamaReady: false, ollamaModel: '', lastError: '', mcpTools: [], mcpServers: [] },
-        gateway: { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: '' },
+        gateway: { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: '' },
         routerDiag: { lastLane: '—', lastProvider: '—', lastLatencyMs: 0, lastSearchSource: '—', hedgedWins: 0, health: {} },
         ttsDiag: {
           level: config.geminiKey ? 'warn' : 'err',
@@ -2288,14 +2387,15 @@
         ambEl.style.transform = `scale(${ambientScale.value.toFixed(4)})`;
         ambEl.style.pointerEvents = ambientOpacity.value > 0.5 ? 'auto' : 'none';
 
-        $('singularity-canvas').style.opacity = singOpacity.value.toFixed(4);
+        const isOrb = document.body.getAttribute('data-viz') === 'orb';
+        $('singularity-canvas').style.opacity = isOrb ? singOpacity.value.toFixed(4) : '0';
 
         const cardEl = $('card-mount');
         const cp = cardProgress.value;
         cardEl.style.opacity = Math.max(0, Math.min(1, cp)).toFixed(4);
         cardEl.style.transform = `translate3d(0, ${((1 - cp) * 18).toFixed(2)}px, 0) scale(${(0.96 + cp * 0.04).toFixed(4)})`;
 
-        SingularityRenderer.setLayoutOffset(singOffsetX.value, wakeThread.value);
+        if (isOrb) SingularityRenderer.setLayoutOffset(singOffsetX.value, wakeThread.value);
 
         if (moving) {
           rafId = requestAnimationFrame(tick);
@@ -2340,12 +2440,104 @@
         $('youtube-layer').classList.toggle('active', isYT);
         WeatherPollutionService.setPaused(st.mode === 'BLACKOUT_SLEEP' || isYT);
 
-        if (isSleep || isYT) SingularityRenderer.stop();
+        const isOrb = document.body.getAttribute('data-viz') === 'orb';
+        if (isSleep || isYT || !isOrb) SingularityRenderer.stop();
         else if (!isIdle) SingularityRenderer.start();
+        if (typeof AcousticStripRenderer !== 'undefined') AcousticStripRenderer.sync(st.mode);
         ensureRunning();
       }
 
       return { syncTargets };
+    })();
+
+    const AcousticStripRenderer = (() => {
+      let rafId = null;
+      let bars = null;
+      let lastFrameMs = 0;
+      let smoothAudio = 0;
+
+      function ensureBars() {
+        if (bars && bars.length) return bars;
+        const el = $('acoustic-strip');
+        if (!el) return [];
+        bars = Array.from(el.querySelectorAll('.ac-bar'));
+        return bars;
+      }
+
+      function resetBars() {
+        const list = ensureBars();
+        for (let i = 0; i < list.length; i++) {
+          list[i].style.height = '4px';
+          list[i].className = 'ac-bar';
+        }
+      }
+
+      function frame(now) {
+        const st = ApolloStore.get();
+        const isOrb = document.body.getAttribute('data-viz') === 'orb';
+        const active = !isOrb && (st.mode === 'LISTENING' || st.mode === 'THINKING' || st.mode === 'SPEAKING' || st.mode === 'FOLLOW_UP');
+        if (!active) {
+          rafId = null;
+          resetBars();
+          return;
+        }
+        rafId = requestAnimationFrame(frame);
+        if (now - lastFrameMs < 33) return;
+        lastFrameMs = now;
+
+        const list = ensureBars();
+        const count = list.length;
+        if (!count) return;
+        const t = now * 0.001;
+        let lvl = st.audioLevel || 0;
+        if (st.simAudio) lvl = 0.42 + 0.30 * Math.sin(t * 5.6) + 0.16 * Math.sin(t * 11.3);
+        smoothAudio += (lvl - smoothAudio) * 0.24;
+
+        if (st.mode === 'THINKING') {
+          const head = (t * 15) % count;
+          for (let i = 0; i < count; i++) {
+            const dist = Math.abs(i - head);
+            const lit = dist < 1.8 || dist > count - 1.8;
+            list[i].className = lit ? 'ac-bar lit-amber' : 'ac-bar';
+            list[i].style.height = lit ? `${Math.round(11 + (2 - Math.min(2, dist)) * 5)}px` : '4px';
+          }
+          return;
+        }
+
+        const mid = (count - 1) * 0.5;
+        const isSpeaking = st.mode === 'SPEAKING';
+        const cls = isSpeaking ? 'ac-bar lit-chalk' : 'ac-bar lit-orange';
+        for (let i = 0; i < count; i++) {
+          const normDist = Math.abs(i - mid) / mid;
+          const shape = Math.max(0.18, 1 - normDist * 0.72);
+          const wave = Math.abs(Math.sin(t * (isSpeaking ? 6.8 : 4.2) + i * 0.48));
+          const energy = Math.min(1, 0.12 + smoothAudio * 0.95 + wave * (isSpeaking ? 0.42 : 0.22));
+          const h = Math.max(4, Math.min(24, Math.round(4 + 20 * shape * energy)));
+          list[i].className = (h > 6 || i === Math.floor(mid) || i === Math.ceil(mid)) ? cls : 'ac-bar';
+          list[i].style.height = `${h}px`;
+        }
+      }
+
+      function sync(mode) {
+        const isOrb = document.body.getAttribute('data-viz') === 'orb';
+        const want = !isOrb && (mode === 'LISTENING' || mode === 'THINKING' || mode === 'SPEAKING' || mode === 'FOLLOW_UP');
+        if (want) {
+          if (!rafId) {
+            lastFrameMs = 0;
+            rafId = requestAnimationFrame(frame);
+          }
+        } else {
+          if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+          resetBars();
+        }
+      }
+
+      function stop() {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        resetBars();
+      }
+
+      return { sync, stop };
     })();
 
     /* =========================================================================
@@ -5796,144 +5988,144 @@
         const aqi = Number(a?.naqi?.value) || 0;
         const isDay = Boolean(w.isDay);
 
-        // 1. Storm / Rain (immediately recognizable deep indigo-teal rain mood)
+        // 1. Storm / Rain (Slate basalt + sage/amber industrial instrumentation)
         if ((code >= 51 && code <= 67) || (code >= 80 && code <= 99)) {
           const isStorm = code >= 95;
           return {
             label: isStorm ? 'THUNDERSTORM' : (temp < 22 ? 'RAINY & COOL' : 'RAIN OUTSIDE'),
             palette: {
-              '--bg-base': '#0B131C', '--bg-vignette-center': '#152536', '--bg-vignette-edge': '#070C12',
-              '--flap-top-a': '#182838', '--flap-top-b': '#121E2B', '--flap-bot-a': '#142230', '--flap-bot-b': '#0E1823',
-              '--surface-card': '#121F2D', '--surface-elevated': '#192B3D',
-              '--hairline': 'rgba(94, 184, 232, 0.22)', '--hairline-strong': 'rgba(94, 184, 232, 0.38)',
-              '--ink-primary': '#E4F2FC', '--ink-secondary': '#9AB7CC',
-              '--tod-accent': isStorm ? '#A5B4FC' : '#5EB8E8', '--tod-accent-rgb': isStorm ? '165, 180, 252' : '94, 184, 232',
-              '--tod-glow': 'rgba(94, 184, 232, 0.20)'
+              '--bg-base': '#0F1215', '--bg-vignette-center': '#161B20', '--bg-vignette-edge': '#0A0C0E',
+              '--flap-top-a': '#1B2026', '--flap-top-b': '#161B20', '--flap-bot-a': '#15191E', '--flap-bot-b': '#101418',
+              '--surface-card': '#161A1F', '--surface-elevated': '#1F252C',
+              '--hairline': 'rgba(236, 234, 228, 0.09)', '--hairline-strong': 'rgba(236, 234, 228, 0.18)',
+              '--ink-primary': '#ECEAE4', '--ink-secondary': '#9EA5AC',
+              '--tod-accent': isStorm ? '#D69645' : '#8FA4B8', '--tod-accent-rgb': isStorm ? '214, 150, 69' : '143, 164, 184',
+              '--tod-glow': 'transparent'
             }
           };
         }
 
-        // 2. Heavy Haze / Fog / High Pollution (AQI > 200 or WMO fog 45/48)
+        // 2. Heavy Haze / Fog / High Pollution (Warm mineral ochre)
         if (code === 45 || code === 48 || aqi >= 200) {
           return {
             label: aqi >= 200 ? `HAZY · AQI ${aqi}` : 'FOGGY MIST',
             palette: {
-              '--bg-base': '#16130F', '--bg-vignette-center': '#272017', '--bg-vignette-edge': '#0D0B08',
-              '--flap-top-a': '#2A231B', '--flap-top-b': '#201B14', '--flap-bot-a': '#241E17', '--flap-bot-b': '#1A1610',
-              '--surface-card': '#211C15', '--surface-elevated': '#2D261C',
-              '--hairline': 'rgba(218, 165, 112, 0.22)', '--hairline-strong': 'rgba(218, 165, 112, 0.38)',
-              '--ink-primary': '#F5E6D3', '--ink-secondary': '#BCA78E',
-              '--tod-accent': '#DAA570', '--tod-accent-rgb': '218, 165, 112',
-              '--tod-glow': 'rgba(218, 165, 112, 0.20)'
+              '--bg-base': '#15120E', '--bg-vignette-center': '#1D1813', '--bg-vignette-edge': '#0E0C09',
+              '--flap-top-a': '#25201A', '--flap-top-b': '#1F1A15', '--flap-bot-a': '#1E1914', '--flap-bot-b': '#181410',
+              '--surface-card': '#1E1A14', '--surface-elevated': '#28221B',
+              '--hairline': 'rgba(242, 228, 206, 0.09)', '--hairline-strong': 'rgba(242, 228, 206, 0.18)',
+              '--ink-primary': '#EFE7D8', '--ink-secondary': '#AFA392',
+              '--tod-accent': '#D69645', '--tod-accent-rgb': '214, 150, 69',
+              '--tod-glow': 'transparent'
             }
           };
         }
 
-        // 3. Nighttime (Clear starlit vs Cloudy night)
+        // 3. Nighttime (Slate graphite vs Warm ember)
         if (!isDay) {
           if (clouds >= 65) {
             return {
               label: `CLOUDY NIGHT · ${Math.round(clouds)}%`,
               palette: {
-                '--bg-base': '#0C0F14', '--bg-vignette-center': '#161C24', '--bg-vignette-edge': '#07090D',
-                '--flap-top-a': '#192029', '--flap-top-b': '#131820', '--flap-bot-a': '#151B24', '--flap-bot-b': '#0F141B',
-                '--surface-card': '#131921', '--surface-elevated': '#1C2430',
-                '--hairline': 'rgba(154, 176, 204, 0.20)', '--hairline-strong': 'rgba(154, 176, 204, 0.34)',
-                '--ink-primary': '#DCE6F2', '--ink-secondary': '#95A7BC',
-                '--tod-accent': '#9AB0CC', '--tod-accent-rgb': '154, 176, 204',
-                '--tod-glow': 'rgba(154, 176, 204, 0.14)'
+                '--bg-base': '#0D0E10', '--bg-vignette-center': '#141619', '--bg-vignette-edge': '#08090A',
+                '--flap-top-a': '#1A1C20', '--flap-top-b': '#15171A', '--flap-bot-a': '#141619', '--flap-bot-b': '#101215',
+                '--surface-card': '#141619', '--surface-elevated': '#1D2025',
+                '--hairline': 'rgba(236, 234, 228, 0.08)', '--hairline-strong': 'rgba(236, 234, 228, 0.16)',
+                '--ink-primary': '#E4E2DC', '--ink-secondary': '#94979B',
+                '--tod-accent': '#8FA4B8', '--tod-accent-rgb': '143, 164, 184',
+                '--tod-glow': 'transparent'
               }
             };
           }
           return {
             label: temp < 18 ? 'CRISP CLEAR NIGHT' : 'CLEAR NIGHT',
             palette: {
-              '--bg-base': '#090707', '--bg-vignette-center': '#17110E', '--bg-vignette-edge': '#050404',
-              '--flap-top-a': '#1B1512', '--flap-top-b': '#14100D', '--flap-bot-a': '#17120F', '--flap-bot-b': '#110D0B',
-              '--surface-card': '#15110F', '--surface-elevated': '#201915',
-              '--hairline': 'rgba(220, 162, 104, 0.20)', '--hairline-strong': 'rgba(220, 162, 104, 0.34)',
-              '--ink-primary': '#E8BA88', '--ink-secondary': '#B08F6F',
-              '--tod-accent': '#DCA268', '--tod-accent-rgb': '220, 162, 104',
-              '--tod-glow': 'rgba(220, 162, 104, 0.16)'
+              '--bg-base': '#070504', '--bg-vignette-center': '#0C0907', '--bg-vignette-edge': '#040302',
+              '--flap-top-a': '#15100E', '--flap-top-b': '#110D0B', '--flap-bot-a': '#100C0A', '--flap-bot-b': '#0C0908',
+              '--surface-card': '#100C0A', '--surface-elevated': '#18120F',
+              '--hairline': 'rgba(196, 134, 88, 0.09)', '--hairline-strong': 'rgba(196, 134, 88, 0.18)',
+              '--ink-primary': '#C88C5A', '--ink-secondary': '#8C6444',
+              '--tod-accent': '#C24338', '--tod-accent-rgb': '194, 67, 56',
+              '--tod-glow': 'transparent'
             }
           };
         }
 
-        // 4. Golden Hour (near actual sunrise or sunset)
+        // 4. Golden Hour (Warm espresso + Signal terracotta, zero violet)
         if (tod === 'dawn' || tod === 'evening') {
           return {
             label: tod === 'dawn' ? 'SUNRISE GOLDEN HOUR' : 'SUNSET GOLDEN HOUR',
             palette: {
-              '--bg-base': '#160F16', '--bg-vignette-center': '#2B1B22', '--bg-vignette-edge': '#0D090E',
-              '--flap-top-a': '#2D1E26', '--flap-top-b': '#22171D', '--flap-bot-a': '#261A20', '--flap-bot-b': '#1C1318',
-              '--surface-card': '#21161D', '--surface-elevated': '#2E1F28',
-              '--hairline': 'rgba(244, 152, 114, 0.24)', '--hairline-strong': 'rgba(244, 152, 114, 0.40)',
-              '--ink-primary': '#FDE5D4', '--ink-secondary': '#C6A39B',
-              '--tod-accent': '#F49872', '--tod-accent-rgb': '244, 152, 114',
-              '--tod-glow': 'rgba(244, 152, 114, 0.24)'
+              '--bg-base': '#15110E', '--bg-vignette-center': '#1D1712', '--bg-vignette-edge': '#0E0B09',
+              '--flap-top-a': '#261F1A', '--flap-top-b': '#1F1A15', '--flap-bot-a': '#1E1914', '--flap-bot-b': '#171310',
+              '--surface-card': '#1D1814', '--surface-elevated': '#27211B',
+              '--hairline': 'rgba(242, 224, 196, 0.09)', '--hairline-strong': 'rgba(242, 224, 196, 0.18)',
+              '--ink-primary': '#F0DEC2', '--ink-secondary': '#AA9882',
+              '--tod-accent': '#E05A2B', '--tod-accent-rgb': '224, 90, 43',
+              '--tod-glow': 'transparent'
             }
           };
         }
 
-        // 5. Overcast Daytime (high cloud cover or very low solar radiation)
+        // 5. Overcast Daytime (Neutral warm slate matte)
         if (clouds >= 72 || (rad > 0 && rad < 140)) {
           return {
             label: `OVERCAST · ${Math.round(clouds)}% CLOUDS`,
             palette: {
-              '--bg-base': '#11151B', '--bg-vignette-center': '#1E252E', '--bg-vignette-edge': '#0A0D11',
-              '--flap-top-a': '#222A34', '--flap-top-b': '#1A2129', '--flap-bot-a': '#1E252E', '--flap-bot-b': '#161C24',
-              '--surface-card': '#192028', '--surface-elevated': '#232C37',
-              '--hairline': 'rgba(164, 184, 206, 0.22)', '--hairline-strong': 'rgba(164, 184, 206, 0.36)',
-              '--ink-primary': '#E6EEF6', '--ink-secondary': '#A3B4C6',
-              '--tod-accent': '#9CB4CE', '--tod-accent-rgb': '156, 180, 206',
-              '--tod-glow': 'rgba(156, 180, 206, 0.18)'
+              '--bg-base': '#121315', '--bg-vignette-center': '#191B1E', '--bg-vignette-edge': '#0C0D0E',
+              '--flap-top-a': '#202226', '--flap-top-b': '#1A1C1F', '--flap-bot-a': '#191B1E', '--flap-bot-b': '#141518',
+              '--surface-card': '#191B1E', '--surface-elevated': '#23262A',
+              '--hairline': 'rgba(242, 240, 234, 0.08)', '--hairline-strong': 'rgba(242, 240, 234, 0.16)',
+              '--ink-primary': '#ECEAE4', '--ink-secondary': '#9A9D9F',
+              '--tod-accent': '#8F9B96', '--tod-accent-rgb': '143, 155, 150',
+              '--tod-glow': 'transparent'
             }
           };
         }
 
-        // 6. Blazing Sun / Hot Midday (high solar radiation >= 600 W/m² or hot >= 34°C)
+        // 6. Blazing Sun / Hot Midday (Warm amber basalt)
         if (rad >= 600 || temp >= 34) {
           return {
             label: rad >= 100 ? `BLAZING SUN · ${Math.round(rad)} W/m²` : 'HOT & SUNNY',
             palette: {
-              '--bg-base': '#1A120A', '--bg-vignette-center': '#312110', '--bg-vignette-edge': '#100B06',
-              '--flap-top-a': '#302214', '--flap-top-b': '#251A0F', '--flap-bot-a': '#291D11', '--flap-bot-b': '#1F150C',
-              '--surface-card': '#241A10', '--surface-elevated': '#322416',
-              '--hairline': 'rgba(255, 179, 71, 0.28)', '--hairline-strong': 'rgba(255, 179, 71, 0.45)',
-              '--ink-primary': '#FFF0D6', '--ink-secondary': '#D4B48C',
-              '--tod-accent': '#FFB347', '--tod-accent-rgb': '255, 179, 71',
-              '--tod-glow': 'rgba(255, 179, 71, 0.26)'
+              '--bg-base': '#16120E', '--bg-vignette-center': '#201A13', '--bg-vignette-edge': '#0F0C09',
+              '--flap-top-a': '#272018', '--flap-top-b': '#201A13', '--flap-bot-a': '#1F1913', '--flap-bot-b': '#19140F',
+              '--surface-card': '#1F1913', '--surface-elevated': '#2A221A',
+              '--hairline': 'rgba(244, 226, 196, 0.09)', '--hairline-strong': 'rgba(244, 226, 196, 0.18)',
+              '--ink-primary': '#F4ECDD', '--ink-secondary': '#B0A08A',
+              '--tod-accent': '#D69645', '--tod-accent-rgb': '214, 150, 69',
+              '--tod-glow': 'transparent'
             }
           };
         }
 
-        // 7. Cool Crisp Sunny Day (< 20°C)
+        // 7. Cool Crisp Sunny Day (< 20°C — Swiss mineral sage)
         if (temp < 20) {
           return {
             label: rad >= 100 ? `CRISP SUN · ${Math.round(rad)} W/m²` : 'COOL & CLEAR',
             palette: {
-              '--bg-base': '#0D1622', '--bg-vignette-center': '#182A3F', '--bg-vignette-edge': '#080E16',
-              '--flap-top-a': '#1B2D42', '--flap-top-b': '#142233', '--flap-bot-a': '#17273A', '--flap-bot-b': '#111E2D',
-              '--surface-card': '#142233', '--surface-elevated': '#1C3047',
-              '--hairline': 'rgba(122, 199, 245, 0.24)', '--hairline-strong': 'rgba(122, 199, 245, 0.40)',
-              '--ink-primary': '#EAF6FF', '--ink-secondary': '#9EC0DB',
-              '--tod-accent': '#7AC7F5', '--tod-accent-rgb': '122, 199, 245',
-              '--tod-glow': 'rgba(122, 199, 245, 0.22)'
+              '--bg-base': '#111214', '--bg-vignette-center': '#17191C', '--bg-vignette-edge': '#0C0D0F',
+              '--flap-top-a': '#1E2024', '--flap-top-b': '#191B1E', '--flap-bot-a': '#181A1D', '--flap-bot-b': '#131517',
+              '--surface-card': '#181A1E', '--surface-elevated': '#22252A',
+              '--hairline': 'rgba(242, 240, 234, 0.09)', '--hairline-strong': 'rgba(242, 240, 234, 0.17)',
+              '--ink-primary': '#F2F0EA', '--ink-secondary': '#9C9E9A',
+              '--tod-accent': '#5E9B76', '--tod-accent-rgb': '94, 155, 118',
+              '--tod-glow': 'transparent'
             }
           };
         }
 
-        // 8. Pleasant Bright Sunlit Day (default real daytime)
+        // 8. Pleasant Bright Sunlit Day (Matte Graphite Concrete)
         return {
           label: rad >= 100 ? `BRIGHT SUN · ${Math.round(rad)} W/m²` : 'SUNNY & MILD',
           palette: {
-            '--bg-base': '#12161E', '--bg-vignette-center': '#222A36', '--bg-vignette-edge': '#0A0D13',
-            '--flap-top-a': '#222B38', '--flap-top-b': '#1A212C', '--flap-bot-a': '#1E2632', '--flap-bot-b': '#161C26',
-            '--surface-card': '#1A222D', '--surface-elevated': '#242F3E',
-            '--hairline': 'rgba(244, 198, 122, 0.22)', '--hairline-strong': 'rgba(244, 198, 122, 0.38)',
-            '--ink-primary': '#F7F2E8', '--ink-secondary': '#B7BCC6',
-            '--tod-accent': '#F4C67A', '--tod-accent-rgb': '244, 198, 122',
-            '--tod-glow': 'rgba(244, 198, 122, 0.22)'
+            '--bg-base': '#141416', '--bg-vignette-center': '#1A1A1D', '--bg-vignette-edge': '#0E0E10',
+            '--flap-top-a': '#222226', '--flap-top-b': '#1C1C20', '--flap-bot-a': '#1A1A1E', '--flap-bot-b': '#151518',
+            '--surface-card': '#1C1C20', '--surface-elevated': '#25252A',
+            '--hairline': 'rgba(242, 240, 234, 0.08)', '--hairline-strong': 'rgba(242, 240, 234, 0.16)',
+            '--ink-primary': '#F2F0EA', '--ink-secondary': '#9C9A93',
+            '--tod-accent': '#C89B54', '--tod-accent-rgb': '200, 155, 84',
+            '--tod-glow': 'transparent'
           }
         };
       }
@@ -5991,11 +6183,11 @@
       }
 
       const SOLAR_KEYS = [
-        { e: -0.9, bg: '#090707', vig: '#16110E', edge: '#050404', top: '#1B1512', bot: '#120E0B', card: '#15110F', elev: '#201915', ink: '#E8BA88', sec: '#B08F6F', acc: '#DCA268' },
-        { e: -0.25, bg: '#0E0D17', vig: '#1D1829', edge: '#07060C', top: '#1F1B2B', bot: '#15121F', card: '#181422', elev: '#241F33', ink: '#E5DCF2', sec: '#9E97B8', acc: '#9DA7E8' },
-        { e: 0.04, bg: '#160F16', vig: '#2B1B22', edge: '#0D090E', top: '#2D1E26', bot: '#1C1318', card: '#21161D', elev: '#2E1F28', ink: '#FDE5D4', sec: '#C6A39B', acc: '#F49872' },
-        { e: 0.42, bg: '#0F1620', vig: '#1C2A3B', edge: '#080D14', top: '#1E2C3E', bot: '#131E2C', card: '#162332', elev: '#203146', ink: '#EDF5FF', sec: '#A2BACF', acc: '#7AC7F5' },
-        { e: 0.88, bg: '#12161E', vig: '#222A36', edge: '#0A0D13', top: '#222B38', bot: '#161C26', card: '#1A222D', elev: '#242F3E', ink: '#F7F2E8', sec: '#B7BCC6', acc: '#F4C67A' }
+        { e: -0.9, bg: '#070504', vig: '#0C0907', edge: '#040302', top: '#15100E', bot: '#0C0908', card: '#100C0A', elev: '#18120F', ink: '#C88C5A', sec: '#8C6444', acc: '#C24338' },
+        { e: -0.25, bg: '#0E0F12', vig: '#14161A', edge: '#090A0C', top: '#1B1D22', bot: '#131519', card: '#15171B', elev: '#1E2126', ink: '#E6E4DE', sec: '#9A9790', acc: '#C89B54' },
+        { e: 0.04, bg: '#15110E', vig: '#1D1712', edge: '#0E0B09', top: '#261F1A', bot: '#171310', card: '#1D1814', elev: '#27211B', ink: '#F0DEC2', sec: '#AA9882', acc: '#E05A2B' },
+        { e: 0.42, bg: '#111214', vig: '#17181B', edge: '#0C0D0F', top: '#1E2024', bot: '#141518', card: '#18191C', elev: '#212226', ink: '#F2F0EA', sec: '#9C9A93', acc: '#D69645' },
+        { e: 0.88, bg: '#141416', vig: '#1A1A1D', edge: '#0E0E10', top: '#222226', bot: '#151518', card: '#1C1C20', elev: '#25252A', ink: '#F2F0EA', sec: '#9C9A93', acc: '#C89B54' }
       ];
 
       function interpolateSolarPalette(elev, st) {
@@ -6020,19 +6212,20 @@
         const sec = lerpHex(lo.sec, hi.sec, t);
         let acc = lerpHex(lo.acc, hi.acc, t);
         if (st?.pomodoro?.active && st.pomodoro.phase === 'focus') {
-          acc = lerpHex(acc, '#E5A94C', 0.45);
+          acc = lerpHex(acc, '#D69645', 0.45);
         }
         const rgb = hexToRgb(acc);
+        const lineRgb = elev >= 0 ? '242, 240, 234' : '228, 198, 166';
         return {
           '--bg-base': bg, '--bg-vignette-center': vig, '--bg-vignette-edge': edge,
           '--flap-top-a': topA, '--flap-top-b': lerpHex(topA, botB, 0.35),
           '--flap-bot-a': lerpHex(topA, botB, 0.65), '--flap-bot-b': botB,
           '--surface-card': card, '--surface-elevated': elevC,
-          '--hairline': `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.22)`,
-          '--hairline-strong': `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.38)`,
+          '--hairline': `rgba(${lineRgb}, 0.08)`,
+          '--hairline-strong': `rgba(${lineRgb}, 0.16)`,
           '--ink-primary': ink, '--ink-secondary': sec,
           '--tod-accent': acc, '--tod-accent-rgb': `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`,
-          '--tod-glow': `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${elev >= 0 ? '0.22' : '0.16'})`
+          '--tod-glow': 'transparent'
         };
       }
 
@@ -6056,7 +6249,8 @@
         const code = Number(st.weather?.code || 0);
         const aqiBucket = Math.floor(Number(st.air?.naqi?.value || 0) / 50);
         const pomoFocus = Boolean(st?.pomodoro?.active && st.pomodoro.phase === 'focus');
-        const nextKey = `${minuteBucket}:${override}:${code}:${aqiBucket}:${pomoFocus}:${st.weather ? 1 : 0}`;
+        const daylightMode = st.config.daylightStyle || document.body.getAttribute('data-daylight') || 'graphite';
+        const nextKey = `${minuteBucket}:${override}:${daylightMode}:${code}:${aqiBucket}:${pomoFocus}:${st.weather ? 1 : 0}`;
         if (!force && nextKey === lastThemeKey) return;
         lastThemeKey = nextKey;
 
@@ -6068,8 +6262,9 @@
         const nextTod = override === 'auto' ? computeAutoTod(st.weather) : override;
         st.tod = nextTod;
         document.body.setAttribute('data-tod', nextTod);
+        const isPaperDay = daylightMode === 'paper' && (nextTod === 'morning' || nextTod === 'afternoon');
 
-        if (override === 'auto') {
+        if (override === 'auto' && !isPaperDay) {
           const atmos = st.weather ? resolveAtmosphere(st.weather, st.air, nextTod) : null;
           const isStormOrHaze = (code >= 51 && code <= 67) || (code >= 80 && code <= 99) || code === 45 || code === 48 || Number(st.air?.naqi?.value || 0) >= 200 || (Number(st.weather?.cloudCover || 0) >= 72 && st.weather?.isDay);
           const palette = (isStormOrHaze && atmos?.palette) ? atmos.palette : interpolateSolarPalette(astro.solarElev, st);
@@ -6078,7 +6273,7 @@
             document.body.style.setProperty(k, v);
           }
         } else {
-          st.atmosphereLabel = override.toUpperCase();
+          st.atmosphereLabel = (override === 'auto' ? nextTod : override).toUpperCase();
           clearDynamicVars();
         }
         const nightComfort = (nowDt.getHours() * 60 + nowDt.getMinutes()) >= (22 * 60 + 30) || nowDt.getHours() < 7;
@@ -6087,8 +6282,8 @@
           if (window.ApolloNative && typeof window.ApolloNative.setSystemBarColor === 'function') {
             const cs = getComputedStyle(document.body);
             window.ApolloNative.setSystemBarColor(
-              cs.getPropertyValue('--bg-base').trim() || '#0B0E13',
-              cs.getPropertyValue('--accent').trim() || '#68D4FF'
+              cs.getPropertyValue('--bg-base').trim() || '#111214',
+              cs.getPropertyValue('--accent').trim() || '#E05A2B'
             );
           }
         } catch (_) {}
@@ -6744,12 +6939,64 @@
         return `${dateStr} (${timeStr}): ${ev.title}${ev.location ? ' @ ' + ev.location : ''}`;
       }
 
+      function hasGatewayCal() {
+        const st = ApolloStore.get();
+        return Boolean(st.config.gatewayUrl && st.gateway?.online && st.gateway?.calendarEnabled);
+      }
+
       async function fetchFeed(force = false) {
-        const cfg = ApolloStore.get().config;
+        const st = ApolloStore.get();
+        const cfg = st.config;
         let url = (cfg.calendarUrl || '').trim();
         const secret = (cfg.calendarSecret || '').trim();
-        if (!url) { lastError = 'No calendar URL saved'; return events; }
+        const useGw = !url && hasGatewayCal();
+        if (!url && !useGw) { lastError = 'No calendar URL saved'; return events; }
         if (!force && lastSyncAt && Date.now() - lastSyncAt < 10 * 60 * 1000 && events.length) return events;
+
+        if (useGw) {
+          try {
+            const headers = cfg.gatewayToken ? { 'X-Apollo-Token': cfg.gatewayToken } : {};
+            const res = await fetchWithTimeout(`${cfg.gatewayUrl}/api/calendar?days=180`, { method: 'GET', headers }, 11000);
+            if (!res.ok) { lastError = `HTTP ${res.status}`; return events; }
+            const rawText = await res.text();
+            let parsed = null;
+            if (rawText && rawText.includes('BEGIN:VCALENDAR')) {
+              parsed = parseICS(rawText);
+            } else {
+              const j = JSON.parse((rawText || '').trim());
+              if (j && j.error) { lastError = String(j.error); return events; }
+              const arr = Array.isArray(j) ? j : (Array.isArray(j.events) ? j.events : (Array.isArray(j.items) ? j.items : (Array.isArray(j.data) ? j.data : [])));
+              parsed = arr.map((e) => {
+                const startVal = e.start?.dateTime || e.start?.date || e.startIso || e.start || e.startTime || e.startDate || e.date || e.when;
+                if (!startVal) return null;
+                let d = new Date(startVal);
+                if (isNaN(d.getTime()) && typeof startVal === 'string') { const p = parseIcsDate(startVal); if (p) d = p.date; }
+                const endVal = e.end?.dateTime || e.end?.date || e.endIso || e.end || e.endTime || e.endDate;
+                let ed = endVal ? new Date(endVal) : null;
+                if (ed && isNaN(ed.getTime()) && typeof endVal === 'string') { const ep = parseIcsDate(endVal); ed = ep ? ep.date : null; }
+                return isNaN(d.getTime()) ? null : {
+                  id: e.id || e.eventId || e.uid || '',
+                  title: String(e.title || e.summary || e.name || 'Event'),
+                  startTs: d.getTime(),
+                  endTs: (ed && !isNaN(ed.getTime())) ? ed.getTime() : undefined,
+                  allDay: Boolean(e.allDay || e.isAllDay || (typeof startVal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startVal))),
+                  location: String(e.location || e.where || '')
+                };
+              }).filter(Boolean).sort((a, b) => a.startTs - b.startTs);
+            }
+            if (parsed) {
+              events = parsed;
+              lastError = '';
+              lastSyncAt = Date.now();
+              saveCache();
+              if (typeof ApolloStore !== 'undefined') ApolloStore.emit('tasks');
+              renderWhisperRail();
+            }
+          } catch (e) {
+            lastError = e?.message || 'Gateway calendar error';
+          }
+          return events;
+        }
 
         const isAppsScript = /script\.google\.com\/macros\/s\//i.test(url);
         let reqUrl = url;
@@ -6878,8 +7125,9 @@
         saveLocalEvents();
         if (typeof ApolloStore !== 'undefined') ApolloStore.emit('tasks');
 
+        const useGw = !url && hasGatewayCal();
         const isAppsScript = /script\.google\.com\/macros\/s\//i.test(url);
-        if (!isAppsScript) {
+        if (!isAppsScript && !useGw) {
           return { savedLocally: true, syncedToGoogle: false, error: 'No Apps Script URL configured' };
         }
 
@@ -6899,13 +7147,18 @@
             recurrence: localRec.recurrence,
             details: localRec.location
           };
-          // Use text/plain to avoid Google Apps Script CORS preflight (OPTIONS) rejection
-          const res = await fetchWithTimeout(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            redirect: 'follow',
-            body: JSON.stringify(payload)
-          }, 11000);
+          const res = useGw
+            ? await fetchWithTimeout(`${cfg.gatewayUrl}/api/calendar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...(cfg.gatewayToken ? { 'X-Apollo-Token': cfg.gatewayToken } : {}) },
+                body: JSON.stringify(payload)
+              }, 11000)
+            : await fetchWithTimeout(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                redirect: 'follow',
+                body: JSON.stringify(payload)
+              }, 11000);
           const txt = await res.text();
           let ok = false;
           let errMsg = '';
@@ -6932,14 +7185,21 @@
         const cfg = ApolloStore.get().config;
         const url = (cfg.calendarUrl || '').trim();
         const secret = (cfg.calendarSecret || '').trim();
-        if (!/script\.google\.com\/macros\/s\//i.test(url)) return { ok: false, error: 'No Apps Script URL' };
+        const useGw = !url && hasGatewayCal();
+        if (!/script\.google\.com\/macros\/s\//i.test(url) && !useGw) return { ok: false, error: 'No Apps Script URL' };
         try {
-          const res = await fetchWithTimeout(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            redirect: 'follow',
-            body: JSON.stringify({ action: actionName, secret, calsecret: secret, key: secret, ...data })
-          }, 11000);
+          const res = useGw
+            ? await fetchWithTimeout(`${cfg.gatewayUrl}/api/calendar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...(cfg.gatewayToken ? { 'X-Apollo-Token': cfg.gatewayToken } : {}) },
+                body: JSON.stringify({ action: actionName, ...data })
+              }, 11000)
+            : await fetchWithTimeout(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                redirect: 'follow',
+                body: JSON.stringify({ action: actionName, secret, calsecret: secret, key: secret, ...data })
+              }, 11000);
           const j = JSON.parse((await res.text() || '').trim());
           return { ok: Boolean(j && (j.ok || j.success)), error: j?.error || '' };
         } catch (e) {
@@ -6988,21 +7248,24 @@
 
       function getPromptSummary() {
         const cfg = ApolloStore.get().config;
+        const hasRemote = Boolean(cfg.calendarUrl || hasGatewayCal());
         const list = getUpcoming(28);
         if (!list.length) {
-          if (!cfg.calendarUrl) return 'none (no Google Calendar link configured)';
+          if (!hasRemote) return 'none (no Google Calendar link configured)';
           return lastError ? `configured but failed to sync (${lastError})` : 'connected (no upcoming events in next 180 days)';
         }
-        const suffix = (!cfg.calendarUrl ? ' [saved in Apollo local calendar memory]' : (lastError ? ` [remote sync note: ${lastError}]` : ''));
+        const suffix = (!hasRemote ? ' [saved in Apollo local calendar memory]' : (lastError ? ` [remote sync note: ${lastError}]` : ''));
         return list.map(formatEventLabel).join(' | ') + suffix;
       }
 
       function init() {
         loadCache();
-        if (ApolloStore.get().config.calendarUrl) {
+        if (ApolloStore.get().config.calendarUrl || hasGatewayCal()) {
           fetchFeed(true);
-          setInterval(() => fetchFeed(true), 15 * 60 * 1000);
         }
+        setInterval(() => {
+          if (ApolloStore.get().config.calendarUrl || hasGatewayCal()) fetchFeed(true);
+        }, 15 * 60 * 1000);
       }
 
       return { init, fetchFeed, createEvent, updateEvent, deleteEvent, getEventsForRange, getUpcoming, getPromptSummary, formatEventLabel, toLocalIsoDate, getLastError: () => lastError, getLastSyncAt: () => lastSyncAt };
@@ -8585,14 +8848,14 @@
         const st = ApolloStore.get();
         const url = st.config.gatewayUrl;
         if (!url) {
-          st.gateway = { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: '' };
+          st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: '' };
           ApolloStore.emit('gateway');
           return false;
         }
         try {
           const res = await fetchWithTimeout(`${url}/api/status`, { method: 'GET', headers: authHeaders() }, 4000);
           if (!res.ok) {
-            st.gateway = { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: `HTTP ${res.status}` };
+            st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: `HTTP ${res.status}` };
             ApolloStore.emit('gateway');
             return false;
           }
@@ -8602,6 +8865,7 @@
             online: true,
             guest: isGuest,
             kvEnabled: !isGuest && Boolean(d.kv_enabled),
+            calendarEnabled: !isGuest && Boolean(d.calendar_enabled),
             aiEnabled: Boolean(d.ai_enabled),
             ttsEnabled: Boolean(d.tts_enabled),
             providers: Array.isArray(d.providers) ? d.providers : [],
@@ -8609,10 +8873,16 @@
           };
           ApolloStore.emit('gateway');
           if (!quiet) showToast(isGuest ? `Edge Gateway GUEST (${st.gateway.providers.length} secrets · memory isolated)` : `Edge Gateway online (${st.gateway.providers.length} secrets)`);
+          if (!isGuest && d.home_city && !localStorage.getItem(LS.CITY) && typeof WeatherPollutionService !== 'undefined') {
+            WeatherPollutionService.setCityByName(d.home_city).catch(() => {});
+          }
+          if (st.gateway.calendarEnabled && typeof CalendarFeedService !== 'undefined') {
+            CalendarFeedService.fetchFeed(true).catch(() => {});
+          }
           if (st.gateway.kvEnabled && !isGuest) syncMemory('pull').catch(() => {});
           return true;
         } catch (e) {
-          st.gateway = { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: e?.message || 'unreachable' };
+          st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: e?.message || 'unreachable' };
           ApolloStore.emit('gateway');
           return false;
         }
@@ -8716,6 +8986,25 @@
                 if ((Array.isArray(d.cognitiveNodes) || Array.isArray(d.cognitiveEdges)) && typeof CognitiveGraphEngine !== 'undefined' && CognitiveGraphEngine.mergeRemote) {
                   CognitiveGraphEngine.mergeRemote(d.cognitiveNodes || [], d.cognitiveEdges || []);
                 }
+                if (Array.isArray(d.milestones) && typeof MilestoneEngine !== 'undefined' && MilestoneEngine.setAll) {
+                  MilestoneEngine.setAll(d.milestones);
+                }
+                if (Array.isArray(d.scratchpad) && typeof ScratchpadEngine !== 'undefined' && ScratchpadEngine.setAll) {
+                  ScratchpadEngine.setAll(d.scratchpad);
+                }
+                if (d.studyStats && typeof StudyStats !== 'undefined' && StudyStats.importData) {
+                  StudyStats.importData(d.studyStats);
+                }
+                if (d.vaultPrefs && typeof d.vaultPrefs === 'object') {
+                  if (d.vaultPrefs.city && !localStorage.getItem(LS.CITY)) {
+                    st.config.city = String(d.vaultPrefs.city);
+                    localStorage.setItem(LS.CITY, st.config.city);
+                  }
+                  if (d.vaultPrefs.voicePreset && !localStorage.getItem(LS.VOICE_PRESET)) {
+                    st.config.voicePreset = String(d.vaultPrefs.voicePreset);
+                    localStorage.setItem(LS.VOICE_PRESET, st.config.voicePreset);
+                  }
+                }
               } finally {
                 ApolloStore.setRemoteSyncFlag(false);
               }
@@ -8732,7 +9021,11 @@
                 cognitiveNodes: (cg.nodes || []).slice(0, 120),
                 cognitiveEdges: (cg.edges || []).slice(0, 250),
                 reminders: st.reminders.slice(0, 50),
-                alarms: st.alarms.slice(0, 30)
+                alarms: st.alarms.slice(0, 30),
+                milestones: typeof MilestoneEngine !== 'undefined' ? MilestoneEngine.getAll().slice(0, 25) : [],
+                scratchpad: typeof ScratchpadEngine !== 'undefined' ? ScratchpadEngine.list().slice(0, 40) : [],
+                studyStats: typeof StudyStats !== 'undefined' ? StudyStats.exportData() : { days: {}, subjects: {} },
+                vaultPrefs: { city: st.config.city, voicePreset: st.config.voicePreset, updatedAt: Date.now() }
               })
             }, 4500);
           }
@@ -11844,7 +12137,7 @@
             showToast(`Added "${ev.title}" (${ev.durationMinutes}m) to Google Calendar`);
             await speak(spokenReply || `Done, master. I added ${ev.title} for ${ev.displayDate}${timePart} (${ev.durationMinutes} minutes)${recurText} directly to your Google Calendar.`);
           } else {
-            const hasUrl = Boolean(st.config.calendarUrl);
+            const hasUrl = Boolean(st.config.calendarUrl || st.gateway?.calendarEnabled);
             showToast(`Saved "${ev.title}" locally (Google auto-sync unavailable)`);
             await speak(spokenReply || `I saved ${ev.title} for ${ev.displayDate}${timePart} (${ev.durationMinutes} minutes) in local calendar memory, master. Live Google Calendar auto-sync is not available${hasUrl ? ' (' + (writeRes?.error || 'Apps Script write handler not active') + ')' : ' — connect your Apps Script URL or tap Add to Google Calendar on screen'}.`);
           }
@@ -11888,7 +12181,7 @@
           return true;
         }
         if (type === 'show_calendar') {
-          if (st.config.calendarUrl) await CalendarFeedService.fetchFeed(true);
+          if (st.config.calendarUrl || st.gateway?.calendarEnabled) await CalendarFeedService.fetchFeed(true);
           if (isStale()) return true;
           const upcoming = CalendarFeedService.getUpcoming(12);
           CardRenderer.show({ type: 'calendar_agenda', data: { events: upcoming } });
@@ -12438,7 +12731,7 @@
         const st = ApolloStore.get();
         await Promise.all([
           !st.weather ? WeatherPollutionService.fetchAll().catch(() => {}) : Promise.resolve(),
-          st.config.calendarUrl ? CalendarFeedService.fetchFeed(false).catch(() => {}) : Promise.resolve()
+          (st.config.calendarUrl || st.gateway?.calendarEnabled) ? CalendarFeedService.fetchFeed(false).catch(() => {}) : Promise.resolve()
         ]);
         const parts = [];
         const who = MasterMemoryEngine.getAddressName();
@@ -12616,7 +12909,7 @@
 
         // 0. Honest Local Slash-Command & Calendar Integration Guard (never fall back to web search or hallucinate!)
         if (/^\/google\s+sync\b|^(?:run\s+)?google\s+calendar\s+sync[!.?]*$|^sync\s+(?:my\s+)?google\s+calendar[!.?]*$/i.test(lower)) {
-          if (!st.config.calendarUrl) {
+          if (!st.config.calendarUrl && !st.gateway?.calendarEnabled) {
             CardRenderer.show({ type: 'setup_guide' });
             await speak(`No Google Calendar URL or Apps Script bridge is configured yet, ${MasterMemoryEngine.getAddressName()}. Add your calendar link in Settings or via URL hash to sync.`);
             return;
@@ -12632,7 +12925,7 @@
           return;
         }
         if (/^\/google\s+(?:authorize|auth|connect|calendar\s+connect)\b|^(?:google\s+(?:authorize|calendar\s+connect))[!.?]*$/i.test(lower)) {
-          const isApps = /script\.google\.com\/macros\/s\//i.test(st.config.calendarUrl || '');
+          const isApps = Boolean(/script\.google\.com\/macros\/s\//i.test(st.config.calendarUrl || '') || st.gateway?.calendarEnabled);
           const msg = isApps
             ? `Your Google Apps Script Calendar bridge is already connected, ${MasterMemoryEngine.getAddressName()}. Standalone Apollo uses your Apps Script link instead of browser OAuth.`
             : `Standalone Apollo does not have a built-in OAuth popup for slash authorize, ${MasterMemoryEngine.getAddressName()}. Connect your Google Apps Script Web App URL via URL hash or Paste Config to enable two-way sync.`;
@@ -13639,13 +13932,18 @@
           enterFollowUp: shouldOpenFollowUp(aiResult?.action?.type || 'none', speakText),
           onAudioStart: () => {
             hideThinking();
+            const rdNow = ApolloStore.get().routerDiag || {};
             CardRenderer.show({
               type: 'summary',
               data: {
                 title: query,
                 body: aiResult.display || speakText,
+                speakText,
                 sources: aiResult.sources || [],
-                searchUrl: aiResult.searchUrl || ''
+                searchUrl: aiResult.searchUrl || '',
+                provider: rdNow.lastProvider || '',
+                lane: rdNow.lastLane || '',
+                latencyMs: rdNow.lastLatencyMs || 0
               }
             });
           }
@@ -14044,7 +14342,7 @@
         }
 
         // Refresh Google Calendar BEFORE building the system prompt so Apollo ALWAYS reads fresh events
-        if (st.config.calendarUrl && /\b(calendar|schedule|board|exam|test|class|meeting|event|timetable|date\s*sheet|tomorrow|today|week|month|upcoming|agenda|plan)\b/i.test(pLower)) {
+        if ((st.config.calendarUrl || st.gateway?.calendarEnabled) && /\b(calendar|schedule|board|exam|test|class|meeting|event|timetable|date\s*sheet|tomorrow|today|week|month|upcoming|agenda|plan)\b/i.test(pLower)) {
           const lastSync = typeof CalendarFeedService.getLastSyncAt === 'function' ? CalendarFeedService.getLastSyncAt() : 0;
           if (!lastSync || Date.now() - lastSync > 15000) {
             await CalendarFeedService.fetchFeed(true);
@@ -15713,7 +16011,7 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         try {
           let calCount = 0;
           if (typeof ApolloConnectivity === 'undefined' || !ApolloConnectivity.isOffline()) {
-            if (typeof CalendarFeedService !== 'undefined' && st.config.calendarUrl) {
+            if (typeof CalendarFeedService !== 'undefined' && (st.config.calendarUrl || st.gateway?.calendarEnabled)) {
               const evs = await CalendarFeedService.fetchFeed(true).catch(() => []);
               if (Array.isArray(evs)) calCount = evs.length;
             }
@@ -17604,42 +17902,116 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           const validSources = (Array.isArray(d.sources) ? d.sources : []).filter((s) => s && WebSearchService.isSafePublicHttpsUrl(s.url));
           const safeGoogleUrl = d.searchUrl && /^https:\/\/www\.google\.com\/search\?/i.test(String(d.searchUrl)) ? d.searchUrl : '';
           const sourcesHtml = (validSources.length || safeGoogleUrl) ? `
-            <div class="web-sources-row stagger-item stagger-4">
-              ${validSources.slice(0, 4).map((s, idx) => `<a class="web-source-chip" href="${escHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escHTML(s.title)}</a><button class="hw-btn mono" data-browse-idx="${idx}" type="button">Read Page</button>`).join('')}
-              ${safeGoogleUrl ? `<a class="hw-btn accent" href="${escHTML(safeGoogleUrl)}" target="_blank" rel="noopener noreferrer">Open in Google</a>` : ''}
+            <div class="ans-footer-rail stagger-item stagger-3">
+              <div class="web-sources-row">
+                ${validSources.slice(0, 4).map((s, idx) => `<a class="web-source-chip" href="${escHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escHTML(s.title)}</a><button class="ans-tool-btn mono" data-browse-idx="${idx}" type="button">Read Page</button>`).join('')}
+                ${safeGoogleUrl ? `<a class="ans-tool-btn primary mono" href="${escHTML(safeGoogleUrl)}" target="_blank" rel="noopener noreferrer">Open Google</a>` : ''}
+              </div>
             </div>` : '';
-          // Safe XSS-proof Markdown formatter (headings, **bold**, *italic*, `code`, bullet/step lists, equations)
+          // Safe XSS-proof Markdown formatter (tables, headings, bullets, numbered steps, equations, inline code)
           const formatInlineMd = (safeEscaped) => safeEscaped
             .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
             .replace(/`([^`\n]+)`/g, '<code class="md-inline-code">$1</code>')
             .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
           const rawBody = String(d.body || '');
-          const lines = rawBody.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-          const hasRichLines = lines.length >= 2 || lines.some((l) => /^#{1,4}\s+|^[-*•]\s+|^\d+[.)]\s+|\*\*[^*]+\*\*/.test(l));
-          const bodyHtml = hasRichLines
-            ? `<div class="card-list stagger-item stagger-3">${lines.map((l) => {
-                if (/^#{1,4}\s+/.test(l)) {
-                  const hTxt = l.replace(/^#{1,4}\s+/, '').replace(/\*\*/g, '');
-                  return `<div class="md-heading mono">${escHTML(hTxt)}</div>`;
-                }
-                if (/^[-*•]\s+/.test(l)) {
-                  const bTxt = l.replace(/^[-*•]\s+/, '');
-                  return `<div class="md-bullet-row">• ${formatInlineMd(escHTML(bTxt))}</div>`;
-                }
-                const isEq = /=|→|⇒|≈/.test(l) && l.length < 110 && !/^\*\*/.test(l);
-                return `<div class="${isEq ? 'study-eq-box mono' : 'study-step-row'}">${formatInlineMd(escHTML(l))}</div>`;
-              }).join('')}</div>`
-            : `<div class="card-body-text stagger-item stagger-3">${formatInlineMd(escHTML(rawBody))}</div>`;
+          const rawLines = rawBody.split(/\r?\n/);
+          const bodyParts = [];
+          let tableRows = [];
+          const flushTable = () => {
+            if (!tableRows.length) return;
+            const cleanRows = tableRows.filter((r) => !/^\|(?:\s*:?-{2,}:?\s*\|)+\s*$/.test(r.trim()));
+            if (cleanRows.length) {
+              const parseCells = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => formatInlineMd(escHTML(c.trim())));
+              const hasSep = tableRows.length > 1 && /^\|(?:\s*:?-{2,}:?\s*\|)+\s*$/.test(tableRows[1].trim());
+              const headRow = hasSep ? parseCells(cleanRows[0]) : null;
+              const dataRows = (hasSep ? cleanRows.slice(1) : cleanRows).map(parseCells);
+              bodyParts.push(
+                `<table class="ans-table">` +
+                (headRow ? `<thead><tr>${headRow.map((c) => `<th class="mono">${c}</th>`).join('')}</tr></thead>` : '') +
+                `<tbody>${dataRows.map((cells) => `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>` +
+                `</table>`
+              );
+            }
+            tableRows = [];
+          };
+          for (let i = 0; i < rawLines.length; i++) {
+            const l = rawLines[i].trim();
+            if (!l) { flushTable(); continue; }
+            if (/^\|.*\|$/.test(l)) { tableRows.push(l); continue; }
+            flushTable();
+            if (/^#{1,4}\s+/.test(l)) {
+              const hTxt = l.replace(/^#{1,4}\s+/, '').replace(/\*\*/g, '');
+              bodyParts.push(`<div class="md-heading mono">${escHTML(hTxt)}</div>`);
+              continue;
+            }
+            if (/^[-*•]\s+/.test(l)) {
+              const bTxt = l.replace(/^[-*•]\s+/, '');
+              bodyParts.push(`<div class="ans-bullet-row"><span class="ans-bullet-sq"></span><span>${formatInlineMd(escHTML(bTxt))}</span></div>`);
+              continue;
+            }
+            const stepM = l.match(/^(\d{1,2})[.)]\s+(.+)/);
+            if (stepM) {
+              bodyParts.push(`<div class="ans-step-row"><span class="ans-step-num mono">${String(stepM[1]).padStart(2, '0')}</span><span>${formatInlineMd(escHTML(stepM[2]))}</span></div>`);
+              continue;
+            }
+            const isEq = /[=→⇒≈]/.test(l) && l.length < 110 && !/^\*\*/.test(l) && !/^https?:/i.test(l);
+            bodyParts.push(isEq
+              ? `<div class="study-eq-box mono">${formatInlineMd(escHTML(l))}</div>`
+              : `<div class="ans-prose">${formatInlineMd(escHTML(l))}</div>`);
+          }
+          flushTable();
+          const rdInfo = ApolloStore.get().routerDiag || {};
+          const provLabel = d.provider || rdInfo.lastProvider || '';
+          const latMs = Number(d.latencyMs || rdInfo.lastLatencyMs || 0);
+          const metaParts = [];
+          if (provLabel) metaParts.push(provLabel);
+          if (latMs > 0) metaParts.push(`${(latMs / 1000).toFixed(latMs < 1000 ? 2 : 1)}s`);
+          const tagText = validSources.length ? 'LIVE WEB' : (d.lane === 'study' ? 'STUDY BRIEF' : 'RESPONSE');
+          const showPromptBar = d.title && d.title.trim() && d.title.trim().toLowerCase() !== 'apollo';
           mount.innerHTML = `
-            <div class="apollo-card">
-              <div class="card-header stagger-item stagger-1">
-                <div class="card-kicker mono"><span class="dot"></span><span>APOLLO RESPONSE</span></div>
-                <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
+            <div class="apollo-card is-answer-sheet">
+              <div class="ans-chrome-bar">
+                <div class="ans-chrome-left">
+                  <span class="ans-tag mono">${tagText}</span>
+                  <span class="ans-meta-label mono">${escHTML(metaParts.length ? metaParts.join(' · ') : 'APOLLO INSTRUMENT')}</span>
+                </div>
+                <div class="ans-tools">
+                  <button class="ans-tool-btn mono" id="btn-card-copy" type="button">Copy</button>
+                  <button class="ans-tool-btn mono" id="btn-card-replay" type="button">Replay</button>
+                  <button class="ans-tool-btn primary mono" id="btn-card-dismiss" type="button">Done</button>
+                </div>
               </div>
-              <div class="card-subtitle stagger-item stagger-2">${escHTML(d.title)}</div>
-              ${bodyHtml}
+              ${showPromptBar ? `<div class="ans-prompt-bar stagger-item stagger-1">${escHTML(d.title)}</div>` : ''}
+              <div class="ans-body stagger-item stagger-2">
+                ${bodyParts.join('') || `<div class="ans-prose">${formatInlineMd(escHTML(rawBody))}</div>`}
+              </div>
               ${sourcesHtml}
             </div>`;
+          const copyBtn = $('btn-card-copy');
+          if (copyBtn) {
+            copyBtn.onclick = async () => {
+              const payload = showPromptBar ? `${d.title}\n\n${rawBody}` : rawBody;
+              try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  await navigator.clipboard.writeText(payload);
+                  copyBtn.textContent = 'Copied';
+                  showToast('Answer copied to clipboard');
+                  setTimeout(() => { if ($('btn-card-copy')) $('btn-card-copy').textContent = 'Copy'; }, 1600);
+                } else {
+                  showToast('Clipboard unavailable in this view');
+                }
+              } catch (_) {
+                showToast('Clipboard blocked by browser');
+              }
+            };
+          }
+          const replayBtn = $('btn-card-replay');
+          if (replayBtn) {
+            replayBtn.onclick = () => {
+              const spk = d.speakText || sanitizeSpeechText(rawBody).slice(0, 320);
+              if (spk) VoiceEngine.speak(spk, { enterFollowUp: true });
+            };
+          }
           mount.querySelectorAll('[data-browse-idx]').forEach((btn) => {
             btn.onclick = () => {
               const target = validSources[Number(btn.dataset.browseIdx)];
@@ -17811,6 +18183,18 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         $('diag-tod-grid').querySelectorAll('.diag-chip').forEach((b) => {
           b.classList.toggle('selected', b.dataset.tod === (st.config.todOverride || 'auto'));
         });
+
+        // Appearance & Visualizer toggles
+        const curDaylight = st.config.daylightStyle || document.body.getAttribute('data-daylight') || 'graphite';
+        const curViz = st.config.vizStyle || document.body.getAttribute('data-viz') || 'strip';
+        if ($('btn-daylight-toggle')) {
+          $('btn-daylight-toggle').textContent = curDaylight === 'paper' ? 'Daylight: Paper' : 'Daylight: Graphite';
+          $('btn-daylight-toggle').classList.toggle('selected', curDaylight === 'paper');
+        }
+        if ($('btn-viz-toggle')) {
+          $('btn-viz-toggle').textContent = curViz === 'orb' ? 'Visualizer: AI Orb' : 'Visualizer: Acoustic Strip';
+          $('btn-viz-toggle').classList.toggle('selected', curViz === 'orb');
+        }
 
         // Clock Style chips
         if ($('diag-clock-style-grid')) {
@@ -18271,6 +18655,31 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           YouTubeStreamer.playByQuery('lofi beats to relax study', 'jfKfPfyJRdk');
         };
 
+        if ($('btn-daylight-toggle')) {
+          $('btn-daylight-toggle').onclick = () => {
+            const cfg = ApolloStore.get().config;
+            const next = (cfg.daylightStyle === 'paper') ? 'graphite' : 'paper';
+            cfg.daylightStyle = next;
+            document.body.setAttribute('data-daylight', next);
+            try { localStorage.setItem(LS.DAYLIGHT_STYLE, next); } catch (_) {}
+            TimeThemeEngine.apply(true);
+            syncUI();
+            showToast(next === 'paper' ? 'Daylight: Paper Stoneware (morning/afternoon)' : 'Daylight: Graphite Matte');
+          };
+        }
+        if ($('btn-viz-toggle')) {
+          $('btn-viz-toggle').onclick = () => {
+            const cfg = ApolloStore.get().config;
+            const next = (cfg.vizStyle === 'orb') ? 'strip' : 'orb';
+            cfg.vizStyle = next;
+            document.body.setAttribute('data-viz', next);
+            try { localStorage.setItem(LS.VIZ_STYLE, next); } catch (_) {}
+            UIMotion.syncTargets();
+            syncUI();
+            showToast(next === 'orb' ? 'Visualizer: AI Orb (Legacy)' : 'Visualizer: Acoustic Strip');
+          };
+        }
+
         $('diag-sky-grid').addEventListener('click', (e) => {
           const btn = e.target.closest('[data-sky]');
           if (!btn) return;
@@ -18297,6 +18706,11 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           try { showToast(`${name} error: ${(e && e.message) ? e.message.slice(0, 50) : e}`); } catch (_) {}
         }
       };
+      try {
+        const bootCfg = ApolloStore.get().config || {};
+        document.body.setAttribute('data-daylight', bootCfg.daylightStyle === 'paper' ? 'paper' : 'graphite');
+        document.body.setAttribute('data-viz', bootCfg.vizStyle === 'orb' ? 'orb' : 'strip');
+      } catch (_) {}
       safeInit('Clock', () => FlipClockRenderer.init());
       safeInit('LivingSky', () => LivingSkyRenderer.init());
       safeInit('Weather', () => WeatherPollutionService.init());
