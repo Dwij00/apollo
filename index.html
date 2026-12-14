@@ -164,6 +164,28 @@
     body[data-theme="daylight-paper"][data-clock-style="editorial"] .flip-half,
     body[data-theme="daylight-paper"][data-clock-style="analog"] .flip-half { color: #100F0F !important; }
     body[data-theme="daylight-paper"] .flip-card { box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 10px 24px rgba(16, 15, 15, 0.16); }
+    /* Daylight Paper High-Contrast Overrides */
+    body[data-theme="daylight-paper"] .presence-status.is-live { color: #2B6A4A !important; opacity: 1; }
+    body[data-theme="daylight-paper"] .presence-dot.live { background: #2B6A4A; box-shadow: 0 0 6px rgba(43, 106, 74, 0.38); }
+    body[data-theme="daylight-paper"] .presence-status.is-needs-tap { color: #9A4D10 !important; opacity: 1; }
+    body[data-theme="daylight-paper"] .diag-chip.selected,
+    body[data-theme="daylight-paper"] .studio-tab-btn.active,
+    body[data-theme="daylight-paper"] .hw-btn.accent,
+    body[data-theme="daylight-paper"] .alarm-day-chip.on,
+    body[data-theme="daylight-paper"] .alarm-toggle-pill.on {
+      color: #5C3D18 !important;
+      border-color: rgba(92, 61, 24, 0.56) !important;
+      background: rgba(214, 75, 31, 0.14) !important;
+    }
+    body[data-theme="daylight-paper"] .diag-chip.ok { color: #2B6A4A !important; border-color: rgba(43, 106, 74, 0.45) !important; }
+    body[data-theme="daylight-paper"] .diag-chip.warn { color: #9E2A22 !important; border-color: rgba(158, 42, 34, 0.45) !important; }
+    body[data-theme="daylight-paper"] .stepper-val { color: #5C3D18; }
+    body[data-theme="daylight-paper"] .stepper-fill { background: #D64B1F; }
+    body[data-theme="daylight-paper"] .stepper-track { background: rgba(16, 15, 15, 0.10); }
+    body[data-theme="daylight-paper"] .bridge-pill { color: #2B6A4A; border-color: rgba(43, 106, 74, 0.36); background: rgba(43, 106, 74, 0.08); }
+    body[data-theme="daylight-paper"] .bridge-pill-dot { background: #2B6A4A; }
+    body[data-theme="daylight-paper"] .clock-colon span,
+    body[data-theme="daylight-paper"] .cs-colon span { background: #100F0F; }
 
     /* Calibrated Kelvin / Braun / Leica Semantic State Accents (Zero Neon Cyan) */
     body[data-state="LISTENING"],
@@ -322,6 +344,18 @@
       position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100vw; height: 100vh; z-index: 5;
       pointer-events: none; opacity: 0; will-change: transform, opacity;
     }
+    #singularity-idle-dot {
+      position: fixed; left: 50%; top: 24px; width: 7px; height: 7px; margin-left: -3.5px;
+      border-radius: 50%; background: var(--accent); opacity: 0; pointer-events: none; z-index: 6;
+      transition: opacity 0.4s ease;
+    }
+    body[data-state="AMBIENT_IDLE"][data-singularity-idle="micro-dot"] #singularity-idle-dot {
+      opacity: 0.72;
+      animation: calmDotBreathe 4s ease-in-out infinite;
+    }
+    body[data-state="AMBIENT_IDLE"][data-singularity-idle="ambient"] #singularity-canvas {
+      opacity: 0.42 !important;
+    }
 
     /* =========================================================================
        2. STANDBY STAGE — 14% TOP / 68% FLIP CLOCK / 18% WHISPER RAIL
@@ -340,9 +374,34 @@
       background: #000000; opacity: 0; pointer-events: none; transition: opacity 0.45s ease;
     }
 
+    /* Subtle Top-Left Settings Trigger (Chrome 80 safe) */
+    #btn-open-settings {
+      position: fixed; top: 18px; left: 18px; width: 34px; height: 34px; border-radius: 8px;
+      border: 1px solid var(--hairline-strong); background: var(--surface-card); color: var(--ink-secondary);
+      display: flex; align-items: center; justify-content: center; opacity: 0.48; cursor: pointer; z-index: 60;
+      transition: opacity 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+    }
+    #btn-open-settings:hover, #btn-open-settings:active { opacity: 1; color: var(--ink-primary); border-color: var(--accent); }
+    #btn-open-settings:active { transform: scale(0.94); }
+    #btn-open-settings svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    body[data-state="BEDSIDE_SLEEP"] #btn-open-settings,
+    body[data-state="DEEP_SLEEP"] #btn-open-settings { opacity: 0.15; }
+    body[data-state="BLACKOUT_SLEEP"] #btn-open-settings,
+    body[data-state="MUSIC_MODE"] #btn-open-settings,
+    body[data-state="YOUTUBE_MODE"] #btn-open-settings { opacity: 0; pointer-events: none; }
+
     .top-strip { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto; padding-top: 2px; }
-    .top-left-meta { display: flex; flex-direction: column; justify-content: center; cursor: pointer; padding: 4px 10px 4px 0; }
+    .top-left-meta {
+      display: flex; flex-direction: column; justify-content: center; cursor: pointer;
+      padding: 4px 10px 4px 0; margin-left: 46px;
+      transform: scale(var(--topbar-scale, 1)); transform-origin: top left;
+      transition: transform 0.25s var(--ease-out), opacity 0.25s ease;
+    }
     .top-left-meta > * + * { margin-top: 6px; }
+    body.hide-topbar .top-left-meta { opacity: 0; visibility: hidden; pointer-events: none; }
+    body.hide-top-date #clock-date-strip { display: none !important; }
+    body.hide-top-mic #presence-status { display: none !important; }
+    body.hide-top-sleep #btn-quick-sleep { display: none !important; }
     .clock-date-strip {
       font-size: 17.5px; font-weight: 500;
       letter-spacing: 0.24em; text-transform: uppercase;
@@ -493,13 +552,22 @@
 
     /* Compact Matte Weather + Basic AQI Widget */
     .weather-widget {
-      position: relative; width: 280px; height: 96px; border-radius: 10px; overflow: hidden;
+      position: relative; width: var(--weather-w, 256px); height: 96px; border-radius: 10px; overflow: hidden;
       border: 1px solid var(--hairline-strong); background: var(--surface-card);
       box-shadow: none; cursor: pointer; flex-shrink: 0;
       contain: layout style paint;
-      transition: transform 0.08s cubic-bezier(0.2, 0, 0, 1), background-color var(--theme-xfade), border-color var(--theme-xfade);
+      transform: scale(var(--weather-scale, 1)); transform-origin: top right;
+      transition: transform 0.18s var(--ease-out), width 0.25s var(--ease-out), background-color var(--theme-xfade), border-color var(--theme-xfade);
     }
-    .weather-widget:active { transform: scale(0.965); }
+    body.hide-weather .weather-widget { display: none !important; }
+    body[data-weather-mode="compact"] .weather-widget { height: 66px; }
+    body[data-weather-mode="compact"] .wx-hl-text,
+    body[data-weather-mode="compact"] .wx-widget-bottom { display: none; }
+    body[data-weather-corner="bottom-right"] .weather-widget {
+      position: fixed; right: 32px; bottom: 20px; z-index: 12; transform-origin: bottom right;
+    }
+    body[data-weather-corner="bottom-right"] #whisper-tasks-slot { margin-bottom: 108px; }
+    .weather-widget:active { transform: scale(calc(var(--weather-scale, 1) * 0.965)); }
     #weather-sky-canvas { display: none; }
     .wx-widget-inner { position: relative; z-index: 1; height: 100%; padding: 11px 15px 10px 14px; display: flex; flex-direction: column; justify-content: space-between; }
     .wx-widget-top { display: flex; align-items: center; justify-content: space-between; }
@@ -547,11 +615,13 @@
        3. ALWAYS-ON CLOCK SUITE (FLIQLO, CLOCKSAVER, POLARCLOCK 3, WORD CLOCK, DIGITAL-7, EMBER)
        ========================================================================= */
     .clock-stage {
-      position: absolute; top: var(--clock-center-y, 52%); left: 50%; transform: translate(-50%, -50%);
+      position: absolute; top: var(--clock-center-y, 52%); left: 50%;
+      margin-top: var(--clock-offset-y, 0px);
+      transform: translate(-50%, -50%);
       display: flex; align-items: center; justify-content: center; cursor: pointer;
       contain: layout style;
       opacity: var(--clock-dim-opacity, 1);
-      transition: top 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+      transition: top 0.42s cubic-bezier(0.22, 1, 0.36, 1), margin-top 0.32s var(--ease-out), opacity 0.55s ease;
     }
     .clock-digits-row { display: flex; align-items: flex-end; justify-content: center; }
     .clock-digits-row > * + * { margin-left: var(--clock-colon-gap, 18px); }
@@ -562,7 +632,7 @@
       position: relative;
       width: var(--clock-card-w, 240px);
       height: var(--clock-card-h, 420px);
-      border-radius: 22px; background: var(--flap-bot-b); overflow: hidden;
+      border-radius: var(--clock-radius, 16px); background: var(--flap-bot-b); overflow: hidden;
       border: 1px solid var(--hairline);
       box-shadow: inset 0 1px 0 var(--highlight-top), inset 0 -1px 0 rgba(0, 0, 0, 0.52), 0 14px 32px rgba(0, 0, 0, 0.46), 0 2px 6px rgba(0, 0, 0, 0.34);
       perspective: 1200px; font-variant-numeric: tabular-nums;
@@ -629,7 +699,7 @@
       position: relative;
       width: var(--clock-tile-w, 300px);
       height: var(--clock-card-h, 288px);
-      border-radius: 16px;
+      border-radius: var(--clock-radius, 16px);
       background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-top-b) 49.4%, var(--flap-bot-a) 50.6%, var(--flap-bot-b) 100%);
       border: 1px solid var(--hairline-strong);
       box-shadow: inset 0 1px 0 var(--highlight-top), 0 14px 32px rgba(0, 0, 0, 0.45);
@@ -857,7 +927,7 @@
     .wc-bezel {
       position: relative;
       width: var(--word-w, 440px); height: var(--word-h, 360px);
-      padding: 26px 30px; border-radius: 14px;
+      padding: 26px 30px; border-radius: var(--clock-radius, 14px);
       background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-bot-b) 100%);
       border: 1px solid var(--hairline-strong);
       box-shadow: inset 0 1px 0 var(--highlight-top), 0 14px 32px rgba(0, 0, 0, 0.42);
@@ -1046,11 +1116,12 @@
 
     /* Razor-Sharp Inline SVG Solar Horizon (Replaces stretched 320x200 canvas line) */
     #solar-horizon-svg {
-      position: absolute; left: 50%; bottom: 76px; width: 520px; max-width: 68vw; height: 24px;
-      margin-left: -260px; pointer-events: none; z-index: 4; opacity: calc(0.92 * var(--clock-dim-opacity, 1));
-      transition: opacity 0.6s ease;
+      position: absolute; left: 50%; bottom: 76px; width: var(--horizon-w, 480px); max-width: 82vw; height: 24px;
+      transform: translate3d(-50%, var(--horizon-offset-y, 0px), 0);
+      pointer-events: none; z-index: 4; opacity: calc(0.92 * var(--clock-dim-opacity, 1));
+      transition: opacity 0.6s ease, width 0.25s var(--ease-out), transform 0.25s var(--ease-out);
     }
-    @media (max-width: 780px) { #solar-horizon-svg { margin-left: -34vw; } }
+    body.hide-horizon #solar-horizon-svg { display: none !important; }
     body[data-clock-style="ember"] #solar-horizon-svg,
     body[data-clock-style="nightstand"] #solar-horizon-svg,
     body[data-clock-style="analog"] #solar-horizon-svg,
@@ -1200,9 +1271,23 @@
        ========================================================================= */
     .whisper-rail { position: absolute; left: 32px; right: 32px; bottom: 18px; min-height: 52px; display: flex; align-items: flex-end; justify-content: space-between; opacity: 1; transition: opacity 0.45s ease; }
     .whisper-rail.empty { opacity: 0; visibility: hidden; pointer-events: none; }
-    .whisper-slot { display: flex; flex-direction: column; max-width: 44%; cursor: pointer; }
+    .whisper-slot { display: flex; flex-direction: column; max-width: 44%; cursor: pointer; transition: transform 0.25s var(--ease-out), width 0.25s var(--ease-out); }
     .whisper-slot > * + * { margin-top: 5px; }
     .whisper-slot.hidden-slot { opacity: 0; pointer-events: none; }
+    #whisper-alarm-slot {
+      width: var(--alarm-w, 280px); max-width: 46vw;
+      transform: scale(var(--alarm-scale, 1)); transform-origin: bottom left;
+    }
+    body.hide-alarm #whisper-alarm-slot { display: none !important; }
+    body[data-alarm-corner="bottom-center"] #whisper-alarm-slot {
+      position: fixed; left: 50%; bottom: 18px; align-items: center; text-align: center;
+      transform: translate3d(-50%, 0, 0) scale(var(--alarm-scale, 1)); transform-origin: bottom center;
+    }
+    #whisper-tasks-slot {
+      width: var(--focus-w, 280px); max-width: 46vw; margin-left: auto;
+      transform: scale(var(--focus-scale, 1)); transform-origin: bottom right;
+    }
+    body.hide-focus #whisper-tasks-slot { display: none !important; }
     .whisper-slot.right { align-items: flex-end; text-align: right; }
     .whisper-kicker { display: inline-flex; align-items: center; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-whisper); }
     .whisper-kicker > * + * { margin-left: 7px; }
@@ -1244,9 +1329,11 @@
     .status-pill.visible { opacity: 1; transform: translate3d(0, 0, 0); }
     .status-pill .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: calmDotBreathe 2.6s ease-in-out infinite; }
 
-    .active-middle { flex: 1; width: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: 28px; pointer-events: none; }
+    .active-middle { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; padding-right: 0; pointer-events: none; }
+    body[data-singularity-anchor="left-of-card"] .active-middle { justify-content: flex-end; padding-right: 28px; }
     body[data-thinking-style="vustrip"] .active-middle { justify-content: center; padding-right: 0; }
-    #card-mount { width: 720px; max-width: 74vw; pointer-events: auto; opacity: 0; transform: translate3d(0, 18px, 0) scale(0.96); contain: layout style; will-change: transform, opacity; }
+    #card-mount { width: var(--answer-w, 720px); max-width: 82vw; pointer-events: auto; opacity: 0; transform: translate3d(0, 18px, 0) scale(0.96); contain: layout style; will-change: transform, opacity; }
+    body[data-singularity-anchor="left-of-card"] #card-mount { max-width: 72vw; }
     body[data-thinking-style="vustrip"] #card-mount { max-width: 80vw; }
 
     .apollo-card {
@@ -1255,7 +1342,7 @@
       border-radius: 10px; padding: 20px 24px;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
       display: flex; flex-direction: column;
-      max-height: 540px; overflow-y: auto; -webkit-overflow-scrolling: touch; contain: layout style paint;
+      max-height: var(--answer-max-h, 72vh); overflow-y: auto; -webkit-overflow-scrolling: touch; contain: layout style paint;
     }
     .apollo-card > * + * { margin-top: 12px; }
     .apollo-card .card-header { padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
@@ -1348,7 +1435,7 @@
     .card-sub-col > * + * { margin-top: 3px; }
     .card-title { font-size: 24px; font-weight: 500; color: var(--ink-primary); line-height: 1.3; }
     .card-subtitle { font-size: 15.5px; color: var(--ink-secondary); }
-    .card-body-text { font-size: 18px; line-height: 1.55; color: var(--ink-primary); opacity: 0.95; max-height: 340px; overflow-y: auto; -webkit-overflow-scrolling: touch; white-space: pre-line; }
+    .card-body-text { font-size: var(--answer-font-size, 18px); line-height: 1.55; color: var(--ink-primary); opacity: 0.95; max-height: 340px; overflow-y: auto; -webkit-overflow-scrolling: touch; white-space: pre-line; }
 
     /* 5-Day Forecast Strip in Weather Card */
     .wx-forecast-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
@@ -1436,16 +1523,16 @@
 
     .md-heading { font-size: 13px; font-weight: 600; color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase; margin: 12px 0 4px 0; }
     .md-heading:first-child { margin-top: 0; }
-    .md-bullet-row { display: flex; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--hairline); background: transparent; border-radius: 0; font-size: 17px; line-height: 1.56; color: var(--ink-primary); }
+    .md-bullet-row { display: flex; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--hairline); background: transparent; border-radius: 0; font-size: var(--answer-font-size, 17px); line-height: 1.56; color: var(--ink-primary); }
     .md-bullet-row:last-child { border-bottom: 0; }
     .md-bullet-sq { width: 5px; height: 5px; border-radius: 1px; background: var(--accent); margin: 10px 10px 0 0; flex-shrink: 0; }
     .study-eq-box {
       padding: 10px 14px; border-radius: 0 6px 6px 0; background: var(--surface-elevated);
-      border-left: 2.5px solid var(--accent); font-size: 15.5px; line-height: 1.5; color: var(--ink-primary);
+      border-left: 2.5px solid var(--accent); font-size: calc(var(--answer-font-size, 18px) - 2px); line-height: 1.5; color: var(--ink-primary);
     }
     .study-step-row {
       padding: 8px 0; border-bottom: 1px solid var(--hairline); background: transparent;
-      border-radius: 0; font-size: 16.5px; line-height: 1.56; color: var(--ink-primary);
+      border-radius: 0; font-size: var(--answer-font-size, 16.5px); line-height: 1.56; color: var(--ink-primary);
     }
     .study-step-row:last-child { border-bottom: 0; }
     .md-inline-code { padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.08); font-family: 'JetBrains Mono', monospace; font-size: 0.9em; }
@@ -1807,31 +1894,122 @@
     .pomo-dot.current { background: transparent; border-color: var(--accent); transform: scale(1.2); }
 
     /* =========================================================================
-       7. HIDDEN DIAGNOSTIC & VOICE DEBUG DRAWER (5-TAP TOP-RIGHT OR 'D' KEY)
-       ZERO TEXT INPUTS — 100% TAP-ONLY CONTROLS + LIVE TTS DIAGNOSTIC LINE
+       7. LEFT SLIDE-OVER CUSTOMIZATION STUDIO (6 TABS, ZERO INPUTS)
        ========================================================================= */
     #diag-backdrop {
       position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 80;
-      background: rgba(4, 5, 7, 0.72);
+      background: rgba(4, 5, 7, 0.14);
       opacity: 0; pointer-events: none; transition: opacity 0.24s ease;
     }
     #diag-backdrop.open { opacity: 1; pointer-events: auto; }
 
     #diag-drawer {
-      position: fixed; top: 16px; right: 16px; bottom: 16px;
-      width: min(460px, 92vw); z-index: 90;
-      background: var(--surface-card); border: 1px solid var(--hairline-strong);
-      border-radius: 20px; padding: 20px 22px;
-      display: flex; flex-direction: column; overflow-y: auto;
-      transform: translate3d(110%, 0, 0);
+      position: fixed; top: 0; left: 0; bottom: 0;
+      width: 430px; max-width: 92vw; height: 100vh; z-index: 90;
+      background: var(--surface-card); border-right: 1px solid var(--hairline-strong);
+      border-radius: 0 18px 18px 0; padding: 14px 16px;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 16px 0 42px rgba(0, 0, 0, 0.42);
+      transform: translate3d(-105%, 0, 0);
       transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    #diag-drawer > * + * { margin-top: 14px; }
+    #diag-drawer > * + * { margin-top: 10px; }
     #diag-drawer.open { transform: translate3d(0, 0, 0); }
 
-    .diag-head { display: flex; align-items: center; justify-content: space-between; }
-    .diag-head > * + * { margin-left: 10px; }
-    .diag-title { font-size: 13px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-primary); }
+    .diag-head { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    .diag-head > * + * { margin-left: 8px; }
+    .diag-title { font-size: 12.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-primary); }
+
+    .studio-tabs {
+      display: flex; align-items: center; flex-shrink: 0;
+      padding: 4px; border-radius: 11px;
+      background: var(--surface-elevated); border: 1px solid var(--hairline);
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+    }
+    .studio-tabs > * + * { margin-left: 4px; }
+    .studio-tab-btn {
+      flex: 1 0 auto; min-height: 34px; padding: 0 9px; border-radius: 8px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--ink-secondary); font-size: 11px; font-weight: 600;
+      letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; white-space: nowrap;
+      transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+    .studio-tab-btn.active {
+      background: rgba(var(--accent-rgb), 0.16);
+      border-color: rgba(var(--accent-rgb), 0.56);
+      color: var(--accent);
+    }
+
+    #studio-scroll {
+      flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding-right: 2px;
+    }
+    .studio-panel { display: none; flex-direction: column; padding-bottom: 18px; }
+    .studio-panel.active { display: flex; }
+    .studio-panel > * + * { margin-top: 12px; }
+
+    /* Zero-Input Hardware Precision Stepper (ApolloStepper) */
+    .stepper-row { display: flex; flex-direction: column; }
+    .stepper-row > * + * { margin-top: 6px; }
+    .stepper-head { display: flex; align-items: center; justify-content: space-between; }
+    .stepper-label { font-size: 12px; font-weight: 500; color: var(--ink-primary); letter-spacing: 0.02em; }
+    .stepper-val {
+      font-size: 12px; font-weight: 600; color: var(--accent);
+      padding: 2px 7px; border-radius: 6px; background: rgba(var(--accent-rgb), 0.10);
+      cursor: pointer;
+    }
+    .stepper-ctrl { display: flex; align-items: center; }
+    .stepper-ctrl > * + * { margin-left: 8px; }
+    .stepper-btn {
+      width: 40px; height: 40px; min-width: 40px; min-height: 40px;
+      border-radius: 10px; border: 1px solid var(--hairline-strong);
+      background: var(--surface-elevated); color: var(--ink-primary);
+      font-size: 18px; font-weight: 500; line-height: 1;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      touch-action: manipulation;
+    }
+    .stepper-btn:active { transform: scale(0.93); border-color: var(--accent); color: var(--accent); }
+    .stepper-gauge {
+      flex: 1; height: 40px; display: flex; align-items: center; cursor: pointer;
+      touch-action: none;
+    }
+    .stepper-track {
+      position: relative; width: 100%; height: 10px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09); overflow: hidden;
+      border: 1px solid var(--hairline);
+    }
+    .stepper-fill {
+      position: absolute; top: 0; left: 0; bottom: 0; width: 50%;
+      background: var(--accent); border-radius: 999px;
+      transition: width 0.08s linear;
+    }
+
+    /* Widget Accordion Cards */
+    .widget-acc {
+      border-radius: 13px; border: 1px solid var(--hairline-strong);
+      background: var(--surface-elevated); overflow: hidden;
+    }
+    .widget-acc-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; cursor: pointer; min-height: 48px;
+    }
+    .widget-acc-left { display: flex; align-items: center; min-width: 0; }
+    .widget-acc-left > * + * { margin-left: 8px; }
+    .widget-acc-title { font-size: 13px; font-weight: 600; color: var(--ink-primary); }
+    .widget-acc-right { display: flex; align-items: center; flex-shrink: 0; }
+    .widget-acc-right > * + * { margin-left: 8px; }
+    .widget-acc-chev { font-size: 12px; color: var(--ink-secondary); transition: transform 0.2s ease; }
+    .widget-acc.open .widget-acc-chev { transform: rotate(180deg); }
+    .widget-acc-body {
+      display: none; flex-direction: column; padding: 10px 12px 12px;
+      border-top: 1px solid var(--hairline); background: var(--surface-card);
+    }
+    .widget-acc.open .widget-acc-body { display: flex; }
+    .widget-acc-body > * + * { margin-top: 10px; }
+    .swatch-dot {
+      width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+    }
 
     /* LIVE TTS DIAGNOSTIC STATUS BOX (PROMINENT AT TOP OF DRAWER) */
     .tts-status-box {
@@ -1896,6 +2074,15 @@
   <div id="tod-ambient-glow"></div>
   <canvas id="living-sky-canvas" width="320" height="200" aria-hidden="true"></canvas>
   <canvas id="singularity-canvas"></canvas>
+  <div id="singularity-idle-dot" aria-hidden="true"></div>
+
+  <!-- Subtle Top-Left Customization Studio Trigger -->
+  <button id="btn-open-settings" type="button" aria-label="Open Apollo Customization Studio" title="Customize Apollo (D)">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+  </button>
 
   <!-- Invisible 5-tap secret trigger in extreme top-right corner -->
   <div id="corner-secret-zone" title="Tap 5x or press D for Apollo Diagnostics"></div>
@@ -2159,6 +2346,8 @@
           <div class="whisper-kicker mono"><span>TODAY'S FOCUS</span></div>
           <div class="whisper-line" id="whisper-task-1"></div>
           <div class="whisper-line secondary" id="whisper-task-2"></div>
+          <div class="whisper-line secondary" id="whisper-task-3" style="display:none;"></div>
+          <div class="whisper-line secondary" id="whisper-task-4" style="display:none;"></div>
         </div>
       </footer>
     </div>
@@ -2324,200 +2513,240 @@
   </section>
 
   <!-- =========================================================================
-       HIDDEN DIAGNOSTIC & TTS DEBUG DRAWER (TAP-ONLY, ZERO TEXT INPUTS)
+       LEFT SLIDE-OVER CUSTOMIZATION STUDIO (6 TABS, ZERO TEXT INPUTS)
        ========================================================================= -->
   <div id="diag-backdrop"></div>
-  <aside id="diag-drawer" aria-label="Apollo Diagnostics">
+  <aside id="diag-drawer" aria-label="Apollo Customization Studio">
     <div class="diag-head">
-      <div class="diag-title mono" id="diag-drawer-title">Apollo Diagnostics · v3.0.0</div>
-      <button class="diag-chip" id="btn-diag-close" type="button">Close</button>
+      <div class="diag-title mono" id="diag-drawer-title">Apollo Studio · v3.0.0</div>
+      <button class="diag-chip" id="btn-diag-close" type="button" style="min-height:34px;padding:0 12px;">Close</button>
     </div>
 
-    <!-- PROMINENT LIVE TTS VOICE & MIC STATUS BOX -->
-    <div class="tts-status-box warn" id="tts-status-box">
-      <div class="tts-meta-sub mono" id="diag-version-line" style="color:#E8B878;margin-bottom:4px;">Build: Apollo v2.8.0 (Schedule Sync &amp; Live Polish) · 2026-12-14</div>
-      <div class="tts-status-line mono">
-        <span class="tts-status-dot"></span>
-        <span id="tts-status-text">Voice: Waiting for first speech call…</span>
-      </div>
-      <div class="tts-meta-sub mono" id="tts-endpoint-meta">Endpoint: Auto-Cached · Key: Checking…</div>
-      <div class="tts-meta-sub mono" id="tts-attempt-log">Attempt trace: —</div>
-      <div class="tts-meta-sub mono" id="mic-status-line" style="color:var(--accent);">Mic: Initializing (Tap Clock or press Spacebar)…</div>
-    </div>
+    <nav class="studio-tabs mono" id="studio-tabs" role="tablist" aria-label="Customization Sections">
+      <button class="studio-tab-btn active" data-studio-tab="clock" type="button">Clock</button>
+      <button class="studio-tab-btn" data-studio-tab="widgets" type="button">Widgets</button>
+      <button class="studio-tab-btn" data-studio-tab="singularity" type="button">Singularity</button>
+      <button class="studio-tab-btn" data-studio-tab="theme" type="button">Theme</button>
+      <button class="studio-tab-btn" data-studio-tab="voice" type="button">Voice</button>
+      <button class="studio-tab-btn" data-studio-tab="system" type="button">System</button>
+    </nav>
 
-    <div class="diag-section">
-      <div class="diag-label mono">Voice, Mic &amp; API Diagnostics (Zero-Typing)</div>
-      <div class="diag-grid">
-        <button class="diag-chip selected" id="btn-test-tts" type="button">Test Gemini TTS</button>
-        <button class="diag-chip" id="btn-test-yes" type="button">Test "Yes, master."</button>
-        <button class="diag-chip" id="btn-test-mic" type="button">Test Mic Now</button>
-        <button class="diag-chip" id="btn-mic-mode" type="button">Mic: Auto</button>
-        <button class="diag-chip" id="btn-mic-sens" type="button">Mic Gain: High</button>
-        <button class="diag-chip" id="btn-clock-precision" type="button">Clock: HH:MM</button>
-        <button class="diag-chip" id="btn-open-ytm-diag" type="button">Open YouTube Music</button>
-        <button class="diag-chip" id="btn-fk-bridge" type="button">FK Sleep Dimmer: On</button>
-        <button class="diag-chip" id="btn-import-clip" type="button">Paste Config from Clipboard</button>
-        <button class="diag-chip warn" id="btn-clear-keys" type="button">Clear Saved Keys</button>
+    <div id="studio-scroll">
+      <!-- TAB 1: CLOCK -->
+      <div class="studio-panel active" id="tab-clock" data-studio-panel="clock">
+        <div class="diag-section" style="border-top:0;padding-top:2px;">
+          <div class="diag-label mono">Always-On Clock Face</div>
+          <div class="diag-grid" id="diag-clock-style-grid">
+            <button class="diag-chip" data-clock-style="fliqlo" type="button">Fliqlo</button>
+            <button class="diag-chip" data-clock-style="clocksaver" type="button">ClockSaver</button>
+            <button class="diag-chip" data-clock-style="polarclock" type="button">PolarClock 3</button>
+            <button class="diag-chip" data-clock-style="wordclock" type="button">Word Clock</button>
+            <button class="diag-chip" data-clock-style="digital7" type="button">Digital-7</button>
+            <button class="diag-chip" data-clock-style="ember" type="button">Ember</button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Format &amp; Precision</div>
+          <div class="diag-grid" id="diag-clock-opts-grid">
+            <button class="diag-chip" data-clock-format="12h" type="button">12H</button>
+            <button class="diag-chip" data-clock-format="24h" type="button">24H</button>
+            <button class="diag-chip" id="btn-ctrl-seconds" type="button">Seconds: Off</button>
+            <button class="diag-chip" id="btn-clock-precision" type="button">Clock: HH:MM</button>
+            <button class="diag-chip" id="btn-ctrl-flaps" type="button">Flaps: Tiles On</button>
+            <button class="diag-chip" id="btn-clock-dim-auto" type="button">Auto Night Dim: Off</button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Precision Dimensions (Double-Tap Value to Reset)</div>
+          <div id="clock-steppers-mount"></div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Face Colors</div>
+          <div class="diag-grid" id="diag-clock-face-opts-grid">
+            <button class="diag-chip" data-polar-color="harmony" type="button">Polar: Harmony</button>
+            <button class="diag-chip" data-polar-color="spectrum" type="button">Polar: Spectrum</button>
+            <button class="diag-chip" data-d7-color="theme" type="button">LCD: Theme</button>
+            <button class="diag-chip" data-d7-color="emerald" type="button">LCD: Emerald</button>
+            <button class="diag-chip" data-d7-color="amber" type="button">LCD: Amber</button>
+            <button class="diag-chip" data-d7-color="red" type="button">LCD: Red</button>
+          </div>
+        </div>
       </div>
-    </div>
 
-    <div class="diag-section">
-      <div class="diag-label mono">Laptop Extension &amp; Ollama Backup (Optional)</div>
-      <div class="tts-meta-sub mono" id="bridge-status-line">Laptop: Standalone Mode (no bridge URL saved)</div>
-      <div class="diag-grid">
-        <button class="diag-chip" id="btn-brain-mode" type="button">Brain: Cloud + Ollama Backup</button>
-        <button class="diag-chip" id="btn-bridge-ping" type="button">Ping Laptop</button>
-        <button class="diag-chip" id="btn-bridge-ytm" type="button">Test YT Music Play/Pause</button>
-        <button class="diag-chip warn" id="btn-bridge-clear" type="button">Unlink Laptop</button>
+      <!-- TAB 2: WIDGETS -->
+      <div class="studio-panel" id="tab-widgets" data-studio-panel="widgets">
+        <div id="widgets-acc-mount"></div>
       </div>
-    </div>
 
-    <div class="diag-section">
-      <div class="diag-label mono">Omni-Router, Providers &amp; MCP Host</div>
-      <div class="tts-meta-sub mono" id="router-status-line">Router: Ready · Lane: — · Latency: —</div>
-      <div class="tts-meta-sub mono" id="mcp-status-line">MCP Host: Offline · Gateway: Not linked</div>
-      <div class="provider-health-grid mono" id="provider-health-grid"></div>
-      <div class="diag-grid">
-        <button class="diag-chip" id="btn-reset-breakers" type="button">Reset Breakers</button>
-        <button class="diag-chip" id="btn-refresh-mcp" type="button">Refresh MCP Tools</button>
-        <button class="diag-chip" id="btn-sync-memory" type="button">Sync Shared Memory</button>
-        <button class="diag-chip" id="btn-soundscape-diag" type="button">Rain Sound: Off</button>
-        <button class="diag-chip" id="btn-privacy-diag" type="button">Privacy Mode: Off</button>
-        <button class="diag-chip" id="btn-backup-export" type="button">Copy Backup JSON</button>
-        <button class="diag-chip" id="btn-backup-enc" type="button">Copy Encrypted (.apollo.enc)</button>
-        <button class="diag-chip" id="btn-backup-import" type="button">Restore Backup</button>
-        <button class="diag-chip" id="btn-install-voice-pack" type="button">Install Voice Pack</button>
-        <button class="diag-chip" id="btn-open-cog-graph" type="button">Cognitive Graph</button>
-        <button class="diag-chip" id="btn-open-skills" type="button">Skills Library</button>
-        <button class="diag-chip" id="btn-open-workflows" type="button">Workflows</button>
-        <button class="diag-chip" id="btn-auto-learn-diag" type="button">Auto-Learn: Off</button>
-        <button class="diag-chip" id="btn-open-digest" type="button">Weekly Digest</button>
+      <!-- TAB 3: SINGULARITY -->
+      <div class="studio-panel" id="tab-singularity" data-studio-panel="singularity">
+        <div id="singularity-studio-mount"></div>
       </div>
-    </div>
 
-    <div class="diag-section">
-      <div class="diag-label mono">Apollo Voice Preset (Gemini 3.8 TTS)</div>
-      <div class="diag-grid" id="diag-voice-grid">
-        <button class="diag-chip" data-voice="Zubenelgenubi" type="button">Zubenelgenubi</button>
-        <button class="diag-chip" data-voice="Charon" type="button">Charon</button>
-        <button class="diag-chip" data-voice="Orus" type="button">Orus</button>
-        <button class="diag-chip" data-voice="Enceladus" type="button">Enceladus</button>
-        <button class="diag-chip" data-voice="Algenib" type="button">Algenib</button>
-        <button class="diag-chip" data-voice="custom" id="btn-voice-custom" type="button">Custom ID</button>
+      <!-- TAB 4: THEME & PRESETS -->
+      <div class="studio-panel" id="tab-theme" data-studio-panel="theme">
+        <div class="diag-section" style="border-top:0;padding-top:2px;">
+          <div class="diag-label mono">1-Tap Layout Profiles</div>
+          <div class="diag-grid" id="studio-presets-grid">
+            <button class="diag-chip" data-layout-preset="balanced" type="button">Balanced Desk</button>
+            <button class="diag-chip" data-layout-preset="pure" type="button">Pure Clock</button>
+            <button class="diag-chip" data-layout-preset="study" type="button">Study Command</button>
+            <button class="diag-chip" data-layout-preset="nightstand" type="button">Nightstand</button>
+          </div>
+          <div class="diag-grid" id="studio-custom-slots-grid" style="margin-top:4px;">
+            <button class="diag-chip" data-apply-slot="1" type="button">My Preset 1</button>
+            <button class="diag-chip" data-save-slot="1" type="button">Save 1</button>
+            <button class="diag-chip" data-apply-slot="2" type="button">My Preset 2</button>
+            <button class="diag-chip" data-save-slot="2" type="button">Save 2</button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Curated Theme Pack</div>
+          <div class="diag-grid" id="diag-theme-pack-grid">
+            <button class="diag-chip" data-theme-pack="braun" type="button">Braun Circadian</button>
+            <button class="diag-chip" data-theme-pack="flexoki-dark" type="button">Flexoki Ink</button>
+            <button class="diag-chip" data-theme-pack="leica" type="button">Leica Monochrom</button>
+            <button class="diag-chip" data-theme-pack="espresso" type="button">Espresso Study</button>
+            <button class="diag-chip" data-theme-pack="daylight-paper" type="button">Daylight Paper</button>
+            <button class="diag-chip" id="btn-daylight-auto" type="button">Auto Daylight Paper: Off</button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Circadian Time-of-Day</div>
+          <div class="diag-grid" id="diag-tod-grid">
+            <button class="diag-chip" data-tod="auto" type="button">Auto</button>
+            <button class="diag-chip" data-tod="dawn" type="button">Dawn</button>
+            <button class="diag-chip" data-tod="morning" type="button">Morning</button>
+            <button class="diag-chip" data-tod="afternoon" type="button">Afternoon</button>
+            <button class="diag-chip" data-tod="evening" type="button">Evening</button>
+            <button class="diag-chip" data-tod="night" type="button">Late Night</button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Custom Accent Swatch</div>
+          <div class="diag-grid" id="studio-accent-grid">
+            <button class="diag-chip" data-accent-swatch="theme" type="button">Theme Default</button>
+            <button class="diag-chip" data-accent-swatch="#DA5928" type="button"><span class="swatch-dot" style="background:#DA5928;"></span><span>Braun Orange</span></button>
+            <button class="diag-chip" data-accent-swatch="#C6974F" type="button"><span class="swatch-dot" style="background:#C6974F;"></span><span>Brushed Brass</span></button>
+            <button class="diag-chip" data-accent-swatch="#C93B2B" type="button"><span class="swatch-dot" style="background:#C93B2B;"></span><span>Leica Red</span></button>
+            <button class="diag-chip" data-accent-swatch="#5E9B76" type="button"><span class="swatch-dot" style="background:#5E9B76;"></span><span>Mineral Sage</span></button>
+            <button class="diag-chip" data-accent-swatch="#6A9FB5" type="button"><span class="swatch-dot" style="background:#6A9FB5;"></span><span>Slate Blue</span></button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Sky Animation Preview</div>
+          <div class="diag-grid" id="diag-sky-grid">
+            <button class="diag-chip" data-sky="live" type="button">Live</button>
+            <button class="diag-chip" data-sky="clear-day" type="button">Sunny</button>
+            <button class="diag-chip" data-sky="clear-night" type="button">Starry</button>
+            <button class="diag-chip" data-sky="cloudy" type="button">Cloudy</button>
+            <button class="diag-chip" data-sky="rain" type="button">Rain</button>
+            <button class="diag-chip" data-sky="haze" type="button">Smog/Haze</button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-grid">
+            <button class="diag-chip warn" id="btn-reset-custom-layout" type="button">Reset All Layout &amp; Style</button>
+          </div>
+        </div>
       </div>
-    </div>
 
-    <div class="diag-section">
-      <div class="diag-label mono">Curated Theme Pack</div>
-      <div class="diag-grid" id="diag-theme-pack-grid">
-        <button class="diag-chip" data-theme-pack="braun" type="button">Braun Circadian</button>
-        <button class="diag-chip" data-theme-pack="flexoki-dark" type="button">Flexoki Ink</button>
-        <button class="diag-chip" data-theme-pack="leica" type="button">Leica Monochrom</button>
-        <button class="diag-chip" data-theme-pack="espresso" type="button">Espresso Study</button>
-        <button class="diag-chip" data-theme-pack="daylight-paper" type="button">Daylight Paper</button>
-        <button class="diag-chip" id="btn-daylight-auto" type="button">Auto Daylight Paper: Off</button>
+      <!-- TAB 5: VOICE -->
+      <div class="studio-panel" id="tab-voice" data-studio-panel="voice">
+        <div class="diag-section" style="border-top:0;padding-top:2px;">
+          <div class="diag-label mono">Apollo Voice Preset (Gemini 3.8 TTS)</div>
+          <div class="diag-grid" id="diag-voice-grid">
+            <button class="diag-chip" data-voice="Zubenelgenubi" type="button">Zubenelgenubi</button>
+            <button class="diag-chip" data-voice="Charon" type="button">Charon</button>
+            <button class="diag-chip" data-voice="Orus" type="button">Orus</button>
+            <button class="diag-chip" data-voice="Enceladus" type="button">Enceladus</button>
+            <button class="diag-chip" data-voice="Algenib" type="button">Algenib</button>
+            <button class="diag-chip" data-voice="custom" id="btn-voice-custom" type="button">Custom ID</button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Mic, Soundscape &amp; Voice Tests</div>
+          <div class="diag-grid">
+            <button class="diag-chip selected" id="btn-test-tts" type="button">Test Gemini TTS</button>
+            <button class="diag-chip" id="btn-test-yes" type="button">Test "Yes, master."</button>
+            <button class="diag-chip" id="btn-test-mic" type="button">Test Mic Now</button>
+            <button class="diag-chip" id="btn-mic-mode" type="button">Mic: Auto</button>
+            <button class="diag-chip" id="btn-mic-sens" type="button">Mic Gain: High</button>
+            <button class="diag-chip" id="btn-soundscape-diag" type="button">Rain Sound: Off</button>
+            <button class="diag-chip" id="btn-install-voice-pack" type="button">Install Voice Pack</button>
+          </div>
+        </div>
       </div>
-    </div>
 
-    <div class="diag-section">
-      <div class="diag-label mono">Circadian Time-of-Day Theme</div>
-      <div class="diag-grid" id="diag-tod-grid">
-        <button class="diag-chip" data-tod="auto" type="button">Auto</button>
-        <button class="diag-chip" data-tod="dawn" type="button">Dawn</button>
-        <button class="diag-chip" data-tod="morning" type="button">Morning</button>
-        <button class="diag-chip" data-tod="afternoon" type="button">Afternoon</button>
-        <button class="diag-chip" data-tod="evening" type="button">Evening</button>
-        <button class="diag-chip" data-tod="night" type="button">Late Night</button>
-      </div>
-    </div>
-
-    <div class="diag-section">
-      <div class="diag-label mono">Always-On Clock Face</div>
-      <div class="diag-grid" id="diag-clock-style-grid">
-        <button class="diag-chip" data-clock-style="fliqlo" type="button">Fliqlo</button>
-        <button class="diag-chip" data-clock-style="clocksaver" type="button">ClockSaver</button>
-        <button class="diag-chip" data-clock-style="polarclock" type="button">PolarClock 3</button>
-        <button class="diag-chip" data-clock-style="wordclock" type="button">Word Clock</button>
-        <button class="diag-chip" data-clock-style="digital7" type="button">Digital-7</button>
-        <button class="diag-chip" data-clock-style="ember" type="button">Ember</button>
-      </div>
-    </div>
-
-    <div class="diag-section">
-      <div class="diag-label mono">Clock Size &amp; Format Controls</div>
-      <div class="diag-grid" id="diag-clock-size-grid">
-        <button class="diag-chip" data-clock-size="compact" type="button">Compact (82%)</button>
-        <button class="diag-chip" data-clock-size="balanced" type="button">Balanced (100%)</button>
-        <button class="diag-chip" data-clock-size="large" type="button">Large (115%)</button>
-      </div>
-      <div class="diag-grid" id="diag-clock-opts-grid" style="margin-top:8px;">
-        <button class="diag-chip" data-clock-format="12h" type="button">12H</button>
-        <button class="diag-chip" data-clock-format="24h" type="button">24H</button>
-        <button class="diag-chip" id="btn-ctrl-seconds" type="button">Seconds: Off</button>
-        <button class="diag-chip" id="btn-ctrl-flaps" type="button">Flaps: Tiles On</button>
-      </div>
-    </div>
-
-    <div class="diag-section">
-      <div class="diag-label mono">Display Dimmer &amp; Face Options</div>
-      <div class="diag-grid" id="diag-clock-dim-grid">
-        <button class="diag-chip" data-clock-dim="100" type="button">100%</button>
-        <button class="diag-chip" data-clock-dim="75" type="button">75%</button>
-        <button class="diag-chip" data-clock-dim="45" type="button">45%</button>
-        <button class="diag-chip" data-clock-dim="20" type="button">20%</button>
-        <button class="diag-chip" data-clock-dim="auto" type="button">Auto Night</button>
-      </div>
-      <div class="diag-grid" id="diag-clock-face-opts-grid" style="margin-top:8px;">
-        <button class="diag-chip" data-polar-color="harmony" type="button">Polar: Harmony</button>
-        <button class="diag-chip" data-polar-color="spectrum" type="button">Polar: Spectrum</button>
-        <button class="diag-chip" data-d7-color="theme" type="button">LCD: Theme</button>
-        <button class="diag-chip" data-d7-color="emerald" type="button">LCD: Emerald</button>
-        <button class="diag-chip" data-d7-color="amber" type="button">LCD: Amber</button>
-        <button class="diag-chip" data-d7-color="red" type="button">LCD: Red</button>
-      </div>
-    </div>
-
-    <div class="diag-section">
-      <div class="diag-label mono">Thinking Animation</div>
-      <div class="diag-grid" id="diag-thinking-style-grid">
-        <button class="diag-chip" data-thinking-style="scramble" type="button">Split-Flap Board</button>
-        <button class="diag-chip" data-thinking-style="escapement" type="button">Braun Escapement</button>
-        <button class="diag-chip" data-thinking-style="vustrip" type="button">24-Bar VU Strip</button>
-      </div>
-    </div>
-
-    <div class="diag-section">
-      <div class="diag-label mono">State Machine &amp; Card Previews</div>
-      <div class="diag-grid">
-        <button class="diag-chip" data-preview-state="AMBIENT_IDLE" type="button">Idle</button>
-        <button class="diag-chip" data-preview-state="LISTENING" type="button">Listening</button>
-        <button class="diag-chip" data-preview-state="THINKING" type="button">Thinking</button>
-        <button class="diag-chip" data-preview-state="SPEAKING" type="button">Speaking</button>
-        <button class="diag-chip" data-preview-state="FOLLOW_UP" type="button">10s Follow-Up</button>
-        <button class="diag-chip" data-preview-state="MUSIC_MODE" type="button">Music Mode</button>
-        <button class="diag-chip" data-preview-state="BEDSIDE_SLEEP" type="button">Bedside 2%</button>
-        <button class="diag-chip" data-preview-state="DEEP_SLEEP" type="button">Deep Ember 10%</button>
-        <button class="diag-chip" data-preview-state="BLACKOUT_SLEEP" type="button">Blackout 0%</button>
-        <button class="diag-chip" id="btn-sim-audio" type="button">Sim Audio: Off</button>
-        <button class="diag-chip" id="btn-test-wx-card" type="button">Weather/AQI Card</button>
-        <button class="diag-chip" id="btn-test-stopwatch-card" type="button">Stopwatch</button>
-        <button class="diag-chip" id="btn-test-timer-card" type="button">Timer Card</button>
-        <button class="diag-chip" id="btn-test-alarm-card" type="button">Alarms</button>
-        <button class="diag-chip" id="btn-test-pomo-card" type="button">Pomodoro Card</button>
-        <button class="diag-chip" id="btn-test-task-card" type="button">Tasks Card</button>
-        <button class="diag-chip" id="btn-test-youtube" type="button">Test YouTube</button>
-      </div>
-    </div>
-
-    <div class="diag-section">
-      <div class="diag-label mono">Sky Animation Preview</div>
-      <div class="diag-grid" id="diag-sky-grid">
-        <button class="diag-chip" data-sky="live" type="button">Live</button>
-        <button class="diag-chip" data-sky="clear-day" type="button">Sunny</button>
-        <button class="diag-chip" data-sky="clear-night" type="button">Starry</button>
-        <button class="diag-chip" data-sky="cloudy" type="button">Cloudy</button>
-        <button class="diag-chip" data-sky="rain" type="button">Rain</button>
-        <button class="diag-chip" data-sky="haze" type="button">Smog/Haze</button>
+      <!-- TAB 6: SYSTEM (DIAGNOSTICS) -->
+      <div class="studio-panel" id="tab-system" data-studio-panel="system">
+        <div class="tts-status-box warn" id="tts-status-box">
+          <div class="tts-meta-sub mono" id="diag-version-line" style="color:var(--accent);margin-bottom:4px;">Build: Apollo v3.0.0 · 2026-12-14</div>
+          <div class="tts-status-line mono">
+            <span class="tts-status-dot"></span>
+            <span id="tts-status-text">Voice: Waiting for first speech call…</span>
+          </div>
+          <div class="tts-meta-sub mono" id="tts-endpoint-meta">Endpoint: Auto-Cached · Key: Checking…</div>
+          <div class="tts-meta-sub mono" id="tts-attempt-log">Attempt trace: —</div>
+          <div class="tts-meta-sub mono" id="mic-status-line" style="color:var(--accent);">Mic: Initializing…</div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Laptop Extension &amp; Ollama Backup</div>
+          <div class="tts-meta-sub mono" id="bridge-status-line">Laptop: Standalone Mode (no bridge URL saved)</div>
+          <div class="diag-grid">
+            <button class="diag-chip" id="btn-brain-mode" type="button">Brain: Cloud + Ollama Backup</button>
+            <button class="diag-chip" id="btn-bridge-ping" type="button">Ping Laptop</button>
+            <button class="diag-chip" id="btn-bridge-ytm" type="button">Test YT Music Play/Pause</button>
+            <button class="diag-chip" id="btn-open-ytm-diag" type="button">Open YouTube Music</button>
+            <button class="diag-chip" id="btn-fk-bridge" type="button">FK Sleep Dimmer: On</button>
+            <button class="diag-chip" id="btn-privacy-diag" type="button">Privacy Mode: Off</button>
+            <button class="diag-chip" id="btn-auto-learn-diag" type="button">Auto-Learn: Off</button>
+            <button class="diag-chip warn" id="btn-bridge-clear" type="button">Unlink Laptop</button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Omni-Router, Providers &amp; MCP Host</div>
+          <div class="tts-meta-sub mono" id="router-status-line">Router: Ready · Lane: — · Latency: —</div>
+          <div class="tts-meta-sub mono" id="mcp-status-line">MCP Host: Offline · Gateway: Not linked</div>
+          <div class="provider-health-grid mono" id="provider-health-grid"></div>
+          <div class="diag-grid">
+            <button class="diag-chip" id="btn-reset-breakers" type="button">Reset Breakers</button>
+            <button class="diag-chip" id="btn-refresh-mcp" type="button">Refresh MCP Tools</button>
+            <button class="diag-chip" id="btn-sync-memory" type="button">Sync Shared Memory</button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Backup, Keys &amp; Knowledge</div>
+          <div class="diag-grid">
+            <button class="diag-chip" id="btn-backup-export" type="button">Copy Backup JSON</button>
+            <button class="diag-chip" id="btn-backup-enc" type="button">Copy Encrypted (.apollo.enc)</button>
+            <button class="diag-chip" id="btn-backup-import" type="button">Restore Backup</button>
+            <button class="diag-chip" id="btn-import-clip" type="button">Paste Config from Clipboard</button>
+            <button class="diag-chip" id="btn-open-cog-graph" type="button">Cognitive Graph</button>
+            <button class="diag-chip" id="btn-open-skills" type="button">Skills Library</button>
+            <button class="diag-chip" id="btn-open-workflows" type="button">Workflows</button>
+            <button class="diag-chip" id="btn-open-digest" type="button">Weekly Digest</button>
+            <button class="diag-chip warn" id="btn-clear-keys" type="button">Clear Saved Keys</button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Cards &amp; Mode Previews</div>
+          <div class="diag-grid">
+            <button class="diag-chip" data-preview-state="AMBIENT_IDLE" type="button">Idle</button>
+            <button class="diag-chip" data-preview-state="FOLLOW_UP" type="button">10s Follow-Up</button>
+            <button class="diag-chip" data-preview-state="MUSIC_MODE" type="button">Music Mode</button>
+            <button class="diag-chip" data-preview-state="BEDSIDE_SLEEP" type="button">Bedside 2%</button>
+            <button class="diag-chip" data-preview-state="DEEP_SLEEP" type="button">Deep Ember 10%</button>
+            <button class="diag-chip" data-preview-state="BLACKOUT_SLEEP" type="button">Blackout 0%</button>
+            <button class="diag-chip" id="btn-test-wx-card" type="button">Weather/AQI Card</button>
+            <button class="diag-chip" id="btn-test-stopwatch-card" type="button">Stopwatch</button>
+            <button class="diag-chip" id="btn-test-timer-card" type="button">Timer Card</button>
+            <button class="diag-chip" id="btn-test-alarm-card" type="button">Alarms</button>
+            <button class="diag-chip" id="btn-test-pomo-card" type="button">Pomodoro Card</button>
+            <button class="diag-chip" id="btn-test-task-card" type="button">Tasks Card</button>
+            <button class="diag-chip" id="btn-test-youtube" type="button">Test YouTube</button>
+          </div>
+        </div>
       </div>
     </div>
   </aside>
@@ -2643,8 +2872,359 @@
       DIGITAL7_COLOR: 'apollo_digital7_color_v1',
       THEME_PACK: 'apollo_theme_pack_v1',
       DAYLIGHT_PAPER_AUTO: 'apollo_daylight_paper_auto_v1',
-      THINKING_STYLE: 'apollo_thinking_style_v1'
+      THINKING_STYLE: 'apollo_thinking_style_v1',
+      CUSTOM_LAYOUT: 'apollo_custom_layout_v1',
+      CUSTOM_PRESETS: 'apollo_custom_presets_v1'
     };
+
+    /* Unified Customization State & Diffed CSS Variable Engine (Chrome 80 safe) */
+    const DEFAULT_CUSTOM_CONFIG = {
+      version: 1,
+      clock: {
+        style: 'fliqlo', width: 300, height: 290, fontScale: 78,
+        colonDot: 19, colonGap: 18, radius: 16, offsetY: 0,
+        format24: false, showSeconds: false, showFlaps: true, dimOpacity: 1.0, dimAuto: false
+      },
+      widgets: {
+        weather: { show: true, width: 256, scale: 100, mode: 'full', corner: 'top-right' },
+        horizon: { show: true, width: 480, thickness: 1, offsetY: 0, showEvents: true, showMarker: true },
+        alarm:   { show: true, width: 280, scale: 100, showCountdown: true, corner: 'bottom-left' },
+        focus:   { show: true, width: 280, scale: 100, maxItems: 2, showTimeBadges: true },
+        topBar:  { show: true, scale: 100, showDate: true, showMic: true, showSleep: true },
+        answer:  { width: 720, maxHeightPct: 72, fontSize: 18, autoDismissSec: 0 }
+      },
+      singularity: {
+        mode: 'core', width: 160, height: 160, anchor: 'top-center',
+        idleMode: 'hidden', density: 'balanced', speed: 1.0,
+        reactivity: 'balanced', colorMode: 'accent'
+      },
+      accentPreset: 'theme'
+    };
+    window.DEFAULT_CUSTOM_CONFIG = DEFAULT_CUSTOM_CONFIG;
+
+    const CustomLayoutEngine = (() => {
+      function cloneDeep(obj) { return JSON.parse(JSON.stringify(obj)); }
+      function mergeDefaults(def, raw) {
+        const out = cloneDeep(def);
+        if (!raw || typeof raw !== 'object') return out;
+        for (const k of Object.keys(def)) {
+          if (raw[k] === undefined) continue;
+          if (def[k] && typeof def[k] === 'object' && !Array.isArray(def[k])) {
+            out[k] = mergeDefaults(def[k], raw[k]);
+          } else {
+            out[k] = raw[k];
+          }
+        }
+        return out;
+      }
+
+      const LAYOUT_PRESETS = {
+        balanced: () => cloneDeep(DEFAULT_CUSTOM_CONFIG),
+        pure: () => {
+          const c = cloneDeep(DEFAULT_CUSTOM_CONFIG);
+          c.clock.width = 380; c.clock.height = 350;
+          c.widgets.weather.show = false;
+          c.widgets.horizon.show = false;
+          c.widgets.alarm.show = false;
+          c.widgets.focus.show = false;
+          return c;
+        },
+        study: () => {
+          const c = cloneDeep(DEFAULT_CUSTOM_CONFIG);
+          c.clock.width = 230; c.clock.height = 220; c.clock.offsetY = -40;
+          c.widgets.focus.width = 380; c.widgets.focus.maxItems = 4;
+          c.widgets.answer.width = 840;
+          return c;
+        },
+        nightstand: () => {
+          const c = cloneDeep(DEFAULT_CUSTOM_CONFIG);
+          c.clock.style = 'ember'; c.clock.width = 260; c.clock.height = 240; c.clock.dimOpacity = 0.75;
+          c.widgets.weather.show = false;
+          c.widgets.horizon.show = false;
+          c.widgets.focus.show = false;
+          c.widgets.alarm.show = true;
+          c.singularity.mode = 'halo';
+          return c;
+        }
+      };
+
+      let cfg = null;
+      let personalSlots = { 1: null, 2: null };
+      let saveTimer = null;
+      const cachedProps = {};
+      const cachedAttrs = {};
+      const cachedClasses = {};
+
+      function load() {
+        let raw = null;
+        try { raw = JSON.parse(localStorage.getItem(LS.CUSTOM_LAYOUT) || 'null'); } catch (_) {}
+        cfg = mergeDefaults(DEFAULT_CUSTOM_CONFIG, raw);
+        if (!raw) {
+          // Seed seamlessly from legacy per-key settings when upgrading
+          const stStyle = localStorage.getItem(LS.CLOCK_STYLE);
+          if (stStyle) cfg.clock.style = stStyle;
+          if (localStorage.getItem(LS.CLOCK_FORMAT) === '24h') cfg.clock.format24 = true;
+          if (localStorage.getItem(LS.CLOCK_FLAPS) === 'off') cfg.clock.showFlaps = false;
+          const prec = localStorage.getItem('apollo_clock_precision');
+          if (prec && prec !== 'hm') cfg.clock.showSeconds = true;
+          const dim = localStorage.getItem(LS.CLOCK_DIMMER);
+          if (dim === 'auto') cfg.clock.dimAuto = true;
+          else if (dim && !isNaN(Number(dim))) cfg.clock.dimOpacity = Math.max(0.2, Math.min(1, Number(dim) / 100));
+          const ts = localStorage.getItem(LS.THINKING_STYLE);
+          if (ts === 'vustrip' || ts === 'escapement' || ts === 'scramble') {
+            cfg.singularity.mode = ts === 'vustrip' ? 'vustrip' : (ts === 'escapement' ? 'escapement' : 'core');
+          }
+        }
+        try {
+          const savedSlots = JSON.parse(localStorage.getItem(LS.CUSTOM_PRESETS) || 'null');
+          if (savedSlots && typeof savedSlots === 'object') {
+            if (savedSlots[1]) personalSlots[1] = mergeDefaults(DEFAULT_CUSTOM_CONFIG, savedSlots[1]);
+            if (savedSlots[2]) personalSlots[2] = mergeDefaults(DEFAULT_CUSTOM_CONFIG, savedSlots[2]);
+          }
+        } catch (_) {}
+        return cfg;
+      }
+
+      function flushSave() {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        if (!cfg) return;
+        try { localStorage.setItem(LS.CUSTOM_LAYOUT, JSON.stringify(cfg)); } catch (_) {}
+      }
+
+      function scheduleSave() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(flushSave, 180);
+      }
+
+      function setProp(r, key, val) {
+        if (cachedProps[key] === val) return;
+        cachedProps[key] = val;
+        r.setProperty(key, val);
+      }
+      function setAttr(b, key, val) {
+        if (cachedAttrs[key] === val) return;
+        cachedAttrs[key] = val;
+        b.setAttribute(key, val);
+      }
+      function setClass(b, cls, flag) {
+        const bool = Boolean(flag);
+        if (cachedClasses[cls] === bool) return;
+        cachedClasses[cls] = bool;
+        b.classList.toggle(cls, bool);
+      }
+
+      let customAccentActive = false;
+      function applyAccent(b) {
+        const preset = cfg?.accentPreset || 'theme';
+        if (preset && preset !== 'theme' && /^#[0-9a-fA-F]{6}$/.test(preset)) {
+          const n = parseInt(preset.slice(1), 16);
+          const rgb = `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+          b.style.setProperty('--tod-accent', preset);
+          b.style.setProperty('--tod-accent-rgb', rgb);
+          b.style.setProperty('--accent', preset);
+          b.style.setProperty('--accent-rgb', rgb);
+          customAccentActive = true;
+        } else if (customAccentActive) {
+          customAccentActive = false;
+          b.style.removeProperty('--tod-accent');
+          b.style.removeProperty('--tod-accent-rgb');
+          b.style.removeProperty('--accent');
+          b.style.removeProperty('--accent-rgb');
+        }
+      }
+
+      function apply(nextCfg, opts = {}) {
+        if (!cfg) load();
+        if (nextCfg && nextCfg !== cfg) cfg = mergeDefaults(DEFAULT_CUSTOM_CONFIG, nextCfg);
+        const c = cfg;
+        const r = document.documentElement.style;
+        const b = document.body;
+
+        setAttr(b, 'data-clock-style', c.clock.style);
+        setAttr(b, 'data-flaps', c.clock.showFlaps ? 'on' : 'off');
+        setAttr(b, 'data-clock-format', c.clock.format24 ? '24h' : '12h');
+        setProp(r, '--clock-tile-w', c.clock.width + 'px');
+        setProp(r, '--clock-card-h', c.clock.height + 'px');
+        setProp(r, '--clock-font-size', Math.round(c.clock.height * (c.clock.fontScale / 100)) + 'px');
+        setProp(r, '--clock-colon-dot', c.clock.colonDot + 'px');
+        setProp(r, '--clock-colon-gap', c.clock.colonGap + 'px');
+        setProp(r, '--clock-radius', c.clock.radius + 'px');
+        setProp(r, '--clock-offset-y', c.clock.offsetY + 'px');
+        if (!c.clock.dimAuto) {
+          setProp(r, '--clock-dim-opacity', String(c.clock.dimOpacity));
+        }
+
+        setProp(r, '--weather-w', c.widgets.weather.width + 'px');
+        setProp(r, '--weather-scale', String(c.widgets.weather.scale / 100));
+        setAttr(b, 'data-weather-mode', c.widgets.weather.mode || 'full');
+        setAttr(b, 'data-weather-corner', c.widgets.weather.corner || 'top-right');
+
+        setProp(r, '--horizon-w', c.widgets.horizon.width + 'px');
+        setProp(r, '--horizon-thickness', c.widgets.horizon.thickness + 'px');
+        setProp(r, '--horizon-offset-y', c.widgets.horizon.offsetY + 'px');
+
+        setProp(r, '--alarm-w', c.widgets.alarm.width + 'px');
+        setProp(r, '--alarm-scale', String(c.widgets.alarm.scale / 100));
+        setAttr(b, 'data-alarm-corner', c.widgets.alarm.corner || 'bottom-left');
+
+        setProp(r, '--focus-w', c.widgets.focus.width + 'px');
+        setProp(r, '--focus-scale', String(c.widgets.focus.scale / 100));
+        setProp(r, '--topbar-scale', String(c.widgets.topBar.scale / 100));
+
+        setProp(r, '--answer-w', c.widgets.answer.width + 'px');
+        setProp(r, '--answer-max-h', c.widgets.answer.maxHeightPct + 'vh');
+        setProp(r, '--answer-font-size', c.widgets.answer.fontSize + 'px');
+
+        setClass(b, 'hide-weather', !c.widgets.weather.show);
+        setClass(b, 'hide-horizon', !c.widgets.horizon.show);
+        setClass(b, 'hide-alarm', !c.widgets.alarm.show);
+        setClass(b, 'hide-focus', !c.widgets.focus.show);
+        setClass(b, 'hide-topbar', !c.widgets.topBar.show);
+        setClass(b, 'hide-top-date', !c.widgets.topBar.showDate);
+        setClass(b, 'hide-top-mic', !c.widgets.topBar.showMic);
+        setClass(b, 'hide-top-sleep', !c.widgets.topBar.showSleep);
+
+        setAttr(b, 'data-singularity-mode', c.singularity.mode);
+        setAttr(b, 'data-singularity-anchor', c.singularity.anchor);
+        setAttr(b, 'data-singularity-idle', c.singularity.idleMode);
+        setAttr(b, 'data-singularity-density', c.singularity.density);
+        setAttr(b, 'data-singularity-color', c.singularity.colorMode);
+        setProp(r, '--singularity-w', c.singularity.width + 'px');
+        setProp(r, '--singularity-h', c.singularity.height + 'px');
+        setProp(r, '--singularity-speed', String(c.singularity.speed));
+
+        applyAccent(b);
+        if (opts.immediate) flushSave();
+        else if (!opts.skipSave) scheduleSave();
+        return c;
+      }
+
+      function syncSideEffects(prevClockStyle) {
+        const c = cfg;
+        if (typeof FlipClockRenderer !== 'undefined') {
+          if (FlipClockRenderer.syncFromCustomConfig) FlipClockRenderer.syncFromCustomConfig(c, prevClockStyle !== c.clock.style);
+        }
+        if (typeof SolarHorizonSVG !== 'undefined' && SolarHorizonSVG.render) SolarHorizonSVG.render(true);
+        if (typeof renderWhisperRail === 'function') renderWhisperRail();
+        if (typeof ThinkingAnimEngine !== 'undefined' && ThinkingAnimEngine.syncFromSingularity) {
+          ThinkingAnimEngine.syncFromSingularity(c.singularity.mode);
+        }
+        if (typeof UIMotion !== 'undefined' && UIMotion.syncTargets) UIMotion.syncTargets();
+      }
+
+      function setPath(path, val, immediate = false) {
+        if (!cfg) load();
+        const prevStyle = cfg.clock.style;
+        const parts = path.split('.');
+        let cur = cfg;
+        for (let i = 0; i < parts.length - 1; i++) cur = cur[parts[i]];
+        cur[parts[parts.length - 1]] = val;
+        apply(cfg, { immediate });
+        syncSideEffects(prevStyle);
+        return cfg;
+      }
+
+      function getPath(path) {
+        if (!cfg) load();
+        const parts = path.split('.');
+        let cur = cfg;
+        for (let i = 0; i < parts.length; i++) cur = cur?.[parts[i]];
+        return cur;
+      }
+
+      function getDefaultPath(path) {
+        const parts = path.split('.');
+        let cur = DEFAULT_CUSTOM_CONFIG;
+        for (let i = 0; i < parts.length; i++) cur = cur?.[parts[i]];
+        return cur;
+      }
+
+      function applyPreset(name) {
+        if (!LAYOUT_PRESETS[name]) return false;
+        const prevStyle = cfg ? cfg.clock.style : 'fliqlo';
+        cfg = LAYOUT_PRESETS[name]();
+        apply(cfg, { immediate: true });
+        syncSideEffects(prevStyle);
+        if (typeof TimeThemeEngine !== 'undefined') TimeThemeEngine.apply(true);
+        return true;
+      }
+
+      function saveSlot(slot) {
+        if (!cfg) load();
+        personalSlots[slot] = cloneDeep(cfg);
+        try { localStorage.setItem(LS.CUSTOM_PRESETS, JSON.stringify(personalSlots)); } catch (_) {}
+      }
+
+      function applySlot(slot) {
+        if (!personalSlots[slot]) return false;
+        const prevStyle = cfg ? cfg.clock.style : 'fliqlo';
+        cfg = mergeDefaults(DEFAULT_CUSTOM_CONFIG, personalSlots[slot]);
+        apply(cfg, { immediate: true });
+        syncSideEffects(prevStyle);
+        if (typeof TimeThemeEngine !== 'undefined') TimeThemeEngine.apply(true);
+        return true;
+      }
+
+      function resetAll() {
+        const prevStyle = cfg ? cfg.clock.style : 'fliqlo';
+        cfg = cloneDeep(DEFAULT_CUSTOM_CONFIG);
+        try {
+          localStorage.removeItem(LS.CLOCK_STYLE);
+          localStorage.removeItem(LS.CLOCK_FORMAT);
+          localStorage.removeItem(LS.CLOCK_FLAPS);
+          localStorage.removeItem(LS.CLOCK_DIMMER);
+          localStorage.removeItem('apollo_clock_precision');
+          localStorage.removeItem(LS.THINKING_STYLE);
+        } catch (_) {}
+        apply(cfg, { immediate: true });
+        if (typeof TimeThemeEngine !== 'undefined') {
+          TimeThemeEngine.setThemePack('braun');
+          TimeThemeEngine.setOverride('auto');
+        }
+        syncSideEffects(prevStyle);
+      }
+
+      function exportAll() {
+        if (!cfg) load();
+        return { layout: cloneDeep(cfg), presets: cloneDeep(personalSlots) };
+      }
+
+      function importAll(data) {
+        if (!data || typeof data !== 'object') return false;
+        const prevStyle = cfg ? cfg.clock.style : 'fliqlo';
+        if (data.layout) cfg = mergeDefaults(DEFAULT_CUSTOM_CONFIG, data.layout);
+        if (data.presets && typeof data.presets === 'object') {
+          if (data.presets[1]) personalSlots[1] = mergeDefaults(DEFAULT_CUSTOM_CONFIG, data.presets[1]);
+          if (data.presets[2]) personalSlots[2] = mergeDefaults(DEFAULT_CUSTOM_CONFIG, data.presets[2]);
+          try { localStorage.setItem(LS.CUSTOM_PRESETS, JSON.stringify(personalSlots)); } catch (_) {}
+        }
+        apply(cfg, { immediate: true });
+        syncSideEffects(prevStyle);
+        return true;
+      }
+
+      window.addEventListener('pagehide', flushSave);
+
+      return {
+        load,
+        get: () => cfg || load(),
+        apply,
+        applyAccent,
+        setPath,
+        getPath,
+        getDefaultPath,
+        applyPreset,
+        saveSlot,
+        applySlot,
+        hasSlot: (slot) => Boolean(personalSlots[slot]),
+        resetAll,
+        exportAll,
+        importAll,
+        flushSave
+      };
+    })();
+    window.applyCustomLayout = (c) => CustomLayoutEngine.apply(c);
 
     const ConfigLoader = {
       load() {
@@ -3119,13 +3699,15 @@
         const isYT = st.mode === 'YOUTUBE_MODE';
         const hasCard = !isIdle && !isMusic && !isSleep && !isYT && Boolean(st.activeCard);
 
-        const isVu = document.body.getAttribute('data-thinking-style') === 'vustrip';
+        const sCfg = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().singularity : { mode: 'core', anchor: 'left-of-card', idleMode: 'hidden' };
+        const isVu = document.body.getAttribute('data-thinking-style') === 'vustrip' || sCfg.mode === 'vustrip';
+        const idleAmbient = isIdle && sCfg.idleMode === 'ambient' && !isVu;
         ambientOpacity.setTarget(isIdle ? 1 : ((isMusic || isSleep || isYT) ? 0 : (hasCard ? 0.08 : 0.14)));
         ambientScale.setTarget(isIdle ? 1 : 0.92);
-        singOpacity.setTarget((isIdle || isSleep || isYT || isVu) ? 0 : (isMusic ? 0.52 : 1));
-        singOffsetX.setTarget(hasCard ? -0.25 : 0);
+        singOpacity.setTarget((isSleep || isYT || isVu) ? 0 : (isIdle ? (idleAmbient ? 0.42 : 0) : (isMusic ? 0.52 : 1)));
+        singOffsetX.setTarget((hasCard && sCfg.anchor === 'left-of-card') ? -0.25 : 0);
         cardProgress.setTarget(hasCard ? 1 : 0);
-        wakeThread.setTarget((isIdle || isSleep || isYT || isVu) ? 0 : 1);
+        wakeThread.setTarget((isSleep || isYT || isVu) ? 0 : (isIdle ? (idleAmbient ? 1 : 0) : 1));
 
         $('active-overlay').classList.toggle('interactive', !isIdle && !isMusic && !isSleep && !isYT);
         $('music-layer').classList.toggle('active', isMusic);
@@ -3134,7 +3716,7 @@
         WeatherPollutionService.setPaused(st.mode === 'BLACKOUT_SLEEP' || isYT);
 
         if (isSleep || isYT || isVu) SingularityRenderer.stop();
-        else if (!isIdle) SingularityRenderer.start();
+        else if (!isIdle || idleAmbient) SingularityRenderer.start();
         if (typeof ThinkingAnimEngine !== 'undefined') ThinkingAnimEngine.sync(st.mode);
         ensureRunning();
       }
@@ -3248,11 +3830,28 @@
         style = VALID.includes(next) ? next : 'scramble';
         try { localStorage.setItem(LS.THINKING_STYLE, style); } catch (_) {}
         document.body.setAttribute('data-thinking-style', style);
+        if (typeof CustomLayoutEngine !== 'undefined') {
+          const cur = CustomLayoutEngine.get();
+          const mapped = style === 'vustrip' ? 'vustrip' : (style === 'escapement' ? 'escapement' : (cur.singularity.mode === 'halo' ? 'halo' : 'core'));
+          if (cur.singularity.mode !== mapped) {
+            cur.singularity.mode = mapped;
+            CustomLayoutEngine.apply(cur);
+          }
+        }
         UIMotion.syncTargets();
         return style;
       }
 
-      return { sync, setStyle, setCaption, getStyle: () => style };
+      function syncFromSingularity(sMode) {
+        const mapped = sMode === 'vustrip' ? 'vustrip' : (sMode === 'escapement' ? 'escapement' : 'scramble');
+        if (style === mapped) return;
+        style = mapped;
+        try { localStorage.setItem(LS.THINKING_STYLE, style); } catch (_) {}
+        document.body.setAttribute('data-thinking-style', style);
+        sync(ApolloStore.get().mode);
+      }
+
+      return { sync, setStyle, syncFromSingularity, setCaption, getStyle: () => style };
     })();
 
     /* =========================================================================
@@ -6453,14 +7052,15 @@
           scratchpad: ScratchpadEngine.list(),
           studyStats: StudyStats.exportData(),
           city: st.config.city,
-          voicePreset: st.config.voicePreset
+          voicePreset: st.config.voicePreset,
+          customLayout: typeof CustomLayoutEngine !== 'undefined' ? CustomLayoutEngine.exportAll() : null
         };
         return JSON.stringify(payload, null, 2);
       }
 
       function importJson(raw) {
         const d = JSON.parse(String(raw || ''));
-        if (!d || typeof d !== 'object' || (!d.memory && !d.tasks && !d.alarms && !d.milestones && !d.skills)) return false;
+        if (!d || typeof d !== 'object' || (!d.memory && !d.tasks && !d.alarms && !d.milestones && !d.skills && !d.customLayout)) return false;
         const st = ApolloStore.get();
         if (d.memory) MasterMemoryEngine.mergeSyncPayload(d.memory);
         if (Array.isArray(d.skills)) SkillEngine.mergeSync(d.skills);
@@ -6474,6 +7074,7 @@
         if (d.studyStats) StudyStats.importData(d.studyStats);
         if (d.city) { st.config.city = String(d.city); try { localStorage.setItem(LS.CITY, st.config.city); } catch (_) {} }
         if (d.voicePreset) { st.config.voicePreset = String(d.voicePreset); try { localStorage.setItem(LS.VOICE_PRESET, st.config.voicePreset); } catch (_) {} }
+        if (d.customLayout && typeof CustomLayoutEngine !== 'undefined') CustomLayoutEngine.importAll(d.customLayout);
         if (typeof renderWhisperRail === 'function') renderWhisperRail();
         if (typeof GlanceRail !== 'undefined') GlanceRail.refresh();
         return true;
@@ -7063,6 +7664,7 @@
         }
         const nightComfort = (nowDt.getHours() * 60 + nowDt.getMinutes()) >= (22 * 60 + 30) || nowDt.getHours() < 7;
         document.body.setAttribute('data-night-comfort', nightComfort ? 'true' : 'false');
+        if (typeof CustomLayoutEngine !== 'undefined') CustomLayoutEngine.applyAccent(document.body);
         try {
           if (window.ApolloNative && typeof window.ApolloNative.setSystemBarColor === 'function') {
             const cs = getComputedStyle(document.body);
@@ -7124,33 +7726,40 @@
         const svg = $('solar-horizon-svg');
         if (!svg) return;
         const st = ApolloStore.get();
+        const hCfg = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().widgets.horizon : { show: true, thickness: 1, showEvents: true, showMarker: true };
+        if (hCfg.show === false) return;
         const astro = st.astro || TimeThemeEngine.getAstroState();
         const isPaper = document.body.getAttribute('data-theme') === 'daylight-paper';
         const minBucket = Math.floor(Date.now() / 60000);
         const priv = PrivacyEngine.isEnabled();
-        const k = `${minBucket}:${isPaper ? 1 : 0}:${priv ? 1 : 0}:${st.tod}:${(st.weather && st.weather.sunriseMs) || 0}`;
+        const thick = Math.max(1, Math.min(4, Number(hCfg.thickness) || 1));
+        const showMarker = hCfg.showMarker !== false;
+        const showEvents = hCfg.showEvents !== false;
+        const k = `${minBucket}:${isPaper ? 1 : 0}:${priv ? 1 : 0}:${st.tod}:${(st.weather && st.weather.sunriseMs) || 0}:${thick}:${showMarker ? 1 : 0}:${showEvents ? 1 : 0}`;
         if (!force && k === lastKey) return;
         lastKey = k;
 
-        const W = 640, y = 12, x0 = 60, x1 = 580, span = x1 - x0, mid = 320;
+        const y = 12, x0 = 60, x1 = 580, span = x1 - x0, mid = 320;
         const lineCol = isPaper ? 'rgba(16, 15, 15, 0.22)' : 'rgba(242, 240, 229, 0.16)';
         const tickCol = isPaper ? 'rgba(16, 15, 15, 0.34)' : 'rgba(242, 240, 229, 0.28)';
         const dayLen = Math.max(3600000, (astro.sunsetMs || 0) - (astro.sunriseMs || 0));
         const nowMs = Date.now();
         let markerSvg = '';
-        if (astro.solarElev >= 0) {
-          const frac = Math.max(0, Math.min(1, (nowMs - (astro.sunriseMs || nowMs)) / dayLen));
-          const sx = Math.round(x0 + span * frac);
-          const sunFill = st.tod === 'morning' ? '#DA5928' : '#C6974F';
-          markerSvg = `<circle cx="${sx}" cy="${y}" r="3.2" fill="${sunFill}"/>`;
-        } else {
-          const nightHalf = Math.min(1, Math.max(0, Math.abs(astro.solarElev || 0.2)));
-          const mx = Math.round(x0 + span * (0.14 + 0.72 * (1 - nightHalf)));
-          const moonCol = isPaper ? 'rgba(16, 15, 15, 0.55)' : 'rgba(236, 234, 226, 0.62)';
-          markerSvg = `<path d="M${mx - 2} ${y + 3} A3.4 3.4 0 1 0 ${mx + 3} ${y + 7.5} A2.6 2.6 0 1 1 ${mx - 2} ${y + 3} Z" fill="${moonCol}"/>`;
+        if (showMarker) {
+          if (astro.solarElev >= 0) {
+            const frac = Math.max(0, Math.min(1, (nowMs - (astro.sunriseMs || nowMs)) / dayLen));
+            const sx = Math.round(x0 + span * frac);
+            const sunFill = st.tod === 'morning' ? '#DA5928' : '#C6974F';
+            markerSvg = `<circle cx="${sx}" cy="${y}" r="3.2" fill="${sunFill}"/>`;
+          } else {
+            const nightHalf = Math.min(1, Math.max(0, Math.abs(astro.solarElev || 0.2)));
+            const mx = Math.round(x0 + span * (0.14 + 0.72 * (1 - nightHalf)));
+            const moonCol = isPaper ? 'rgba(16, 15, 15, 0.55)' : 'rgba(236, 234, 226, 0.62)';
+            markerSvg = `<path d="M${mx - 2} ${y + 3} A3.4 3.4 0 1 0 ${mx + 3} ${y + 7.5} A2.6 2.6 0 1 1 ${mx - 2} ${y + 3} Z" fill="${moonCol}"/>`;
+          }
         }
         let calSvg = '';
-        if (!priv && typeof CalendarFeedService !== 'undefined') {
+        if (showEvents && !priv && typeof CalendarFeedService !== 'undefined') {
           const evs = CalendarFeedService.getUpcoming(5);
           for (const ev of evs) {
             const diff = ev.startTs - (astro.sunriseMs || nowMs);
@@ -7161,7 +7770,7 @@
           }
         }
         svg.innerHTML =
-          `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="${lineCol}" stroke-width="1" shape-rendering="crispEdges"/>` +
+          `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="${lineCol}" stroke-width="${thick}" shape-rendering="crispEdges"/>` +
           `<line x1="${x0}" y1="${y - 3}" x2="${x0}" y2="${y + 3}" stroke="${tickCol}" stroke-width="1" shape-rendering="crispEdges"/>` +
           `<line x1="${mid}" y1="${y - 3}" x2="${mid}" y2="${y + 3}" stroke="${tickCol}" stroke-width="1" shape-rendering="crispEdges"/>` +
           `<line x1="${x1}" y1="${y - 3}" x2="${x1}" y2="${y + 3}" stroke="${tickCol}" stroke-width="1" shape-rendering="crispEdges"/>` +
@@ -8237,28 +8846,44 @@
         setTimeout(() => { if (oldGhost.parentNode) oldGhost.remove(); }, 360);
       }
 
+      let lastCsSig = '';
       function updateClockSaverSig() {
         const sigEl = $('clocksaver-sig');
         if (!sigEl) return;
-        if (typeof PrivacyEngine !== 'undefined' && PrivacyEngine.isEnabled()) {
-          sigEl.textContent = 'CALM DESK STANDBY';
-          return;
-        }
-        const now = Date.now();
-        if (typeof CalendarFeedService !== 'undefined') {
-          const nextEv = CalendarFeedService.getUpcoming(4).find((e) => (e.endTs || e.startTs) >= now);
-          if (nextEv) {
-            const dt = new Date(nextEv.startTs);
-            const tStr = nextEv.allDay ? 'TODAY' : dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: clockFormat === '12h' });
-            sigEl.textContent = `NEXT · ${tStr} · ${nextEv.title.slice(0, 34).toUpperCase()}`;
-            return;
+        let nextSig = 'CALM DESK STANDBY';
+        if (typeof PrivacyEngine === 'undefined' || !PrivacyEngine.isEnabled()) {
+          const now = Date.now();
+          let matched = false;
+          if (typeof CalendarFeedService !== 'undefined') {
+            const nextEv = CalendarFeedService.getUpcoming(4).find((e) => (e.endTs || e.startTs) >= now);
+            if (nextEv) {
+              const dt = new Date(nextEv.startTs);
+              const tStr = nextEv.allDay ? 'TODAY' : dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: clockFormat === '12h' });
+              nextSig = `NEXT · ${tStr} · ${nextEv.title.slice(0, 34).toUpperCase()}`;
+              matched = true;
+            }
+          }
+          if (!matched) {
+            const st = ApolloStore.get();
+            const openTask = (st.tasks || []).find((t) => !t.done && t.text);
+            if (openTask) nextSig = `FOCUS · ${openTask.text.slice(0, 38).toUpperCase()}`;
           }
         }
-        const st = ApolloStore.get();
-        const openTask = (st.tasks || []).find((t) => !t.done && t.text);
-        sigEl.textContent = openTask ? `FOCUS · ${openTask.text.slice(0, 38).toUpperCase()}` : 'CALM DESK STANDBY';
+        if (nextSig !== lastCsSig) {
+          lastCsSig = nextSig;
+          sigEl.textContent = nextSig;
+        }
       }
 
+      const POLAR_RINGS = [
+        { id: 'polar-sec', r: 168, circ: +(2 * Math.PI * 168).toFixed(1), grad: 'url(#polar-g-sec)' },
+        { id: 'polar-min', r: 144, circ: +(2 * Math.PI * 144).toFixed(1), grad: 'url(#polar-g-min)' },
+        { id: 'polar-hr',  r: 120, circ: +(2 * Math.PI * 120).toFixed(1), grad: 'url(#polar-g-hr)' },
+        { id: 'polar-dow', r: 96,  circ: +(2 * Math.PI * 96).toFixed(1),  grad: 'url(#polar-g-dow)' },
+        { id: 'polar-dom', r: 72,  circ: +(2 * Math.PI * 72).toFixed(1),  grad: 'url(#polar-g-dom)' },
+        { id: 'polar-mon', r: 48,  circ: +(2 * Math.PI * 48).toFixed(1),  grad: 'url(#polar-g-mon)' }
+      ];
+      let polarDashInit = false;
       function updatePolarClock(now, dispH, mm, ss, ampm) {
         const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
         const s = now.getSeconds() / 60;
@@ -8267,28 +8892,24 @@
         const dow = (((now.getDay() + 6) % 7) + h) / 7;
         const dom = (now.getDate() - 1 + h) / daysInMonth;
         const mon = (now.getMonth() + dom) / 12;
-
-        const rings = [
-          { id: 'polar-sec', frac: Math.max(0.015, s),   r: 168, grad: 'url(#polar-g-sec)' },
-          { id: 'polar-min', frac: Math.max(0.015, m),   r: 144, grad: 'url(#polar-g-min)' },
-          { id: 'polar-hr',  frac: Math.max(0.015, h),   r: 120, grad: 'url(#polar-g-hr)' },
-          { id: 'polar-dow', frac: Math.max(0.02,  dow), r: 96,  grad: 'url(#polar-g-dow)' },
-          { id: 'polar-dom', frac: Math.max(0.02,  dom), r: 72,  grad: 'url(#polar-g-dom)' },
-          { id: 'polar-mon', frac: Math.max(0.02,  mon), r: 48,  grad: 'url(#polar-g-mon)' }
+        const fracs = [
+          Math.max(0.015, s), Math.max(0.015, m), Math.max(0.015, h),
+          Math.max(0.02, dow), Math.max(0.02, dom), Math.max(0.02, mon)
         ];
-        for (let i = 0; i < rings.length; i++) {
-          const el = $(rings[i].id);
+        for (let i = 0; i < POLAR_RINGS.length; i++) {
+          const ring = POLAR_RINGS[i];
+          const el = $(ring.id);
           if (!el) continue;
-          const circ = 2 * Math.PI * rings[i].r;
-          el.setAttribute('stroke-dasharray', circ.toFixed(1));
-          el.setAttribute('stroke-dashoffset', (circ * (1 - rings[i].frac)).toFixed(1));
+          if (!polarDashInit) el.setAttribute('stroke-dasharray', String(ring.circ));
+          el.setAttribute('stroke-dashoffset', (ring.circ * (1 - fracs[i])).toFixed(1));
           if (polarColor === 'spectrum') {
-            const hue = Math.round((rings[i].frac * 360 + i * 28) % 360);
+            const hue = Math.round((fracs[i] * 360 + i * 28) % 360);
             el.setAttribute('stroke', `hsl(${hue}, 78%, 62%)`);
-          } else {
-            el.setAttribute('stroke', rings[i].grad);
+          } else if (el.getAttribute('stroke') !== ring.grad) {
+            el.setAttribute('stroke', ring.grad);
           }
         }
+        polarDashInit = true;
         const tEl = $('polar-time-val');
         const sEl = $('polar-sec-val');
         const apEl = $('polar-ampm');
@@ -8354,6 +8975,7 @@
         }
       }
 
+      let lastD7DateKey = '';
       function updateDigital7(now, hh, mm, ss, ampm) {
         if (!$('d7-h1')?.querySelector('.d7-seg')) init7SegDOM();
         set7SegDigit('d7-h1', hh[0]);
@@ -8368,28 +8990,38 @@
           set7SegDigit('d7-s2', ss[1]);
         }
         const apEl = $('d7-ampm');
-        if (apEl) apEl.textContent = ampm;
+        if (apEl && apEl.textContent !== ampm) apEl.textContent = ampm;
         const dtEl = $('d7-date-strip');
-        if (dtEl) {
+        const d7Key = `${now.getDay()}-${now.getDate()}-${now.getMonth()}-${now.getFullYear()}`;
+        if (dtEl && d7Key !== lastD7DateKey) {
+          lastD7DateKey = d7Key;
           dtEl.innerHTML = `<span>${DAYS[now.getDay()]}</span><span>${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}</span>`;
         }
       }
 
       function resolveEffectiveDimOpacity(now = new Date()) {
-        if (clockDimmer === 'auto') {
+        const cClock = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().clock : null;
+        if (clockDimmer === 'auto' || cClock?.dimAuto) {
           const hr = now.getHours();
           return (hr >= 22 || hr < 7) ? 0.45 : 1;
+        }
+        if (cClock && typeof cClock.dimOpacity === 'number') {
+          return Math.max(0.20, Math.min(1, cClock.dimOpacity));
         }
         const n = Number(clockDimmer);
         if (!Number.isFinite(n)) return 1;
         return Math.max(0.20, Math.min(1, n / 100));
       }
 
+      let lastAppliedDim = '';
       function applyDimmer(now = new Date()) {
-        const op = resolveEffectiveDimOpacity(now);
-        document.documentElement.style.setProperty('--clock-dim-opacity', String(op));
+        const opStr = String(resolveEffectiveDimOpacity(now));
+        if (opStr === lastAppliedDim) return;
+        lastAppliedDim = opStr;
+        document.documentElement.style.setProperty('--clock-dim-opacity', opStr);
       }
 
+      let lastMinuteBucket = -1;
       function update(animate = true) {
         const now = new Date();
         const rawH = now.getHours();
@@ -8436,7 +9068,7 @@
             setClockSaverDigit(5, ss[1], animate);
           }
           const csAp = $('cs-ampm');
-          if (csAp) csAp.textContent = ampm;
+          if (csAp && csAp.textContent !== ampm) csAp.textContent = ampm;
           updateClockSaverSig();
         } else if (clockStyle === 'polarclock') {
           updatePolarClock(now, hh, mm, ss, ampm);
@@ -8461,33 +9093,41 @@
         applyDimmer(now);
         TimeThemeEngine.apply();
         SolarHorizonSVG.render();
+        const curMinBucket = Math.floor(now.getTime() / 60000);
+        if (curMinBucket !== lastMinuteBucket) {
+          lastMinuteBucket = curMinBucket;
+          if (typeof renderWhisperRail === 'function' && typeof CustomLayoutEngine !== 'undefined' && CustomLayoutEngine.get().widgets.alarm.showCountdown) {
+            renderWhisperRail();
+          }
+        }
         checkReminders(now);
       }
 
       function fitStandbyClock() {
         const W = window.innerWidth || document.documentElement.clientWidth || 1280;
         const H = window.innerHeight || document.documentElement.clientHeight || 800;
-        const scaleMap = { compact: 0.82, balanced: 1.0, large: 1.15 };
-        const scale = scaleMap[clockSizePreset] || 1.0;
-
+        const cClock = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().clock : null;
+        const isPrecise = precisionMode !== 'hm';
         const padX = Math.max(24, Math.round(W * 0.028));
         const usableW = W - padX * 2;
-        const pairGap = 4;
-        const isPrecise = precisionMode !== 'hm';
-        const targetH = Math.max(165, Math.min(Math.round(H * 0.50 * scale), 360));
-        const maxTileW = isPrecise ? Math.floor(usableW * 0.30) : Math.floor((usableW - 64) * 0.44);
-        const cardH = Math.max(165, Math.min(targetH, Math.round(maxTileW / 1.04)));
-        const tileW = Math.round(cardH * 1.04);
-        const cardW = Math.round(cardH * 0.42);
-        const fontSize = Math.round(cardH * 0.78);
-        const colonDot = Math.max(13, Math.round(fontSize * 0.082));
-        const colonSep = Math.max(28, Math.round(fontSize * 0.24));
-        const colonGap = Math.max(14, Math.round(cardH * 0.075));
 
-        // Compact 42% Fliqlo seconds mini-tile
+        const baseH = cClock ? Math.max(150, Math.min(440, Number(cClock.height) || 290)) : 290;
+        const baseW = cClock ? Math.max(160, Math.min(460, Number(cClock.width) || 300)) : 300;
+        const maxFitW = isPrecise ? Math.floor(usableW * 0.34) : Math.floor((usableW - 48) * 0.46);
+        const fitRatio = baseW > maxFitW ? (maxFitW / baseW) : 1;
+
+        const cardH = Math.round(baseH * fitRatio);
+        const tileW = Math.round(baseW * fitRatio);
+        const cardW = Math.round(tileW * 0.42);
+        const fontScalePct = cClock ? Math.max(60, Math.min(100, Number(cClock.fontScale) || 78)) : 78;
+        const fontSize = Math.round(cardH * (fontScalePct / 100));
+        const colonDot = cClock ? Math.max(10, Math.min(32, Number(cClock.colonDot) || 19)) : Math.max(13, Math.round(fontSize * 0.082));
+        const colonSep = Math.max(24, Math.round(cardH * 0.19));
+        const colonGap = cClock ? Math.max(0, Math.min(48, Number(cClock.colonGap) ?? 18)) : Math.max(14, Math.round(cardH * 0.075));
+
         const isFliqloLike = clockStyle === 'fliqlo' || clockStyle === 'ember';
         const subH = Math.round(cardH * (isFliqloLike ? 0.42 : 0.54));
-        const subTileW = Math.round(cardH * 0.44);
+        const subTileW = Math.round(tileW * 0.43);
         const subW = Math.round(subTileW * 0.46);
         const subFont = Math.round(subH * 0.78);
         const msW = Math.round(subW * 1.56);
@@ -8499,7 +9139,7 @@
         r.setProperty('--clock-card-w', cardW + 'px');
         r.setProperty('--clock-card-h', cardH + 'px');
         r.setProperty('--clock-font-size', fontSize + 'px');
-        r.setProperty('--clock-pair-gap', pairGap + 'px');
+        r.setProperty('--clock-pair-gap', '4px');
         r.setProperty('--clock-colon-gap', colonGap + 'px');
         r.setProperty('--clock-colon-dot', colonDot + 'px');
         r.setProperty('--clock-colon-sep', colonSep + 'px');
@@ -8507,28 +9147,29 @@
         r.setProperty('--clock-sub-h', subH + 'px');
         r.setProperty('--clock-sub-font', subFont + 'px');
 
-        // ClockSaver, PolarClock 3, Word Clock, Digital-7 responsive sizing
+        const scaleW = tileW / 300;
+        const scaleH = cardH / 290;
         const csH = Math.round(cardH * 0.76);
-        const csFont = Math.round(csH * 0.96);
+        const csFont = Math.round(csH * (fontScalePct / 78) * 0.96);
         r.setProperty('--cs-digit-h', csH + 'px');
-        r.setProperty('--cs-digit-w', Math.round(csH * 0.58) + 'px');
+        r.setProperty('--cs-digit-w', Math.round(csH * 0.58 * (scaleW / Math.max(0.5, scaleH))) + 'px');
         r.setProperty('--cs-font-size', csFont + 'px');
         r.setProperty('--cs-sec-h', Math.round(csH * 0.45) + 'px');
         r.setProperty('--cs-sec-w', Math.round(csH * 0.26) + 'px');
         r.setProperty('--cs-sec-font', Math.round(csFont * 0.43) + 'px');
 
-        const polarSize = Math.max(240, Math.min(Math.round(H * 0.46 * scale), 410));
+        const polarSize = Math.max(190, Math.min(Math.round(360 * ((scaleW + scaleH) * 0.5)), 460));
         r.setProperty('--polar-size', polarSize + 'px');
         r.setProperty('--polar-time-font', Math.round(polarSize * 0.22) + 'px');
 
-        const wordH = Math.max(250, Math.min(Math.round(H * 0.46 * scale), 400));
-        const wordW = Math.round(wordH * 1.22);
+        const wordH = Math.max(200, Math.min(Math.round(360 * scaleH), 440));
+        const wordW = Math.max(240, Math.min(Math.round(440 * scaleW), 580));
         r.setProperty('--word-w', wordW + 'px');
         r.setProperty('--word-h', wordH + 'px');
-        r.setProperty('--word-font', Math.max(14, Math.round(wordH * 0.056)) + 'px');
+        r.setProperty('--word-font', Math.max(13, Math.round(wordH * 0.056 * (fontScalePct / 78))) + 'px');
 
-        const d7H = Math.max(106, Math.min(Math.round(cardH * 0.56), 204));
-        const d7W = Math.round(d7H * (54 / 96));
+        const d7H = Math.max(90, Math.min(Math.round(cardH * 0.56), 240));
+        const d7W = Math.round(d7H * (54 / 96) * (scaleW / Math.max(0.5, scaleH)));
         const d7SecH = Math.round(d7H * 0.48);
         const d7SecW = Math.round(d7SecH * (54 / 96));
         r.setProperty('--d7-digit-h', d7H + 'px');
@@ -8536,9 +9177,9 @@
         r.setProperty('--d7-sec-h', d7SecH + 'px');
         r.setProperty('--d7-sec-w', d7SecW + 'px');
 
-        const subGap = Math.max(10, Math.round(colonGap * 0.85));
+        const subGap = Math.max(8, Math.round(colonGap * 0.85));
         const subPairGap = 4;
-        const msWrapW = msW + 15 + 10;
+        const msWrapW = msW + 25;
         const hmsW = isFliqloLike ? (subGap + subTileW) : (subGap + 8 + subW * 2 + subPairGap);
         const precW = precisionMode === 'hmsms' ? (hmsW + msWrapW + 12) : (hmsW + 8);
         const rail = $('whisper-rail');
@@ -8581,6 +9222,13 @@
         d7HideSec = mode === 'hm';
         try { localStorage.setItem('apollo_clock_precision', mode); } catch (_) {}
         document.body.setAttribute('data-clock-precision', mode);
+        if (typeof CustomLayoutEngine !== 'undefined') {
+          const cur = CustomLayoutEngine.get();
+          if (cur.clock.showSeconds !== (mode !== 'hm')) {
+            cur.clock.showSeconds = (mode !== 'hm');
+            CustomLayoutEngine.apply(cur);
+          }
+        }
         fitStandbyClock();
         update(false);
         startMsLoop();
@@ -8613,6 +9261,10 @@
         clockStyle = normalizeStyle(style);
         try { localStorage.setItem(LS.CLOCK_STYLE, clockStyle); } catch (_) {}
         document.body.setAttribute('data-clock-style', clockStyle);
+        if (typeof CustomLayoutEngine !== 'undefined') {
+          const cur = CustomLayoutEngine.get();
+          if (cur.clock.style !== clockStyle) { cur.clock.style = clockStyle; CustomLayoutEngine.apply(cur); }
+        }
         fitStandbyClock();
         update(false);
         if (typeof LivingSkyRenderer !== 'undefined' && LivingSkyRenderer.renderOnce) LivingSkyRenderer.renderOnce();
@@ -8630,6 +9282,12 @@
         clockSizePreset = ['compact', 'balanced', 'large'].includes(preset) ? preset : 'balanced';
         try { localStorage.setItem(LS.CLOCK_SIZE, clockSizePreset); } catch (_) {}
         document.body.setAttribute('data-clock-size', clockSizePreset);
+        if (typeof CustomLayoutEngine !== 'undefined') {
+          const dims = clockSizePreset === 'compact' ? [246, 238] : (clockSizePreset === 'large' ? [345, 334] : [300, 290]);
+          const cur = CustomLayoutEngine.get();
+          cur.clock.width = dims[0]; cur.clock.height = dims[1];
+          CustomLayoutEngine.apply(cur);
+        }
         fitStandbyClock();
         return clockSizePreset;
       }
@@ -8638,6 +9296,10 @@
         clockFormat = fmt === '24h' ? '24h' : '12h';
         try { localStorage.setItem(LS.CLOCK_FORMAT, clockFormat); } catch (_) {}
         document.body.setAttribute('data-clock-format', clockFormat);
+        if (typeof CustomLayoutEngine !== 'undefined') {
+          const cur = CustomLayoutEngine.get();
+          if (cur.clock.format24 !== (clockFormat === '24h')) { cur.clock.format24 = (clockFormat === '24h'); CustomLayoutEngine.apply(cur); }
+        }
         lastWcKey = '';
         update(false);
         if (typeof BedsideSleepEngine !== 'undefined' && BedsideSleepEngine.tick) BedsideSleepEngine.tick(new Date());
@@ -8648,6 +9310,12 @@
         const s = String(val || '100').toLowerCase();
         clockDimmer = ['100', '75', '45', '20', 'auto'].includes(s) ? s : '100';
         try { localStorage.setItem(LS.CLOCK_DIMMER, clockDimmer); } catch (_) {}
+        if (typeof CustomLayoutEngine !== 'undefined') {
+          const cur = CustomLayoutEngine.get();
+          if (clockDimmer === 'auto') cur.clock.dimAuto = true;
+          else { cur.clock.dimAuto = false; cur.clock.dimOpacity = Math.max(0.2, Math.min(1, Number(clockDimmer) / 100)); }
+          CustomLayoutEngine.apply(cur);
+        }
         applyDimmer();
         return clockDimmer;
       }
@@ -8656,7 +9324,36 @@
         clockFlaps = mode === 'off' ? 'off' : 'on';
         try { localStorage.setItem(LS.CLOCK_FLAPS, clockFlaps); } catch (_) {}
         document.body.setAttribute('data-flaps', clockFlaps);
+        if (typeof CustomLayoutEngine !== 'undefined') {
+          const cur = CustomLayoutEngine.get();
+          if (cur.clock.showFlaps !== (clockFlaps !== 'off')) { cur.clock.showFlaps = (clockFlaps !== 'off'); CustomLayoutEngine.apply(cur); }
+        }
         return clockFlaps;
+      }
+
+      function syncFromCustomConfig(c, styleChanged) {
+        if (!c || !c.clock) return;
+        const nextStyle = normalizeStyle(c.clock.style);
+        const changedStyle = nextStyle !== clockStyle;
+        clockStyle = nextStyle;
+        clockFormat = c.clock.format24 ? '24h' : '12h';
+        clockFlaps = c.clock.showFlaps ? 'on' : 'off';
+        clockDimmer = c.clock.dimAuto ? 'auto' : String(Math.round((c.clock.dimOpacity ?? 1) * 100));
+        const wantSec = Boolean(c.clock.showSeconds);
+        if (wantSec && precisionMode === 'hm') {
+          precisionMode = 'hms'; d7HideSec = false;
+          document.body.setAttribute('data-clock-precision', 'hms');
+          startMsLoop();
+        } else if (!wantSec && precisionMode !== 'hm') {
+          precisionMode = 'hm'; d7HideSec = true;
+          document.body.setAttribute('data-clock-precision', 'hm');
+          startMsLoop();
+        }
+        fitStandbyClock();
+        update(false);
+        if ((changedStyle || styleChanged) && typeof LivingSkyRenderer !== 'undefined' && LivingSkyRenderer.renderOnce) {
+          LivingSkyRenderer.renderOnce();
+        }
       }
 
       function setPolarColor(mode) {
@@ -8675,6 +9372,15 @@
       }
 
       function init() {
+        if (typeof CustomLayoutEngine !== 'undefined') {
+          const c = CustomLayoutEngine.load();
+          CustomLayoutEngine.apply(c, { skipSave: true });
+          clockStyle = normalizeStyle(c.clock.style);
+          clockFormat = c.clock.format24 ? '24h' : '12h';
+          clockFlaps = c.clock.showFlaps ? 'on' : 'off';
+          clockDimmer = c.clock.dimAuto ? 'auto' : String(Math.round((c.clock.dimOpacity ?? 1) * 100));
+          if (c.clock.showSeconds && precisionMode === 'hm') precisionMode = 'hms';
+        }
         document.body.setAttribute('data-clock-precision', precisionMode);
         document.body.setAttribute('data-clock-style', clockStyle);
         document.body.setAttribute('data-clock-size', clockSizePreset);
@@ -8705,7 +9411,7 @@
       }
 
       return {
-        init, update, setPrecision, toggleSecondsQuick, fitStandbyClock,
+        init, update, setPrecision, toggleSecondsQuick, fitStandbyClock, syncFromCustomConfig,
         getPrecision: () => precisionMode,
         setClockStyle, getClockStyle: () => clockStyle, cycleClockFace,
         setClockSize, getClockSize: () => clockSizePreset,
@@ -9052,26 +9758,42 @@
       }
       window.addEventListener('resize', () => { if (rafId) resize(); });
 
-      function getAccentRGB() { return cachedAccentRGB; }
+      const SING_COLORS = {
+        brass: '212, 168, 92',
+        orange: '218, 89, 40',
+        mono: '218, 216, 208',
+        white: '246, 244, 238',
+        ember: '194, 67, 56'
+      };
+      function getSingConfig() {
+        return (typeof CustomLayoutEngine !== 'undefined')
+          ? CustomLayoutEngine.get().singularity
+          : { mode: 'core', width: 160, height: 160, anchor: 'top-center', idleMode: 'hidden', density: 'balanced', speed: 1.0, reactivity: 'balanced', colorMode: 'accent' };
+      }
+      function getAccentRGB(sCfg) {
+        const cm = sCfg?.colorMode || 'accent';
+        if (cm === 'mono' && document.body.getAttribute('data-theme') === 'daylight-paper') return '36, 35, 33';
+        return SING_COLORS[cm] || cachedAccentRGB;
+      }
 
-      function drawAccretionHalf(cx, cy, energyR, rgb, warmRGB, half, speedMult, energy) {
+      function drawAccretionHalf(cx, cy, energyR, ryRatio, rgb, warmRGB, half, energy, bandCount, compOp) {
         const isFront = half === 'front';
         const startA = isFront ? 0 : Math.PI;
         const endA = isFront ? Math.PI : Math.PI * 2;
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        for (let b = 0; b < 3; b++) {
+        ctx.globalCompositeOperation = compOp;
+        for (let b = 0; b < bandCount; b++) {
           const rx = energyR * (1.42 + b * 0.26 + energy * 0.16);
-          const ry = energyR * (0.42 + b * 0.08 + energy * 0.05);
+          const ry = energyR * ryRatio * (0.42 + b * 0.08 + energy * 0.05);
           const rot = -0.24 + Math.sin(phase * 0.38 + b) * 0.08;
           ctx.save();
           ctx.translate(cx, cy);
           ctx.rotate(rot);
           ctx.beginPath();
-          const steps = 42;
+          const steps = bandCount === 1 ? 28 : 36;
           for (let s = 0; s <= steps; s++) {
             const a = startA + (s / steps) * (endA - startA);
-            const ripple = Math.sin(a * (4 + b) - phase * (2.6 + b * 0.7)) * (2.4 + energy * 12);
+            const ripple = Math.sin(a * (4 + b) - phase * (2.6 + b * 0.7)) * (2.2 + energy * 11);
             const px = Math.cos(a) * (rx + ripple);
             const py = Math.sin(a) * (ry + ripple * 0.4);
             if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
@@ -9089,48 +9811,65 @@
 
       function frame(now) {
         rafId = requestAnimationFrame(frame);
-        const minFrameMs = isLowPower ? 32 : 16;
-        if (now - lastFrameMs < minFrameMs) return; // 30 FPS on low-RAM tablet, 60 FPS on desktop
+        const st = ApolloStore.get();
+        const sCfg = getSingConfig();
+        const isIdleAmbient = st.mode === 'AMBIENT_IDLE' && sCfg.idleMode === 'ambient';
+        const minFrameMs = isIdleAmbient ? 66 : (isLowPower ? 32 : 16);
+        if (now - lastFrameMs < minFrameMs) return;
         const dt = lastFrameMs ? Math.min((now - lastFrameMs) / 1000, 0.05) : (isLowPower ? 0.033 : 0.016);
         const dtScale = dt * 60;
         lastFrameMs = now;
-        const st = ApolloStore.get();
         const t = now * 0.001;
 
-        // Trigger elastic wake shockwave when blooming open
         if (threadBloom > 0.18 && prevBloom <= 0.18) shockwave = 1;
         prevBloom = threadBloom;
         if (shockwave > 0.005) shockwave *= 0.935; else shockwave = 0;
 
-        let targetAudio = st.audioLevel || 0;
+        const reactMult = sCfg.reactivity === 'subtle' ? 0.45 : (sCfg.reactivity === 'high' ? 1.7 : 1.0);
+        let targetAudio = (st.audioLevel || 0) * reactMult;
         if (st.simAudio) {
-          targetAudio = 0.38 + 0.32 * Math.sin(t * 5.2) + 0.2 * Math.sin(t * 11.7);
+          targetAudio = (0.38 + 0.32 * Math.sin(t * 5.2) + 0.2 * Math.sin(t * 11.7)) * reactMult;
         }
+        targetAudio = Math.min(1.25, targetAudio);
         smoothAudio += (targetAudio - smoothAudio) * 0.18;
 
-        // Always-alive harmonic breathing so it NEVER looks frozen in silence
         const liveBreath = 0.065 * Math.sin(t * 2.1) + 0.035 * Math.sin(t * 3.7);
         const energy = Math.max(0.08, smoothAudio + Math.abs(liveBreath) * 1.2);
-        const speedMult = st.mode === 'THINKING' ? 2.55
+        const baseSpeed = Math.max(0.4, Math.min(2.0, Number(sCfg.speed) || 1.0));
+        const speedMult = baseSpeed * (st.mode === 'THINKING' ? 2.55
           : (st.mode === 'SPEAKING' ? 1.55
           : (st.mode === 'LISTENING' ? 1.25
-          : (st.mode === 'FOLLOW_UP' ? 0.65 : 1.0)));
+          : (st.mode === 'FOLLOW_UP' ? 0.65 : (isIdleAmbient ? 0.55 : 1.0)))));
         phase += 0.018 * speedMult * dtScale;
 
         ctx.clearRect(0, 0, width, height);
 
-        const cx = width * (0.5 + offsetRatioX);
-        const cy = height * 0.46;
-        const rgb = getAccentRGB();
-        const warmRGB = st.tod === 'night' ? '201, 138, 75' : '246, 214, 154';
+        const isPaper = document.body.getAttribute('data-theme') === 'daylight-paper';
+        const compOp = isPaper ? 'source-over' : 'lighter';
+        const anchor = sCfg.anchor || 'top-center';
+        const hasCard = Boolean(st.activeCard);
+        let cx = width * (0.5 + offsetRatioX);
+        let cy = height * 0.46;
+        if (anchor === 'top-center') {
+          cx = width * 0.5;
+          cy = Math.max(76, Math.min(height * 0.20, 150));
+        } else if (anchor === 'bottom-center') {
+          cx = width * 0.5;
+          cy = Math.max(height * 0.55, height - 165);
+        } else if (anchor === 'dead-center') {
+          cx = width * (hasCard ? 0.24 : 0.5);
+          cy = height * 0.46;
+        }
+
+        const rgb = getAccentRGB(sCfg);
+        const warmRGB = (sCfg.colorMode && sCfg.colorMode !== 'accent') ? rgb : (st.tod === 'night' ? '201, 138, 75' : '246, 214, 154');
         const bloom = Math.max(0.001, Math.min(1, threadBloom));
 
-        // 1. Razor-thin luminous horizontal wake slash
-        if (bloom < 0.97) {
+        if (bloom < 0.97 && !isIdleAmbient) {
           const lineW = width * 0.68 * Math.sin(bloom * Math.PI * 0.5);
           const lineAlpha = (1 - bloom) * 0.95;
           ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalCompositeOperation = compOp;
           const lg = ctx.createLinearGradient(cx - lineW * 0.5, cy, cx + lineW * 0.5, cy);
           lg.addColorStop(0, `rgba(${rgb}, 0)`);
           lg.addColorStop(0.35, `rgba(${rgb}, ${(lineAlpha * 0.7).toFixed(3)})`);
@@ -9143,38 +9882,61 @@
         }
 
         const cardShrink = Math.abs(offsetRatioX) > 0.1 ? 0.84 : 1;
-        const baseR = Math.min(width, height) * 0.132 * cardShrink * (0.32 + 0.68 * bloom);
+        const targetW = Math.max(56, Math.min(320, Number(sCfg.width) || 160));
+        const targetH = Math.max(40, Math.min(320, Number(sCfg.height) || 160));
+        const ryRatio = Math.max(0.28, Math.min(2.2, targetH / targetW));
+        const baseR = (targetW * 0.38) * cardShrink * (0.32 + 0.68 * bloom);
         const energyR = baseR * (1 + liveBreath + smoothAudio * 0.25);
 
-        // 2. Wake-up elastic shockwave ripple
         if (shockwave > 0.01) {
           const swR = energyR * (1.1 + (1 - shockwave) * 2.1);
           ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalCompositeOperation = compOp;
           ctx.beginPath();
-          ctx.arc(cx, cy, swR, 0, Math.PI * 2);
+          ctx.ellipse(cx, cy, swR, swR * ryRatio, 0, 0, Math.PI * 2);
           ctx.strokeStyle = `rgba(${warmRGB}, ${(shockwave * 0.55).toFixed(3)})`;
           ctx.lineWidth = 2.2 * shockwave + 0.5;
           ctx.stroke();
           ctx.restore();
         }
 
-        // 3. Pre-baked dual-tone ambient plasma nebula halo (zero per-frame gradient allocation)
         const sprite = ensureHaloSprite(rgb, warmRGB);
-        const haloR = energyR * 2.85;
+        const haloRx = energyR * 2.85;
+        const haloRy = haloRx * ryRatio;
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = Math.max(0.45, Math.min(1.0, 0.58 + energy * 0.48));
-        ctx.drawImage(sprite, cx - haloR, cy - haloR, haloR * 2, haloR * 2);
+        ctx.globalCompositeOperation = compOp;
+        ctx.globalAlpha = Math.max(0.38, Math.min(1.0, 0.55 + energy * 0.45));
+        ctx.drawImage(sprite, cx - haloRx, cy - haloRy, haloRx * 2, haloRy * 2);
         ctx.restore();
 
-        // 4. Back-half tilted 3D accretion disk
-        drawAccretionHalf(cx, cy, energyR, rgb, warmRGB, 'back', speedMult, energy);
+        // Minimal Halo mode: lightweight photon ring + soft aura only
+        if (sCfg.mode === 'halo') {
+          ctx.save();
+          ctx.globalCompositeOperation = compOp;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, energyR * 1.15, energyR * 1.15 * ryRatio, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${rgb}, ${(0.45 + energy * 0.45).toFixed(3)})`;
+          ctx.lineWidth = 2.2 + smoothAudio * 2.4;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, energyR * 0.72, energyR * 0.72 * ryRatio, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${warmRGB}, ${(0.28 + energy * 0.35).toFixed(3)})`;
+          ctx.lineWidth = 1.2 + smoothAudio * 1.2;
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
 
-        // 5. 10 Flowing curved gravitational filaments
+        const dens = sCfg.density || 'balanced';
+        const bandCount = dens === 'minimal' ? 1 : (dens === 'rich' ? 3 : 2);
+        const filCount = dens === 'minimal' ? 4 : (dens === 'rich' ? filaments.length : 7);
+        const moteCount = dens === 'minimal' ? 18 : (dens === 'rich' ? motes.length : 34);
+
+        drawAccretionHalf(cx, cy, energyR, ryRatio, rgb, warmRGB, 'back', energy, bandCount, compOp);
+
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < filaments.length; i++) {
+        ctx.globalCompositeOperation = compOp;
+        for (let i = 0; i < filCount; i++) {
           const f = filaments[i];
           const dir = st.mode === 'LISTENING' ? -1 : 1;
           const a0 = f.offset + phase * f.speed * dir;
@@ -9182,9 +9944,9 @@
           ctx.save();
           ctx.translate(cx, cy);
           ctx.rotate(f.offset * 0.5 + Math.sin(phase * 0.4 + i) * 0.25);
-          ctx.scale(1, f.tilt);
+          ctx.scale(1, f.tilt * ryRatio);
           ctx.beginPath();
-          const steps = 18;
+          const steps = 14;
           for (let s = 0; s <= steps; s++) {
             const frac = s / steps;
             const a = a0 + frac * f.arcLen;
@@ -9201,34 +9963,27 @@
           ctx.stroke();
           ctx.restore();
         }
-        ctx.restore();
 
-        // 6. Outward harmonic speech ripples when SPEAKING
         if (st.mode === 'SPEAKING' || st.mode === 'MUSIC_MODE') {
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
           for (let r = 0; r < 2; r++) {
             const prog = (t * 0.75 + r * 0.5) % 1;
             const rr = energyR * (1.02 + prog * (1.15 + smoothAudio * 0.8));
             const al = (1 - prog) * (0.28 + smoothAudio * 0.42);
             ctx.beginPath();
-            ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+            ctx.ellipse(cx, cy, rr, rr * ryRatio, 0, 0, Math.PI * 2);
             ctx.strokeStyle = `rgba(${r === 0 ? warmRGB : rgb}, ${al.toFixed(3)})`;
             ctx.lineWidth = 1.6 * (1 - prog) + 0.4;
             ctx.stroke();
           }
-          ctx.restore();
         }
 
-        // 7. Depth-layered orbital sparks & dust motes with motion trails
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        for (const m of motes) {
-          const pull = st.mode === 'LISTENING' ? (1 - smoothAudio * 0.32) : (st.mode === 'SPEAKING' ? (1 + smoothAudio * 0.24) : 1);
+        const pull = st.mode === 'LISTENING' ? (1 - smoothAudio * 0.32) : (st.mode === 'SPEAKING' ? (1 + smoothAudio * 0.24) : 1);
+        for (let i = 0; i < moteCount; i++) {
+          const m = motes[i];
           m.angle += 0.0085 * m.speed * speedMult * dtScale;
           const md = energyR * m.dist * pull;
           const mx = cx + Math.cos(m.angle) * md;
-          const my = cy + Math.sin(m.angle) * md * (0.55 + m.tilt * 0.45);
+          const my = cy + Math.sin(m.angle) * md * ryRatio * (0.55 + m.tilt * 0.45);
           const col = m.warm ? warmRGB : rgb;
           const al = 0.25 + energy * 0.55;
           if (m.prevX !== null && Math.hypot(mx - m.prevX, my - m.prevY) < 28) {
@@ -9248,30 +10003,24 @@
         }
         ctx.restore();
 
-        // 8. Pitch-black Obsidian Event Horizon Core + Razor-Bright Photon Ring
-        const coreR = energyR * 0.9;
-        const coreGrad = ctx.createRadialGradient(cx, cy, coreR * 0.15, cx, cy, coreR);
-        coreGrad.addColorStop(0, '#020204');
-        coreGrad.addColorStop(0.84, '#050608');
-        coreGrad.addColorStop(0.95, `rgba(${warmRGB}, ${(0.45 + energy * 0.35).toFixed(3)})`);
-        coreGrad.addColorStop(1, `rgba(${rgb}, ${(0.82 + energy * 0.18).toFixed(3)})`);
-        ctx.fillStyle = coreGrad;
+        // Solid Obsidian Event Horizon Core (zero per-frame gradient allocation)
+        const coreRx = energyR * 0.9;
+        const coreRy = coreRx * ryRatio;
+        ctx.fillStyle = isPaper ? '#181715' : '#040507';
         ctx.beginPath();
-        ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, coreRx, coreRy, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Crisp photon ring specular highlight
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalCompositeOperation = compOp;
         ctx.beginPath();
-        ctx.arc(cx, cy, coreR * 1.01, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, coreRx * 1.01, coreRy * 1.01, 0, 0, Math.PI * 2);
         ctx.strokeStyle = `rgba(${warmRGB}, ${(0.55 + energy * 0.4).toFixed(3)})`;
         ctx.lineWidth = 1.8 + smoothAudio * 1.4;
         ctx.stroke();
         ctx.restore();
 
-        // 9. Front-half tilted 3D accretion disk crossing in front of event horizon
-        drawAccretionHalf(cx, cy, energyR, rgb, warmRGB, 'front', speedMult, energy);
+        drawAccretionHalf(cx, cy, energyR, ryRatio, rgb, warmRGB, 'front', energy, bandCount, compOp);
       }
 
       return {
@@ -17788,26 +18537,42 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           break;
         }
       }
-      return best;
+      return best ? Object.assign({}, best, { deltaMin: bestDelta }) : null;
+    }
+
+    function formatDeltaCountdown(deltaMin) {
+      if (typeof deltaMin !== 'number' || !Number.isFinite(deltaMin) || deltaMin <= 0) return '';
+      const hrs = Math.floor(deltaMin / 60);
+      const mins = Math.round(deltaMin % 60);
+      if (hrs > 0 && mins > 0) return `in ${hrs}h ${mins}m`;
+      if (hrs > 0) return `in ${hrs}h`;
+      return `in ${mins}m`;
     }
 
     function renderWhisperRail() {
       const st = ApolloStore.get();
+      const wCfg = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().widgets : null;
+      const maxFocus = Math.max(1, Math.min(4, Number(wCfg?.focus?.maxItems) || 2));
+      const showBadges = wCfg ? wCfg.focus.showTimeBadges !== false : true;
+      const showCountdown = wCfg ? wCfg.alarm.showCountdown !== false : true;
+
       const nextAlarm = findNextChronologicalAlarm(st.alarms);
       const nextRem = st.reminders.find((r) => !r.fired);
-      const pendingTasks = st.tasks.filter((t) => !t.done).slice(0, 2);
+      const pendingTasks = st.tasks.filter((t) => !t.done).slice(0, maxFocus);
       const todayKey = new Date().toDateString();
       const todayCalItems = typeof CalendarFeedService !== 'undefined'
         ? CalendarFeedService.getUpcoming(8)
             .filter((ev) => new Date(ev.startTs).toDateString() === todayKey && (ev.endTs || ev.startTs + 1800000) >= Date.now() - 900000)
-            .slice(0, 2)
+            .slice(0, maxFocus)
             .map((ev) => ({
-              text: ev.allDay ? ev.title : `${new Date(ev.startTs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: ${ev.title}`
+              text: (!showBadges || ev.allDay)
+                ? ev.title
+                : `${new Date(ev.startTs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: ${ev.title}`
             }))
         : [];
       const focusItems = [...pendingTasks];
       for (const ci of todayCalItems) {
-        if (focusItems.length >= 2) break;
+        if (focusItems.length >= maxFocus) break;
         if (!focusItems.some((ft) => ft.text.toLowerCase().includes(ci.text.toLowerCase().slice(0, 12)))) {
           focusItems.push(ci);
         }
@@ -17819,7 +18584,8 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
 
       if (nextAlarm) {
         remSlot.classList.remove('hidden-slot');
-        $('whisper-alarm-kicker').textContent = `NEXT ALARM · ${nextAlarm.labelTime}`;
+        const cdStr = (showCountdown && nextAlarm.deltaMin) ? ` · ${formatDeltaCountdown(nextAlarm.deltaMin)}` : '';
+        $('whisper-alarm-kicker').textContent = `NEXT ALARM · ${nextAlarm.labelTime}${cdStr}`;
         $('whisper-alarm-text').textContent = nextAlarm.label;
         if (remLine) {
           if (nextRem) {
@@ -17841,12 +18607,16 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
 
       if (focusItems.length > 0) {
         taskSlot.classList.remove('hidden-slot');
-        $('whisper-task-1').innerHTML = `<span class="task-bullet-micro"></span><span>${escHTML(focusItems[0].text)}</span>`;
-        if (focusItems[1]) {
-          $('whisper-task-2').innerHTML = `<span class="task-bullet-micro"></span><span>${escHTML(focusItems[1].text)}</span>`;
-          $('whisper-task-2').style.display = 'inline-flex';
-        } else {
-          $('whisper-task-2').style.display = 'none';
+        for (let idx = 1; idx <= 4; idx++) {
+          const lineEl = $(`whisper-task-${idx}`);
+          if (!lineEl) continue;
+          const item = focusItems[idx - 1];
+          if (item) {
+            lineEl.innerHTML = `<span class="task-bullet-micro"></span><span>${escHTML(item.text)}</span>`;
+            lineEl.style.display = 'inline-flex';
+          } else {
+            lineEl.style.display = 'none';
+          }
         }
       } else {
         taskSlot.classList.add('hidden-slot');
@@ -17949,6 +18719,20 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         if (topic === 'mode') renderQuickChips(st.activeCard);
       });
 
+      let autoDismissTimer = null;
+      function scheduleAutoDismiss(card) {
+        clearTimeout(autoDismissTimer);
+        autoDismissTimer = null;
+        if (!card || ['alarm_ringing', 'timer', 'pomodoro', 'stopwatch', 'quiz'].includes(card.type)) return;
+        const sec = (typeof CustomLayoutEngine !== 'undefined') ? Number(CustomLayoutEngine.get().widgets.answer.autoDismissSec) : 0;
+        if (!sec || sec <= 0) return;
+        autoDismissTimer = setTimeout(() => {
+          if (ApolloStore.get().activeCard === card && typeof VoiceEngine !== 'undefined') {
+            VoiceEngine.returnToIdle(true);
+          }
+        }, sec * 1000);
+      }
+
       function show(card) {
         const st = ApolloStore.get();
         if (st.sleep?.silentOutput && card && card.type !== 'alarm_ringing' && card.type !== 'morning_handover') {
@@ -17958,11 +18742,14 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         render(card);
         renderQuickChips(card);
         UIMotion.syncTargets();
+        scheduleAutoDismiss(card);
       }
 
       function render(card) {
         const mount = $('card-mount');
         if (!card) {
+          clearTimeout(autoDismissTimer);
+          autoDismissTimer = null;
           if (mount.innerHTML) {
             mount.classList.add('exiting');
             setTimeout(() => {
@@ -19273,6 +20060,9 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
 
         const dismissBtn = $('btn-card-dismiss');
         if (dismissBtn) dismissBtn.onclick = () => VoiceEngine.returnToIdle(true);
+        mount.onpointerdown = () => {
+          if (autoDismissTimer && ApolloStore.get().activeCard === card) scheduleAutoDismiss(card);
+        };
       }
 
       return { show, render };
@@ -19392,153 +20182,409 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
     })();
 
     /* =========================================================================
-       MODULE 11: HIDDEN DIAGNOSTIC DRAWER (LIVE TTS STATUS + TAP-ONLY CONTROLS)
+       MODULE 11: CUSTOMIZATION STUDIO & DIAGNOSTICS (6 TABS, ZERO INPUTS)
        ========================================================================= */
     const DiagnosticDrawer = (() => {
       let open = false;
+      let activeTab = 'clock';
       let cornerTaps = 0;
       let cornerReset = null;
+      let syncRaf = null;
+      let panelsBuilt = false;
+      let singPreviewTimer = null;
+      let activeAcc = 'weather';
+
+      const CLOCK_STEPPERS = [
+        { path: 'clock.width',     label: 'Clock Width',          min: 160, max: 460, step: 10, unit: ' px' },
+        { path: 'clock.height',    label: 'Clock Height',         min: 150, max: 440, step: 10, unit: ' px' },
+        { path: 'clock.fontScale', label: 'Digit Font Scale',     min: 60,  max: 100, step: 2,  unit: '%' },
+        { path: 'clock.colonGap',  label: 'Tile / Digit Spacing', min: 0,   max: 48,  step: 4,  unit: ' px' },
+        { path: 'clock.colonDot',  label: 'Colon Size',           min: 10,  max: 32,  step: 2,  unit: ' px' },
+        { path: 'clock.radius',    label: 'Corner Radius',        min: 0,   max: 28,  step: 2,  unit: ' px' },
+        { path: 'clock.offsetY',   label: 'Vertical Position (Y)',min: -80, max: 80,  step: 8,  unit: ' px' },
+        { path: 'clock.dimOpacity',label: 'Display Dimmer',       min: 20,  max: 100, step: 5,  unit: '%', scale: 100 }
+      ];
+
+      const WIDGET_SPECS = [
+        {
+          id: 'weather', title: 'Weather & AQI Card', showPath: 'widgets.weather.show',
+          steppers: [
+            { path: 'widgets.weather.width', label: 'Width', min: 180, max: 380, step: 10, unit: ' px' },
+            { path: 'widgets.weather.scale', label: 'Height / Scale', min: 75, max: 130, step: 5, unit: '%' }
+          ],
+          options: [
+            { label: 'Layout', path: 'widgets.weather.mode', choices: [['full', 'Full (+ H/L & AQI)'], ['compact', 'Compact (Temp)']] },
+            { label: 'Corner', path: 'widgets.weather.corner', choices: [['top-right', 'Top-Right'], ['bottom-right', 'Bottom-Right']] }
+          ]
+        },
+        {
+          id: 'horizon', title: 'Solar Horizon Bar', showPath: 'widgets.horizon.show',
+          steppers: [
+            { path: 'widgets.horizon.width',     label: 'Length (Width)', min: 220, max: 760, step: 20, unit: ' px' },
+            { path: 'widgets.horizon.thickness', label: 'Thickness',      min: 1,   max: 4,   step: 1,  unit: ' px' },
+            { path: 'widgets.horizon.offsetY',   label: 'Y-Offset',       min: -40, max: 40,  step: 4,  unit: ' px' }
+          ],
+          toggles: [
+            { path: 'widgets.horizon.showMarker', label: 'Sun / Moon Marker' },
+            { path: 'widgets.horizon.showEvents', label: 'Calendar Event Dots' }
+          ]
+        },
+        {
+          id: 'alarm', title: 'Next Alarm & Reminder', showPath: 'widgets.alarm.show',
+          steppers: [
+            { path: 'widgets.alarm.width', label: 'Width',      min: 200, max: 440, step: 10, unit: ' px' },
+            { path: 'widgets.alarm.scale', label: 'Text Scale', min: 75,  max: 130, step: 5,  unit: '%' }
+          ],
+          toggles: [{ path: 'widgets.alarm.showCountdown', label: 'Live Countdown ("in 9h 33m")' }],
+          options: [
+            { label: 'Placement', path: 'widgets.alarm.corner', choices: [['bottom-left', 'Bottom-Left'], ['bottom-center', 'Bottom-Center']] }
+          ]
+        },
+        {
+          id: 'focus', title: "Today's Focus / Schedule", showPath: 'widgets.focus.show',
+          steppers: [
+            { path: 'widgets.focus.width', label: 'Width',      min: 200, max: 460, step: 10, unit: ' px' },
+            { path: 'widgets.focus.scale', label: 'Text Scale', min: 75,  max: 130, step: 5,  unit: '%' }
+          ],
+          options: [
+            { label: 'Max Items Shown', path: 'widgets.focus.maxItems', choices: [[1, '1'], [2, '2'], [3, '3'], [4, '4']], num: true }
+          ],
+          toggles: [{ path: 'widgets.focus.showTimeBadges', label: 'Event Time Badges' }]
+        },
+        {
+          id: 'topBar', title: 'Top Date & Status Strip', showPath: 'widgets.topBar.show',
+          steppers: [
+            { path: 'widgets.topBar.scale', label: 'Text Scale', min: 75, max: 130, step: 5, unit: '%' }
+          ],
+          toggles: [
+            { path: 'widgets.topBar.showDate',  label: 'Show Date' },
+            { path: 'widgets.topBar.showMic',   label: 'Show Mic / Online' },
+            { path: 'widgets.topBar.showSleep', label: 'Show Sleep Pill' }
+          ]
+        },
+        {
+          id: 'answer', title: 'Answer Sheet (.apollo-card)', showPath: null,
+          steppers: [
+            { path: 'widgets.answer.width',        label: 'Card Width', min: 520, max: 960, step: 20, unit: ' px' },
+            { path: 'widgets.answer.maxHeightPct', label: 'Max Height', min: 45,  max: 85,  step: 5,  unit: '%' },
+            { path: 'widgets.answer.fontSize',     label: 'Body Font',  min: 15,  max: 22,  step: 1,  unit: ' px' }
+          ],
+          options: [
+            { label: 'Auto-Dismiss', path: 'widgets.answer.autoDismissSec', choices: [[0, 'Off'], [30, '30s'], [60, '60s'], [120, '120s']], num: true }
+          ]
+        }
+      ];
+
+      const SING_GROUPS = [
+        { label: 'Singularity Mode', path: 'singularity.mode', choices: [['core', 'Singularity Core'], ['scramble', 'Split-Flap Board'], ['escapement', 'Braun Escapement'], ['vustrip', '24-Bar VU Strip'], ['halo', 'Minimal Halo']] },
+        { label: 'Screen Position',  path: 'singularity.anchor', choices: [['top-center', 'Top Center'], ['dead-center', 'Dead Center'], ['bottom-center', 'Bottom Center'], ['left-of-card', 'Left of Card']] },
+        { label: 'Idle Standby',     path: 'singularity.idleMode', choices: [['hidden', 'Hidden When Idle'], ['micro-dot', 'Subtle Micro-Dot'], ['ambient', 'Always-On Core']] },
+        { label: 'Particle Density', path: 'singularity.density', choices: [['minimal', 'Minimal (Low CPU)'], ['balanced', 'Balanced'], ['rich', 'Rich']] },
+        { label: 'Motion Speed',     path: 'singularity.speed', choices: [[0.6, 'Calm (0.6×)'], [1.0, 'Normal (1.0×)'], [1.5, 'Lively (1.5×)']], num: true },
+        { label: 'Voice Reactivity', path: 'singularity.reactivity', choices: [['subtle', 'Subtle'], ['balanced', 'Balanced'], ['high', 'High']] },
+        { label: 'Color Style',      path: 'singularity.colorMode', choices: [['accent', 'Theme Accent'], ['brass', 'Warm Brass'], ['orange', 'Braun Orange'], ['mono', 'Monochrome Ink'], ['white', 'Solar White'], ['ember', 'Ember Red']] }
+      ];
+
+      function renderStepperHTML(s) {
+        const scale = s.scale || 1;
+        const raw = CustomLayoutEngine.getPath(s.path);
+        const disp = Math.round((Number(raw) || 0) * scale);
+        const pct = Math.max(0, Math.min(100, ((disp - s.min) / Math.max(1, s.max - s.min)) * 100));
+        return `
+          <div class="stepper-row" data-stepper-path="${s.path}" data-min="${s.min}" data-max="${s.max}" data-step="${s.step}" data-unit="${escHTML(s.unit || '')}" data-scale="${scale}">
+            <div class="stepper-head">
+              <span class="stepper-label">${escHTML(s.label)}</span>
+              <span class="stepper-val mono" data-stepper-reset title="Double-tap to reset">${disp}${escHTML(s.unit || '')}</span>
+            </div>
+            <div class="stepper-ctrl">
+              <button class="stepper-btn" data-stepper-dir="-1" type="button" aria-label="Decrease ${escHTML(s.label)}">−</button>
+              <div class="stepper-gauge" data-stepper-gauge role="slider" aria-label="${escHTML(s.label)}" aria-valuemin="${s.min}" aria-valuemax="${s.max}" aria-valuenow="${disp}">
+                <div class="stepper-track"><div class="stepper-fill" style="width:${pct.toFixed(1)}%"></div></div>
+              </div>
+              <button class="stepper-btn" data-stepper-dir="1" type="button" aria-label="Increase ${escHTML(s.label)}">+</button>
+            </div>
+          </div>`;
+      }
+
+      function buildStudioPanelsOnce() {
+        if (panelsBuilt) return;
+        panelsBuilt = true;
+        const clkMount = $('clock-steppers-mount');
+        if (clkMount) clkMount.innerHTML = CLOCK_STEPPERS.map(renderStepperHTML).join('');
+
+        const wMount = $('widgets-acc-mount');
+        if (wMount) {
+          wMount.innerHTML = WIDGET_SPECS.map((w) => {
+            const isOpen = w.id === activeAcc;
+            const showVal = w.showPath ? Boolean(CustomLayoutEngine.getPath(w.showPath)) : true;
+            const showBtn = w.showPath
+              ? `<button class="diag-chip ${showVal ? 'selected' : ''}" data-cfg-toggle="${w.showPath}" type="button" style="min-height:30px;padding:0 10px;font-size:11px;">${showVal ? 'Shown' : 'Hidden'}</button>`
+              : '';
+            const stepsHtml = (w.steppers || []).map(renderStepperHTML).join('');
+            const optsHtml = (w.options || []).map((o) => `
+              <div>
+                <div class="diag-label mono" style="margin-bottom:6px;">${escHTML(o.label)}</div>
+                <div class="diag-grid">${o.choices.map(([val, lbl]) => `<button class="diag-chip" data-cfg-set="${o.path}" data-cfg-val="${escHTML(val)}" ${o.num ? 'data-cfg-num="1"' : ''} type="button">${escHTML(lbl)}</button>`).join('')}</div>
+              </div>`).join('');
+            const togHtml = (w.toggles && w.toggles.length)
+              ? `<div class="diag-grid">${w.toggles.map((t) => `<button class="diag-chip" data-cfg-toggle="${t.path}" data-cfg-label="${escHTML(t.label)}" type="button">${escHTML(t.label)}</button>`).join('')}</div>`
+              : '';
+            return `
+              <div class="widget-acc ${isOpen ? 'open' : ''}" data-acc-id="${w.id}">
+                <div class="widget-acc-head" data-acc-toggle="${w.id}">
+                  <div class="widget-acc-left"><span class="widget-acc-title">${escHTML(w.title)}</span></div>
+                  <div class="widget-acc-right">${showBtn}<span class="widget-acc-chev">▾</span></div>
+                </div>
+                <div class="widget-acc-body">${stepsHtml}${optsHtml}${togHtml}</div>
+              </div>`;
+          }).join('');
+        }
+
+        const sMount = $('singularity-studio-mount');
+        if (sMount) {
+          const sSteppers = [
+            { path: 'singularity.width',  label: 'Singularity Width',  min: 56, max: 320, step: 8, unit: ' px' },
+            { path: 'singularity.height', label: 'Singularity Height', min: 40, max: 320, step: 8, unit: ' px' }
+          ].map(renderStepperHTML).join('');
+          const groupsList = SING_GROUPS.map((g, i) => `
+            <div class="diag-section" ${i === 0 ? 'style="border-top:0;padding-top:2px;"' : ''}>
+              <div class="diag-label mono">${escHTML(g.label)}</div>
+              <div class="diag-grid">${g.choices.map(([val, lbl]) => `<button class="diag-chip" data-cfg-set="${g.path}" data-cfg-val="${escHTML(val)}" ${g.num ? 'data-cfg-num="1"' : ''} type="button">${escHTML(lbl)}</button>`).join('')}</div>
+            </div>`);
+          const dimSection = `<div class="diag-section"><div class="diag-label mono">Dimensions</div>${sSteppers}</div>`;
+          groupsList.splice(1, 0, dimSection);
+          const previewHtml = `
+            <div class="diag-section">
+              <div class="diag-label mono">Live 6s State Preview (Beside Drawer)</div>
+              <div class="diag-grid">
+                <button class="diag-chip" data-sing-preview="LISTENING" type="button">Preview Listening</button>
+                <button class="diag-chip" data-sing-preview="THINKING" type="button">Preview Thinking</button>
+                <button class="diag-chip" data-sing-preview="SPEAKING" type="button">Preview Speaking</button>
+                <button class="diag-chip" data-sing-preview="AMBIENT_IDLE" type="button">Idle</button>
+                <button class="diag-chip" id="btn-sim-audio" type="button">Sim Audio: Off</button>
+              </div>
+            </div>`;
+          sMount.innerHTML = groupsList.join('') + previewHtml;
+        }
+      }
+
+      function syncSteppersIn(container) {
+        if (!container) return;
+        container.querySelectorAll('[data-stepper-path]').forEach((row) => {
+          const path = row.dataset.stepperPath;
+          const min = Number(row.dataset.min);
+          const max = Number(row.dataset.max);
+          const scale = Number(row.dataset.scale) || 1;
+          const unit = row.dataset.unit || '';
+          const disp = Math.round((Number(CustomLayoutEngine.getPath(path)) || 0) * scale);
+          const pct = Math.max(0, Math.min(100, ((disp - min) / Math.max(1, max - min)) * 100));
+          const valEl = row.querySelector('.stepper-val');
+          if (valEl) {
+            const nextTxt = `${disp}${unit}`;
+            if (valEl.textContent !== nextTxt) valEl.textContent = nextTxt;
+          }
+          const fillEl = row.querySelector('.stepper-fill');
+          if (fillEl) fillEl.style.width = pct.toFixed(1) + '%';
+          const gauge = row.querySelector('[data-stepper-gauge]');
+          if (gauge) gauge.setAttribute('aria-valuenow', String(disp));
+        });
+      }
+
+      function syncDeclarativeControlsIn(container) {
+        if (!container) return;
+        container.querySelectorAll('[data-cfg-set]').forEach((btn) => {
+          const cur = CustomLayoutEngine.getPath(btn.dataset.cfgSet);
+          const val = btn.dataset.cfgNum ? Number(btn.dataset.cfgVal) : btn.dataset.cfgVal;
+          btn.classList.toggle('selected', cur === val);
+        });
+        container.querySelectorAll('[data-cfg-toggle]').forEach((btn) => {
+          const on = Boolean(CustomLayoutEngine.getPath(btn.dataset.cfgToggle));
+          btn.classList.toggle('selected', on);
+          if (!btn.dataset.cfgLabel) btn.textContent = on ? 'Shown' : 'Hidden';
+        });
+      }
+
+      function setActiveTab(tab) {
+        activeTab = tab || 'clock';
+        $('studio-tabs')?.querySelectorAll('[data-studio-tab]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.studioTab === activeTab);
+        });
+        document.querySelectorAll('#studio-scroll [data-studio-panel]').forEach((p) => {
+          p.classList.toggle('active', p.dataset.studioPanel === activeTab);
+        });
+        syncUI();
+      }
 
       function setOpen(flag) {
         open = flag;
+        if (open) buildStudioPanelsOnce();
         $('diag-backdrop').classList.toggle('open', open);
         $('diag-drawer').classList.toggle('open', open);
         if (open) syncUI();
       }
 
+      function scheduleSync() {
+        if (!open || syncRaf) return;
+        syncRaf = requestAnimationFrame(() => {
+          syncRaf = null;
+          if (open) syncUI();
+        });
+      }
+
       function syncUI() {
+        if (!panelsBuilt) buildStudioPanelsOnce();
         const st = ApolloStore.get();
+        const cLayout = CustomLayoutEngine.get();
+
+        if (activeTab === 'clock') {
+          if ($('diag-clock-style-grid')) {
+            const curCs = FlipClockRenderer.getClockStyle ? FlipClockRenderer.getClockStyle() : cLayout.clock.style;
+            $('diag-clock-style-grid').querySelectorAll('.diag-chip').forEach((b) => {
+              b.classList.toggle('selected', b.dataset.clockStyle === curCs);
+            });
+          }
+          if ($('diag-clock-opts-grid')) {
+            const curFmt = FlipClockRenderer.getClockFormat ? FlipClockRenderer.getClockFormat() : '12h';
+            $('diag-clock-opts-grid').querySelectorAll('[data-clock-format]').forEach((b) => {
+              b.classList.toggle('selected', b.dataset.clockFormat === curFmt);
+            });
+            const secOn = FlipClockRenderer.getPrecision && FlipClockRenderer.getPrecision() !== 'hm';
+            if ($('btn-ctrl-seconds')) {
+              $('btn-ctrl-seconds').textContent = `Seconds: ${secOn ? 'On' : 'Off'}`;
+              $('btn-ctrl-seconds').classList.toggle('selected', Boolean(secOn));
+            }
+            const pm = FlipClockRenderer.getPrecision ? FlipClockRenderer.getPrecision() : 'hm';
+            if ($('btn-clock-precision')) {
+              $('btn-clock-precision').textContent = pm === 'hmsms' ? 'Clock: +Sec & ms' : (pm === 'hms' ? 'Clock: +Seconds' : 'Clock: HH:MM');
+            }
+            const flapsOn = !FlipClockRenderer.getClockFlaps || FlipClockRenderer.getClockFlaps() !== 'off';
+            if ($('btn-ctrl-flaps')) {
+              $('btn-ctrl-flaps').textContent = `Flaps: ${flapsOn ? 'Tiles On' : 'Minimal'}`;
+              $('btn-ctrl-flaps').classList.toggle('selected', flapsOn);
+            }
+            if ($('btn-clock-dim-auto')) {
+              $('btn-clock-dim-auto').textContent = `Auto Night Dim: ${cLayout.clock.dimAuto ? 'On' : 'Off'}`;
+              $('btn-clock-dim-auto').classList.toggle('selected', Boolean(cLayout.clock.dimAuto));
+            }
+          }
+          if ($('diag-clock-face-opts-grid')) {
+            const curPol = FlipClockRenderer.getPolarColor ? FlipClockRenderer.getPolarColor() : 'harmony';
+            $('diag-clock-face-opts-grid').querySelectorAll('[data-polar-color]').forEach((b) => {
+              b.classList.toggle('selected', b.dataset.polarColor === curPol);
+            });
+            const curD7 = FlipClockRenderer.getDigital7Color ? FlipClockRenderer.getDigital7Color() : 'theme';
+            $('diag-clock-face-opts-grid').querySelectorAll('[data-d7-color]').forEach((b) => {
+              b.classList.toggle('selected', b.dataset.d7Color === curD7);
+            });
+          }
+          syncSteppersIn($('tab-clock'));
+          return;
+        }
+
+        if (activeTab === 'widgets') {
+          syncSteppersIn($('tab-widgets'));
+          syncDeclarativeControlsIn($('tab-widgets'));
+          return;
+        }
+
+        if (activeTab === 'singularity') {
+          syncSteppersIn($('tab-singularity'));
+          syncDeclarativeControlsIn($('tab-singularity'));
+          const simBtn = $('btn-sim-audio');
+          if (simBtn) {
+            simBtn.textContent = `Sim Audio: ${st.simAudio ? 'On' : 'Off'}`;
+            simBtn.classList.toggle('selected', st.simAudio);
+          }
+          document.querySelectorAll('[data-sing-preview]').forEach((b) => {
+            b.classList.toggle('selected', st.mode === b.dataset.singPreview);
+          });
+          return;
+        }
+
+        if (activeTab === 'theme') {
+          if ($('diag-theme-pack-grid')) {
+            const curPack = TimeThemeEngine.getThemePack ? TimeThemeEngine.getThemePack() : 'braun';
+            $('diag-theme-pack-grid').querySelectorAll('[data-theme-pack]').forEach((b) => {
+              b.classList.toggle('selected', b.dataset.themePack === curPack);
+            });
+          }
+          if ($('btn-daylight-auto')) {
+            const autoOn = TimeThemeEngine.getDaylightPaperAuto ? TimeThemeEngine.getDaylightPaperAuto() : false;
+            $('btn-daylight-auto').textContent = `Auto Daylight Paper: ${autoOn ? 'On' : 'Off'}`;
+            $('btn-daylight-auto').classList.toggle('selected', autoOn);
+          }
+          $('diag-tod-grid')?.querySelectorAll('.diag-chip').forEach((b) => {
+            b.classList.toggle('selected', b.dataset.tod === (st.config.todOverride || 'auto'));
+          });
+          $('diag-sky-grid')?.querySelectorAll('.diag-chip').forEach((b) => {
+            b.classList.toggle('selected', b.dataset.sky === st.skyOverride);
+          });
+          $('studio-accent-grid')?.querySelectorAll('[data-accent-swatch]').forEach((b) => {
+            b.classList.toggle('selected', b.dataset.accentSwatch === (cLayout.accentPreset || 'theme'));
+          });
+          $('studio-custom-slots-grid')?.querySelectorAll('[data-apply-slot]').forEach((b) => {
+            const has = CustomLayoutEngine.hasSlot(Number(b.dataset.applySlot));
+            b.textContent = has ? `My Preset ${b.dataset.applySlot} ✓` : `My Preset ${b.dataset.applySlot} (Empty)`;
+            b.classList.toggle('ok', has);
+          });
+          return;
+        }
+
+        if (activeTab === 'voice') {
+          const curVoice = st.config.voiceId ? 'custom' : st.config.voicePreset;
+          $('diag-voice-grid')?.querySelectorAll('.diag-chip').forEach((b) => {
+            b.classList.toggle('selected', b.dataset.voice === curVoice);
+          });
+          if ($('btn-voice-custom')) {
+            $('btn-voice-custom').textContent = st.config.voiceId
+              ? `Custom (${st.config.voiceId.slice(0, 10)}…)`
+              : 'Custom ID (None)';
+          }
+          const scBtn = $('btn-soundscape-diag');
+          if (scBtn) {
+            const curSc = SoundscapeEngine.getActive();
+            scBtn.textContent = curSc ? `Rain Sound: ${curSc.label}` : 'Rain Sound: Off';
+            scBtn.classList.toggle('selected', Boolean(curSc));
+          }
+          return;
+        }
+
+        // TAB 6: SYSTEM
         const diag = st.ttsDiag;
-
-        // Live TTS Voice Status Box
         const box = $('tts-status-box');
-        box.classList.remove('ok', 'warn', 'err');
-        box.classList.add(diag.level || 'warn');
-        $('tts-status-text').textContent = diag.statusLine;
-        $('tts-endpoint-meta').textContent =
-          `Endpoint: POST /v1beta/interactions · Voice: ${ConfigLoader.activeVoiceName(st.config)} · Key: ${ConfigLoader.maskKey(st.config.geminiKey)}`;
-        $('tts-attempt-log').textContent = diag.attemptLog;
-        const micLine = $('mic-status-line');
-        if (micLine) micLine.textContent = st.micDiag.statusLine;
-
-        // Voice chips
-        const curVoice = st.config.voiceId ? 'custom' : st.config.voicePreset;
-        $('diag-voice-grid').querySelectorAll('.diag-chip').forEach((b) => {
-          b.classList.toggle('selected', b.dataset.voice === curVoice);
-        });
-        $('btn-voice-custom').textContent = st.config.voiceId
-          ? `Custom (${st.config.voiceId.slice(0, 10)}…)`
-          : 'Custom ID (None)';
-
-        // Theme Pack chips
-        if ($('diag-theme-pack-grid')) {
-          const curPack = TimeThemeEngine.getThemePack ? TimeThemeEngine.getThemePack() : 'braun';
-          $('diag-theme-pack-grid').querySelectorAll('[data-theme-pack]').forEach((b) => {
-            b.classList.toggle('selected', b.dataset.themePack === curPack);
-          });
+        if (box) {
+          box.classList.remove('ok', 'warn', 'err');
+          box.classList.add(diag.level || 'warn');
         }
-        if ($('btn-daylight-auto')) {
-          const autoOn = TimeThemeEngine.getDaylightPaperAuto ? TimeThemeEngine.getDaylightPaperAuto() : false;
-          $('btn-daylight-auto').textContent = `Auto Daylight Paper: ${autoOn ? 'On' : 'Off'}`;
-          $('btn-daylight-auto').classList.toggle('selected', autoOn);
+        if ($('tts-status-text')) $('tts-status-text').textContent = diag.statusLine;
+        if ($('tts-endpoint-meta')) {
+          $('tts-endpoint-meta').textContent =
+            `Endpoint: POST /v1beta/interactions · Voice: ${ConfigLoader.activeVoiceName(st.config)} · Key: ${ConfigLoader.maskKey(st.config.geminiKey)}`;
         }
+        if ($('tts-attempt-log')) $('tts-attempt-log').textContent = diag.attemptLog;
+        if ($('mic-status-line')) $('mic-status-line').textContent = st.micDiag.statusLine;
 
-        // ToD chips
-        $('diag-tod-grid').querySelectorAll('.diag-chip').forEach((b) => {
-          b.classList.toggle('selected', b.dataset.tod === (st.config.todOverride || 'auto'));
-        });
-
-        // Clock Suite & Always-On Display Control Pills
-        if ($('diag-clock-style-grid')) {
-          const curCs = FlipClockRenderer.getClockStyle ? FlipClockRenderer.getClockStyle() : 'fliqlo';
-          $('diag-clock-style-grid').querySelectorAll('.diag-chip').forEach((b) => {
-            b.classList.toggle('selected', b.dataset.clockStyle === curCs);
-          });
+        if ($('btn-fk-bridge')) {
+          $('btn-fk-bridge').textContent = `FK Sleep Dimmer: ${st.config.fkBridge ? 'On' : 'Off'}`;
+          $('btn-fk-bridge').classList.toggle('selected', st.config.fkBridge);
         }
-        if ($('diag-clock-size-grid') && FlipClockRenderer.getClockSize) {
-          const curSz = FlipClockRenderer.getClockSize();
-          $('diag-clock-size-grid').querySelectorAll('.diag-chip').forEach((b) => {
-            b.classList.toggle('selected', b.dataset.clockSize === curSz);
-          });
-        }
-        if ($('diag-clock-opts-grid')) {
-          const curFmt = FlipClockRenderer.getClockFormat ? FlipClockRenderer.getClockFormat() : '12h';
-          $('diag-clock-opts-grid').querySelectorAll('[data-clock-format]').forEach((b) => {
-            b.classList.toggle('selected', b.dataset.clockFormat === curFmt);
-          });
-          const secOn = FlipClockRenderer.getPrecision && FlipClockRenderer.getPrecision() !== 'hm';
-          if ($('btn-ctrl-seconds')) {
-            $('btn-ctrl-seconds').textContent = `Seconds: ${secOn ? 'On' : 'Off'}`;
-            $('btn-ctrl-seconds').classList.toggle('selected', Boolean(secOn));
-          }
-          const flapsOn = !FlipClockRenderer.getClockFlaps || FlipClockRenderer.getClockFlaps() !== 'off';
-          if ($('btn-ctrl-flaps')) {
-            $('btn-ctrl-flaps').textContent = `Flaps: ${flapsOn ? 'Tiles On' : 'Minimal'}`;
-            $('btn-ctrl-flaps').classList.toggle('selected', flapsOn);
-          }
-        }
-        if ($('diag-clock-dim-grid') && FlipClockRenderer.getClockDimmer) {
-          const curDim = FlipClockRenderer.getClockDimmer();
-          $('diag-clock-dim-grid').querySelectorAll('[data-clock-dim]').forEach((b) => {
-            b.classList.toggle('selected', b.dataset.clockDim === curDim);
-          });
-        }
-        if ($('diag-clock-face-opts-grid')) {
-          const curPol = FlipClockRenderer.getPolarColor ? FlipClockRenderer.getPolarColor() : 'harmony';
-          $('diag-clock-face-opts-grid').querySelectorAll('[data-polar-color]').forEach((b) => {
-            b.classList.toggle('selected', b.dataset.polarColor === curPol);
-          });
-          const curD7 = FlipClockRenderer.getDigital7Color ? FlipClockRenderer.getDigital7Color() : 'theme';
-          $('diag-clock-face-opts-grid').querySelectorAll('[data-d7-color]').forEach((b) => {
-            b.classList.toggle('selected', b.dataset.d7Color === curD7);
-          });
-        }
-
-        // Thinking Animation chips
-        if ($('diag-thinking-style-grid') && typeof ThinkingAnimEngine !== 'undefined') {
-          const curTs = ThinkingAnimEngine.getStyle();
-          $('diag-thinking-style-grid').querySelectorAll('.diag-chip').forEach((b) => {
-            b.classList.toggle('selected', b.dataset.thinkingStyle === curTs);
-          });
-        }
-
-        // Sky chips
-        $('diag-sky-grid').querySelectorAll('.diag-chip').forEach((b) => {
-          b.classList.toggle('selected', b.dataset.sky === st.skyOverride);
-        });
-
-        $('btn-sim-audio').textContent = `Sim Audio: ${st.simAudio ? 'On' : 'Off'}`;
-        $('btn-sim-audio').classList.toggle('selected', st.simAudio);
-
-        $('btn-fk-bridge').textContent = `FK Sleep Dimmer: ${st.config.fkBridge ? 'On' : 'Off'}`;
-        $('btn-fk-bridge').classList.toggle('selected', st.config.fkBridge);
-
-        // Laptop Extension & Ollama diagnostics
         const b = st.bridge;
         const bLine = $('bridge-status-line');
         if (bLine) {
-          if (!st.config.bridgeUrl) {
-            bLine.textContent = 'Laptop: Standalone Mode (add #bridge=https://...&bkey=... to link)';
-          } else if (b.online) {
-            bLine.textContent = `Laptop: ONLINE (${b.host} · ${b.os}) · Ollama: ${b.ollamaReady ? b.ollamaModel : 'Not running'}`;
-          } else {
-            bLine.textContent = `Laptop: Offline (${b.lastError || 'Standalone active'}) · ${st.config.bridgeUrl}`;
-          }
+          if (!st.config.bridgeUrl) bLine.textContent = 'Laptop: Standalone Mode (add #bridge=https://...&bkey=... to link)';
+          else if (b.online) bLine.textContent = `Laptop: ONLINE (${b.host} · ${b.os}) · Ollama: ${b.ollamaReady ? b.ollamaModel : 'Not running'}`;
+          else bLine.textContent = `Laptop: Offline (${b.lastError || 'Standalone active'}) · ${st.config.bridgeUrl}`;
         }
         const brainBtn = $('btn-brain-mode');
         if (brainBtn) {
           brainBtn.textContent = st.config.brainMode === 'ollama' ? 'Brain: Ollama Primary' : 'Brain: Cloud + Ollama Backup';
           brainBtn.classList.toggle('selected', st.config.brainMode === 'ollama');
         }
-
-        // Omni-Router, Provider Health & MCP Host diagnostics
         const rd = st.routerDiag || {};
-        const rLine = $('router-status-line');
-        if (rLine) {
-          rLine.textContent = `Router: ${rd.lastProvider || 'Ready'} · ${rd.lastLane || '—'} · ${rd.lastLatencyMs ? rd.lastLatencyMs + 'ms' : '—'} · Search: ${rd.lastSearchSource || '—'}${rd.hedgedWins ? ` · Hedged wins: ${rd.hedgedWins}` : ''}`;
+        if ($('router-status-line')) {
+          $('router-status-line').textContent = `Router: ${rd.lastProvider || 'Ready'} · ${rd.lastLane || '—'} · ${rd.lastLatencyMs ? rd.lastLatencyMs + 'ms' : '—'} · Search: ${rd.lastSearchSource || '—'}${rd.hedgedWins ? ` · Hedged wins: ${rd.hedgedWins}` : ''}`;
         }
-        const mLine = $('mcp-status-line');
-        if (mLine) {
+        if ($('mcp-status-line')) {
           const mcpCnt = Array.isArray(b.mcpTools) ? b.mcpTools.length : 0;
           const gwText = st.config.gatewayUrl
             ? (st.gateway.online
@@ -19550,68 +20596,82 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           const rtMode = NativeBridge.isAvailable()
             ? 'Local APK'
             : (/android/i.test(navigator.userAgent) ? (location.protocol === 'file:' ? 'Tablet Local' : 'Tablet Web') : 'Desktop');
-          const diagTitle = $('diag-drawer-title');
-          if (diagTitle) diagTitle.textContent = `Apollo Diagnostics · ${APOLLO_BUILD.version} (${APOLLO_BUILD.codename})`;
-          const diagVer = $('diag-version-line');
-          if (diagVer) diagVer.textContent = `Build: ${APOLLO_BUILD.label} · ${APOLLO_BUILD.builtAt}`;
-          mLine.textContent = `Build: ${APOLLO_BUILD.version} · Runtime: ${rtMode} · MCP Host: ${b.online ? `${mcpCnt} tools` : 'Offline'} · ${gwText}`;
+          if ($('diag-drawer-title')) $('diag-drawer-title').textContent = `Apollo Studio · ${APOLLO_BUILD.version}`;
+          if ($('diag-version-line')) $('diag-version-line').textContent = `Build: ${APOLLO_BUILD.label} · ${APOLLO_BUILD.builtAt}`;
+          $('mcp-status-line').textContent = `Build: ${APOLLO_BUILD.version} · Runtime: ${rtMode} · MCP Host: ${b.online ? `${mcpCnt} tools` : 'Offline'} · ${gwText}`;
         }
         const phGrid = $('provider-health-grid');
         if (phGrid) {
           const snap = VoiceEngine.getProviderHealth ? VoiceEngine.getProviderHealth() : {};
           const cfg = st.config;
           const configuredMap = {
-            gateway: Boolean(cfg.gatewayUrl),
-            gemini: Boolean(cfg.geminiKey),
-            groq: Boolean(cfg.groqKey),
-            nim: Boolean(cfg.nimKey),
-            cloudflare: Boolean(cfg.cfAccount && cfg.cfToken),
-            openrouter: Boolean(cfg.openrouterKey),
-            zai: Boolean(cfg.zaiKey),
-            cohere: Boolean(cfg.cohereKey),
+            gateway: Boolean(cfg.gatewayUrl), gemini: Boolean(cfg.geminiKey), groq: Boolean(cfg.groqKey),
+            nim: Boolean(cfg.nimKey), cloudflare: Boolean(cfg.cfAccount && cfg.cfToken),
+            openrouter: Boolean(cfg.openrouterKey), zai: Boolean(cfg.zaiKey), cohere: Boolean(cfg.cohereKey),
             ollama: Boolean(b.ollamaReady || cfg.ollamaUrl || !/android/i.test(navigator.userAgent))
           };
           const items = Object.keys(configuredMap).filter((k) => configuredMap[k]).map((id) => {
             const p = snap[id] || { state: 'CLOSED', ewmaMs: 0, cooldownUntil: 0 };
-            let cls = 'closed';
-            let stateLabel = p.ewmaMs ? `${p.ewmaMs}ms` : 'READY';
-            if (p.state === 'OPEN') {
-              cls = 'open';
-              const sec = Math.max(1, Math.ceil((p.cooldownUntil - Date.now()) / 1000));
-              stateLabel = `OPEN ${sec}s`;
-            } else if (p.state === 'HALF_OPEN') {
-              cls = 'half';
-              stateLabel = 'PROBE';
-            } else if (p.state === 'QUARANTINED') {
-              cls = 'auth';
-              stateLabel = 'AUTH ERR';
-            }
+            let cls = 'closed', stateLabel = p.ewmaMs ? `${p.ewmaMs}ms` : 'READY';
+            if (p.state === 'OPEN') { cls = 'open'; stateLabel = `OPEN ${Math.max(1, Math.ceil((p.cooldownUntil - Date.now()) / 1000))}s`; }
+            else if (p.state === 'HALF_OPEN') { cls = 'half'; stateLabel = 'PROBE'; }
+            else if (p.state === 'QUARANTINED') { cls = 'auth'; stateLabel = 'AUTH ERR'; }
             return `<span class="ph-pill ${cls}"><span class="ph-dot"></span><span>${escHTML(id.toUpperCase())} · ${escHTML(stateLabel)}</span></span>`;
           });
           phGrid.innerHTML = items.length ? items.join('') : '<span class="ph-pill">No AI keys configured</span>';
         }
-        const scBtn = $('btn-soundscape-diag');
-        if (scBtn) {
-          const curSc = SoundscapeEngine.getActive();
-          scBtn.textContent = curSc ? `Rain Sound: ${curSc.label}` : 'Rain Sound: Off';
-          scBtn.classList.toggle('selected', Boolean(curSc));
-        }
-        const privBtn = $('btn-privacy-diag');
-        if (privBtn) {
+        if ($('btn-privacy-diag')) {
           const on = PrivacyEngine.isEnabled();
-          privBtn.textContent = `Privacy Mode: ${on ? 'On' : 'Off'}`;
-          privBtn.classList.toggle('selected', on);
+          $('btn-privacy-diag').textContent = `Privacy Mode: ${on ? 'On' : 'Off'}`;
+          $('btn-privacy-diag').classList.toggle('selected', on);
         }
-        const autoBtn = $('btn-auto-learn-diag');
-        if (autoBtn) {
+        if ($('btn-auto-learn-diag')) {
           const al = LoopEngine.isAutoLearn();
-          autoBtn.textContent = `Auto-Learn: ${al ? 'On' : 'Off'}`;
-          autoBtn.classList.toggle('selected', al);
+          $('btn-auto-learn-diag').textContent = `Auto-Learn: ${al ? 'On' : 'Off'}`;
+          $('btn-auto-learn-diag').classList.toggle('selected', al);
         }
       }
 
+      function applyStepperDelta(row, dir) {
+        const path = row.dataset.stepperPath;
+        const min = Number(row.dataset.min);
+        const max = Number(row.dataset.max);
+        const step = Number(row.dataset.step);
+        const scale = Number(row.dataset.scale) || 1;
+        const cur = Math.round((Number(CustomLayoutEngine.getPath(path)) || 0) * scale);
+        const next = Math.max(min, Math.min(max, cur + dir * step));
+        const val = scale === 1 ? next : Number((next / scale).toFixed(2));
+        if (path === 'clock.dimOpacity') CustomLayoutEngine.setPath('clock.dimAuto', false);
+        CustomLayoutEngine.setPath(path, val);
+        syncSteppersIn(row.parentElement);
+      }
+
+      function applyStepperFromPointer(row, gauge, clientX) {
+        const rect = gauge.getBoundingClientRect();
+        if (!rect.width) return;
+        const min = Number(row.dataset.min);
+        const max = Number(row.dataset.max);
+        const step = Number(row.dataset.step);
+        const scale = Number(row.dataset.scale) || 1;
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const snapped = Math.round((ratio * (max - min)) / step) * step + min;
+        const clamped = Math.max(min, Math.min(max, snapped));
+        const val = scale === 1 ? clamped : Number((clamped / scale).toFixed(2));
+        if (row.dataset.stepperPath === 'clock.dimOpacity') CustomLayoutEngine.setPath('clock.dimAuto', false);
+        CustomLayoutEngine.setPath(row.dataset.stepperPath, val);
+        syncSteppersIn(row.parentElement);
+      }
+
       function init() {
-        // 5-tap secret top-right corner gesture
+        const gearBtn = $('btn-open-settings');
+        if (gearBtn) {
+          gearBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setOpen(!open);
+          });
+        }
+
+        // 5-tap secret top-right corner gesture (preserved)
         $('corner-secret-zone').addEventListener('click', (e) => {
           e.stopPropagation();
           cornerTaps++;
@@ -19620,7 +20680,7 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           if (cornerTaps >= 5) { cornerTaps = 0; setOpen(!open); }
         });
 
-        // Desktop 'D' hotkey + Spacebar universal mic trigger (works in Brave!)
+        // Desktop 'D' hotkey + Spacebar universal mic trigger
         window.addEventListener('keydown', (e) => {
           if (e.key === 'd' || e.key === 'D') setOpen(!open);
           if (e.key === 'Escape' && open) setOpen(false);
@@ -19634,7 +20694,200 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         $('btn-diag-close').onclick = () => setOpen(false);
         $('diag-backdrop').onclick = () => setOpen(false);
 
-        // Live TTS Tests right inside the diagnostic drawer
+        const tabsNav = $('studio-tabs');
+        if (tabsNav) {
+          tabsNav.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-studio-tab]');
+            if (btn) setActiveTab(btn.dataset.studioTab);
+          });
+        }
+
+        // Single delegated handler inside #diag-drawer for Steppers (hold/tap/gauge/double-tap), Accordions, Toggles & Declarative Chips
+        const drawer = $('diag-drawer');
+        let holdDelay = null;
+        let holdInterval = null;
+        let dragRow = null;
+        let dragGauge = null;
+        let lastValTap = { el: null, at: 0 };
+
+        function stopStepperDrag() {
+          clearTimeout(holdDelay);
+          clearInterval(holdInterval);
+          holdDelay = null;
+          holdInterval = null;
+          dragRow = null;
+          dragGauge = null;
+        }
+
+        drawer.addEventListener('pointerdown', (e) => {
+          const stepBtn = e.target.closest('[data-stepper-dir]');
+          if (stepBtn) {
+            const row = stepBtn.closest('[data-stepper-path]');
+            const dir = Number(stepBtn.dataset.stepperDir);
+            if (row && dir) {
+              e.preventDefault();
+              applyStepperDelta(row, dir);
+              holdDelay = setTimeout(() => {
+                holdInterval = setInterval(() => applyStepperDelta(row, dir), 120);
+              }, 320);
+            }
+            return;
+          }
+          const gauge = e.target.closest('[data-stepper-gauge]');
+          if (gauge) {
+            const row = gauge.closest('[data-stepper-path]');
+            if (row) {
+              e.preventDefault();
+              dragRow = row;
+              dragGauge = gauge;
+              applyStepperFromPointer(row, gauge, e.clientX);
+            }
+          }
+        });
+        drawer.addEventListener('pointermove', (e) => {
+          if (dragRow && dragGauge) applyStepperFromPointer(dragRow, dragGauge, e.clientX);
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+          drawer.addEventListener(ev, stopStepperDrag);
+        });
+
+        drawer.addEventListener('click', (e) => {
+          // Double-tap stepper value to reset to default
+          const resetEl = e.target.closest('[data-stepper-reset]');
+          if (resetEl) {
+            const now = Date.now();
+            if (lastValTap.el === resetEl && now - lastValTap.at < 360) {
+              lastValTap = { el: null, at: 0 };
+              const row = resetEl.closest('[data-stepper-path]');
+              if (row) {
+                const defVal = CustomLayoutEngine.getDefaultPath(row.dataset.stepperPath);
+                if (row.dataset.stepperPath === 'clock.dimOpacity') CustomLayoutEngine.setPath('clock.dimAuto', false);
+                CustomLayoutEngine.setPath(row.dataset.stepperPath, defVal, true);
+                syncUI();
+                showToast('Reset to default');
+              }
+            } else {
+              lastValTap = { el: resetEl, at: now };
+            }
+            return;
+          }
+
+          const togBtn = e.target.closest('[data-cfg-toggle]');
+          if (togBtn) {
+            e.stopPropagation();
+            const path = togBtn.dataset.cfgToggle;
+            CustomLayoutEngine.setPath(path, !CustomLayoutEngine.getPath(path), true);
+            syncUI();
+            return;
+          }
+
+          const accHead = e.target.closest('[data-acc-toggle]');
+          if (accHead) {
+            const accId = accHead.dataset.accToggle;
+            const accEl = accHead.closest('.widget-acc');
+            const wasOpen = accEl && accEl.classList.contains('open');
+            drawer.querySelectorAll('.widget-acc').forEach((el) => el.classList.remove('open'));
+            if (accEl && !wasOpen) {
+              accEl.classList.add('open');
+              activeAcc = accId;
+            }
+            return;
+          }
+
+          const setBtn = e.target.closest('[data-cfg-set]');
+          if (setBtn) {
+            const val = setBtn.dataset.cfgNum ? Number(setBtn.dataset.cfgVal) : setBtn.dataset.cfgVal;
+            CustomLayoutEngine.setPath(setBtn.dataset.cfgSet, val, true);
+            syncUI();
+            return;
+          }
+
+          const singPrev = e.target.closest('[data-sing-preview]');
+          if (singPrev) {
+            const target = singPrev.dataset.singPreview;
+            clearTimeout(singPreviewTimer);
+            if (target === 'AMBIENT_IDLE') {
+              VoiceEngine.returnToIdle();
+            } else {
+              ApolloStore.setMode(target);
+              $('transcript-line').textContent =
+                target === 'LISTENING' ? 'Apollo, how is the air quality today?'
+                : target === 'THINKING' ? 'Checking air quality…'
+                : 'It is 27 degrees and clear in Ahmedabad.';
+              $('status-pill').classList.toggle('visible', target === 'THINKING');
+              UIMotion.syncTargets();
+              if (target === 'THINKING' && typeof ThinkingAnimEngine !== 'undefined') {
+                ThinkingAnimEngine.sync('THINKING', 'Checking air quality…');
+              }
+              singPreviewTimer = setTimeout(() => {
+                if (ApolloStore.get().mode === target) VoiceEngine.returnToIdle();
+                syncUI();
+              }, 6000);
+            }
+            syncUI();
+            return;
+          }
+
+          if (e.target.closest('#btn-sim-audio')) {
+            const st = ApolloStore.get();
+            st.simAudio = !st.simAudio;
+            syncUI();
+            return;
+          }
+          if (e.target.closest('#btn-clock-dim-auto')) {
+            const nextAuto = !CustomLayoutEngine.get().clock.dimAuto;
+            CustomLayoutEngine.setPath('clock.dimAuto', nextAuto, true);
+            FlipClockRenderer.setClockDimmer(nextAuto ? 'auto' : String(Math.round(CustomLayoutEngine.get().clock.dimOpacity * 100)));
+            syncUI();
+            return;
+          }
+        });
+
+        // Theme Tab: Presets, Personal Slots, Accents & Reset
+        $('studio-presets-grid')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-layout-preset]');
+          if (!btn) return;
+          CustomLayoutEngine.applyPreset(btn.dataset.layoutPreset);
+          syncUI();
+          showToast(`Preset: ${btn.textContent}`);
+        });
+        $('studio-custom-slots-grid')?.addEventListener('click', (e) => {
+          const saveBtn = e.target.closest('[data-save-slot]');
+          if (saveBtn) {
+            const slot = Number(saveBtn.dataset.saveSlot);
+            CustomLayoutEngine.saveSlot(slot);
+            syncUI();
+            showToast(`Saved to My Preset ${slot}`);
+            return;
+          }
+          const appBtn = e.target.closest('[data-apply-slot]');
+          if (appBtn) {
+            const slot = Number(appBtn.dataset.applySlot);
+            if (CustomLayoutEngine.applySlot(slot)) {
+              syncUI();
+              showToast(`Loaded My Preset ${slot}`);
+            } else {
+              showToast(`My Preset ${slot} is empty — tap Save ${slot} first`);
+            }
+          }
+        });
+        $('studio-accent-grid')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-accent-swatch]');
+          if (!btn) return;
+          CustomLayoutEngine.setPath('accentPreset', btn.dataset.accentSwatch, true);
+          TimeThemeEngine.apply(true);
+          syncUI();
+          showToast(`Accent: ${btn.textContent.trim()}`);
+        });
+        if ($('btn-reset-custom-layout')) {
+          $('btn-reset-custom-layout').onclick = () => {
+            CustomLayoutEngine.resetAll();
+            syncUI();
+            showToast('All layout & theme settings reset');
+          };
+        }
+
+        // Live TTS & Mic Controls (Voice Tab)
         $('btn-test-tts').onclick = () => {
           VoiceEngine.speak('Apollo systems online. All instruments calibrated and ready, master.', { keepMode: true, hideTranscript: true, enterFollowUp: false });
         };
@@ -19659,16 +20912,11 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           };
         }
         if ($('btn-clock-precision')) {
-          const syncClockBtn = () => {
-            const pm = FlipClockRenderer.getPrecision();
-            $('btn-clock-precision').textContent = pm === 'hmsms' ? 'Clock: +Sec & ms' : (pm === 'hms' ? 'Clock: +Seconds' : 'Clock: HH:MM');
-          };
-          syncClockBtn();
           $('btn-clock-precision').onclick = () => {
             const order = ['hm', 'hms', 'hmsms'];
             const next = order[(order.indexOf(FlipClockRenderer.getPrecision()) + 1) % order.length];
             FlipClockRenderer.setPrecision(next);
-            syncClockBtn();
+            syncUI();
             showToast(next === 'hmsms' ? 'Clock: Hours, Minutes, Seconds & ms' : (next === 'hms' ? 'Clock: Hours, Minutes & Seconds' : 'Clock: Hours & Minutes'));
           };
         }
@@ -19791,19 +21039,13 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           }
         };
         if ($('btn-open-cog-graph')) $('btn-open-cog-graph').onclick = () => {
-          setOpen(false);
-          ApolloStore.setMode('SPEAKING');
-          CardRenderer.show({ type: 'cog_graph' });
+          setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'cog_graph' });
         };
         if ($('btn-open-skills')) $('btn-open-skills').onclick = () => {
-          setOpen(false);
-          ApolloStore.setMode('SPEAKING');
-          CardRenderer.show({ type: 'skills' });
+          setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'skills' });
         };
         if ($('btn-open-workflows')) $('btn-open-workflows').onclick = () => {
-          setOpen(false);
-          ApolloStore.setMode('SPEAKING');
-          CardRenderer.show({ type: 'workflows' });
+          setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'workflows' });
         };
         if ($('btn-auto-learn-diag')) $('btn-auto-learn-diag').onclick = () => {
           const on = LoopEngine.toggleAutoLearn();
@@ -19811,9 +21053,7 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           showToast(`Auto-Learn Mode ${on ? 'On' : 'Off'}`);
         };
         if ($('btn-open-digest')) $('btn-open-digest').onclick = () => {
-          setOpen(false);
-          ApolloStore.setMode('SPEAKING');
-          CardRenderer.show({ type: 'digest' });
+          setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'digest' });
         };
 
         $('btn-brain-mode').onclick = () => {
@@ -19823,10 +21063,7 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           syncUI();
           showToast(cfg.brainMode === 'ollama' ? 'Brain: Laptop Ollama Primary' : 'Brain: Cloud + Ollama Backup');
         };
-        $('btn-bridge-ping').onclick = async () => {
-          await LaptopBridge.ping(false);
-          syncUI();
-        };
+        $('btn-bridge-ping').onclick = async () => { await LaptopBridge.ping(false); syncUI(); };
         $('btn-bridge-ytm').onclick = async () => {
           const r = await LaptopBridge.sendPC('play_pause');
           showToast(r.ok ? 'Sent Play/Pause to laptop' : 'Laptop bridge offline');
@@ -19843,7 +21080,6 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           showToast('Laptop unlinked — standalone mode');
         };
 
-        // Voice Preset selector
         $('diag-voice-grid').addEventListener('click', (e) => {
           const btn = e.target.closest('[data-voice]');
           if (!btn) return;
@@ -19862,16 +21098,13 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           showToast(`Voice set to ${ConfigLoader.activeVoiceName(cfg)}`);
         });
 
-        // Curated Theme Packs
-        if ($('diag-theme-pack-grid')) {
-          $('diag-theme-pack-grid').addEventListener('click', (e) => {
-            const btn = e.target.closest('[data-theme-pack]');
-            if (!btn) return;
-            const applied = TimeThemeEngine.setThemePack(btn.dataset.themePack);
-            syncUI();
-            showToast(`Theme Pack: ${btn.textContent}`);
-          });
-        }
+        $('diag-theme-pack-grid')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-theme-pack]');
+          if (!btn) return;
+          TimeThemeEngine.setThemePack(btn.dataset.themePack);
+          syncUI();
+          showToast(`Theme Pack: ${btn.textContent}`);
+        });
         if ($('btn-daylight-auto')) {
           $('btn-daylight-auto').onclick = () => {
             const next = !(TimeThemeEngine.getDaylightPaperAuto && TimeThemeEngine.getDaylightPaperAuto());
@@ -19880,92 +21113,56 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
             showToast(next ? 'Auto Daylight Paper: Sunrise to Sunset' : 'Auto Daylight Paper: Off');
           };
         }
-
-        // Circadian Time-of-Day Theme preview
         $('diag-tod-grid').addEventListener('click', (e) => {
           const btn = e.target.closest('[data-tod]');
           if (!btn) return;
           TimeThemeEngine.setOverride(btn.dataset.tod);
           syncUI();
         });
+        $('diag-clock-style-grid')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-clock-style]');
+          if (!btn) return;
+          FlipClockRenderer.setClockStyle(btn.dataset.clockStyle, true);
+          syncUI();
+          showToast(`Clock face: ${btn.textContent}`);
+        });
+        $('diag-clock-opts-grid')?.addEventListener('click', (e) => {
+          const fmtBtn = e.target.closest('[data-clock-format]');
+          if (fmtBtn) {
+            FlipClockRenderer.setClockFormat(fmtBtn.dataset.clockFormat);
+            syncUI();
+            showToast(`Time format: ${fmtBtn.textContent}`);
+            return;
+          }
+          if (e.target.closest('#btn-ctrl-seconds')) {
+            FlipClockRenderer.toggleSecondsQuick();
+            syncUI();
+            return;
+          }
+          if (e.target.closest('#btn-ctrl-flaps')) {
+            const nextFlaps = FlipClockRenderer.getClockFlaps() === 'off' ? 'on' : 'off';
+            FlipClockRenderer.setClockFlaps(nextFlaps);
+            syncUI();
+            showToast(`Fliqlo flaps: ${nextFlaps === 'on' ? 'Tiles On' : 'Minimal'}`);
+          }
+        });
+        $('diag-clock-face-opts-grid')?.addEventListener('click', (e) => {
+          const polBtn = e.target.closest('[data-polar-color]');
+          if (polBtn) {
+            FlipClockRenderer.setPolarColor(polBtn.dataset.polarColor);
+            syncUI();
+            showToast(`PolarClock: ${polBtn.textContent}`);
+            return;
+          }
+          const d7Btn = e.target.closest('[data-d7-color]');
+          if (d7Btn) {
+            FlipClockRenderer.setDigital7Color(d7Btn.dataset.d7Color);
+            syncUI();
+            showToast(`Digital-7: ${d7Btn.textContent}`);
+          }
+        });
 
-        if ($('diag-clock-style-grid')) {
-          $('diag-clock-style-grid').addEventListener('click', (e) => {
-            const btn = e.target.closest('[data-clock-style]');
-            if (!btn) return;
-            FlipClockRenderer.setClockStyle(btn.dataset.clockStyle, true);
-            syncUI();
-            showToast(`Clock face: ${btn.textContent}`);
-          });
-        }
-        if ($('diag-clock-size-grid')) {
-          $('diag-clock-size-grid').addEventListener('click', (e) => {
-            const btn = e.target.closest('[data-clock-size]');
-            if (!btn) return;
-            FlipClockRenderer.setClockSize(btn.dataset.clockSize);
-            syncUI();
-            showToast(`Clock size: ${btn.textContent}`);
-          });
-        }
-        if ($('diag-clock-opts-grid')) {
-          $('diag-clock-opts-grid').addEventListener('click', (e) => {
-            const fmtBtn = e.target.closest('[data-clock-format]');
-            if (fmtBtn) {
-              FlipClockRenderer.setClockFormat(fmtBtn.dataset.clockFormat);
-              syncUI();
-              showToast(`Time format: ${fmtBtn.textContent}`);
-              return;
-            }
-            if (e.target.closest('#btn-ctrl-seconds')) {
-              FlipClockRenderer.toggleSecondsQuick();
-              syncUI();
-              return;
-            }
-            if (e.target.closest('#btn-ctrl-flaps')) {
-              const nextFlaps = FlipClockRenderer.getClockFlaps() === 'off' ? 'on' : 'off';
-              FlipClockRenderer.setClockFlaps(nextFlaps);
-              syncUI();
-              showToast(`Fliqlo flaps: ${nextFlaps === 'on' ? 'Tiles On' : 'Minimal'}`);
-            }
-          });
-        }
-        if ($('diag-clock-dim-grid')) {
-          $('diag-clock-dim-grid').addEventListener('click', (e) => {
-            const btn = e.target.closest('[data-clock-dim]');
-            if (!btn) return;
-            FlipClockRenderer.setClockDimmer(btn.dataset.clockDim);
-            syncUI();
-            showToast(`Clock dimmer: ${btn.textContent}`);
-          });
-        }
-        if ($('diag-clock-face-opts-grid')) {
-          $('diag-clock-face-opts-grid').addEventListener('click', (e) => {
-            const polBtn = e.target.closest('[data-polar-color]');
-            if (polBtn) {
-              FlipClockRenderer.setPolarColor(polBtn.dataset.polarColor);
-              syncUI();
-              showToast(`PolarClock: ${polBtn.textContent}`);
-              return;
-            }
-            const d7Btn = e.target.closest('[data-d7-color]');
-            if (d7Btn) {
-              FlipClockRenderer.setDigital7Color(d7Btn.dataset.d7Color);
-              syncUI();
-              showToast(`Digital-7: ${d7Btn.textContent}`);
-            }
-          });
-        }
-        if ($('diag-thinking-style-grid') && typeof ThinkingAnimEngine !== 'undefined') {
-          $('diag-thinking-style-grid').addEventListener('click', (e) => {
-            const btn = e.target.closest('[data-thinking-style]');
-            if (!btn) return;
-            ThinkingAnimEngine.setStyle(btn.dataset.thinkingStyle);
-            syncUI();
-            showToast(`Thinking animation: ${btn.textContent}`);
-          });
-        }
-
-        // State Previews
+        // Mode & Card Previews (System Tab)
         document.querySelectorAll('[data-preview-state]').forEach((btn) => {
           btn.onclick = () => {
             const target = btn.dataset.previewState;
@@ -19978,53 +21175,18 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
             else {
               ApolloStore.setMode(target);
               $('transcript-line').textContent =
-                target === 'LISTENING' ? 'Apollo, how is the air quality today?'
-                : target === 'THINKING' ? 'Checking air quality…'
-                : target === 'FOLLOW_UP' ? 'Listening for follow-up…'
-                : 'It is 27 degrees and clear in Ahmedabad.';
+                target === 'FOLLOW_UP' ? 'Listening for follow-up…' : 'It is 27 degrees and clear in Ahmedabad.';
               $('status-pill').classList.toggle('visible', target === 'THINKING');
               UIMotion.syncTargets();
-              if (target === 'THINKING' && typeof ThinkingAnimEngine !== 'undefined') {
-                ThinkingAnimEngine.sync('THINKING', 'Checking air quality…');
-              }
             }
           };
         });
 
-        $('btn-sim-audio').onclick = () => {
-          const st = ApolloStore.get();
-          st.simAudio = !st.simAudio;
-          syncUI();
-        };
-
-        $('btn-test-wx-card').onclick = () => {
-          setOpen(false);
-          ApolloStore.setMode('SPEAKING');
-          CardRenderer.show({ type: 'weather' });
-        };
-        $('btn-test-stopwatch-card').onclick = () => {
-          setOpen(false);
-          StopwatchEngine.start();
-          ApolloStore.setMode('SPEAKING');
-          CardRenderer.show({ type: 'stopwatch' });
-        };
-        $('btn-test-timer-card').onclick = () => {
-          setOpen(false);
-          startTimer(25 * 60, '25 Minute Focus');
-          ApolloStore.setMode('SPEAKING');
-          CardRenderer.show({ type: 'timer' });
-        };
-        $('btn-test-alarm-card').onclick = () => {
-          setOpen(false);
-          ApolloStore.setMode('SPEAKING');
-          CardRenderer.show({ type: 'alarms' });
-        };
-        $('btn-test-pomo-card').onclick = () => {
-          setOpen(false);
-          PomodoroEngine.start(25, 5, 4, 'Deep Work Pomodoro');
-          ApolloStore.setMode('SPEAKING');
-          CardRenderer.show({ type: 'pomodoro' });
-        };
+        $('btn-test-wx-card').onclick = () => { setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'weather' }); };
+        $('btn-test-stopwatch-card').onclick = () => { setOpen(false); StopwatchEngine.start(); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'stopwatch' }); };
+        $('btn-test-timer-card').onclick = () => { setOpen(false); startTimer(25 * 60, '25 Minute Focus'); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'timer' }); };
+        $('btn-test-alarm-card').onclick = () => { setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'alarms' }); };
+        $('btn-test-pomo-card').onclick = () => { setOpen(false); PomodoroEngine.start(25, 5, 4, 'Deep Work Pomodoro'); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'pomodoro' }); };
         $('btn-test-task-card').onclick = () => {
           setOpen(false);
           const st = ApolloStore.get();
@@ -20036,10 +21198,7 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           ApolloStore.setMode('SPEAKING');
           CardRenderer.show({ type: 'tasks' });
         };
-        $('btn-test-youtube').onclick = () => {
-          setOpen(false);
-          YouTubeStreamer.playByQuery('lofi beats to relax study', 'jfKfPfyJRdk');
-        };
+        $('btn-test-youtube').onclick = () => { setOpen(false); YouTubeStreamer.playByQuery('lofi beats to relax study', 'jfKfPfyJRdk'); };
 
         $('diag-sky-grid').addEventListener('click', (e) => {
           const btn = e.target.closest('[data-sky]');
@@ -20051,11 +21210,13 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         });
 
         ApolloStore.subscribe((_, topic) => {
-          if (open && (topic === 'ttsDiag' || topic === 'micDiag' || topic === 'tod' || topic === 'bridge' || topic === 'gateway' || topic === 'router')) syncUI();
+          if (open && (topic === 'ttsDiag' || topic === 'micDiag' || topic === 'tod' || topic === 'bridge' || topic === 'gateway' || topic === 'router')) {
+            scheduleSync();
+          }
         });
       }
 
-      return { init, syncUI, setOpen };
+      return { init, syncUI, setOpen, setActiveTab };
     })();
 
     /* =========================================================================
