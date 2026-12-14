@@ -1755,6 +1755,23 @@ const VoiceEngine = (() => {
   }
 
   function returnToIdle(forceClock = false) {
+    const st = ApolloStore.get();
+    const wasSleep = isSleepState(st.mode);
+    if (wasSleep) {
+      if (typeof BrightnessRampEngine !== 'undefined' && BrightnessRampEngine.cancel) BrightnessRampEngine.cancel();
+      try { localStorage.removeItem(LS.DEEP_SLEEP); } catch (_) {}
+      st.sleep.active = false;
+      st.sleep.silentOutput = false;
+      st.sleep.workingSilently = false;
+      st.sleep.bedsidePromptPending = false;
+      st.sleep.enteredAt = 0;
+      const glowEl = $('sunrise-preglow');
+      if (glowEl) glowEl.style.opacity = '0';
+      const scrimEl = $('sleep-dim-scrim');
+      if (scrimEl) scrimEl.style.opacity = '0';
+      FreeKioskBridge.wakeScreen();
+      syncNightAudioLevel(false);
+    }
     cancelActiveTurn();
     clearFollowUpTimer();
     clearTimeout(thinkingPillTimer);
@@ -1786,6 +1803,7 @@ const VoiceEngine = (() => {
     if (activeTool) {
       ApolloStore.setMode('SPEAKING');
       CardRenderer.show({ type: activeTool });
+      if (typeof syncScreenDimmer === 'function') syncScreenDimmer();
       resumeIdleListening();
       return;
     }
@@ -1794,6 +1812,7 @@ const VoiceEngine = (() => {
     ApolloStore.get().activeCard = null;
     ApolloStore.setMode('AMBIENT_IDLE');
     UIMotion.syncTargets();
+    if (typeof syncScreenDimmer === 'function') syncScreenDimmer();
     resumeIdleListening();
     suspendAudioIfIdle(1500);
   }
@@ -1940,12 +1959,16 @@ const VoiceEngine = (() => {
       }
     }
 
+    if (typeof BrightnessRampEngine !== 'undefined' && BrightnessRampEngine.cancel) BrightnessRampEngine.cancel();
+    const scrimEl = $('sleep-dim-scrim');
+    if (scrimEl) scrimEl.style.opacity = '0';
     FreeKioskBridge.wakeScreen();
     syncNightAudioLevel(false);
     const destPct = Math.max(55, appBrightness || 75);
+    if (typeof syncScreenDimmer === 'function') syncScreenDimmer(destPct);
     if (NativeBridge.isAvailable()) NativeBridge.setKeepScreenOn(true);
     if (typeof BrightnessRampEngine !== 'undefined') {
-      BrightnessRampEngine.ramp(fromPct, destPct, 3000);
+      BrightnessRampEngine.ramp(fromPct, destPct, 1800, () => setScreenBrightness(destPct));
     } else if (NativeBridge.isAvailable()) {
       NativeBridge.setBrightness(destPct);
     } else {
@@ -3120,12 +3143,24 @@ const VoiceEngine = (() => {
     return { dueAt: null, label: str ? str.toUpperCase() : 'UPCOMING' };
   }
 
-  let appBrightness = Math.max(20, Math.min(100, parseInt(localStorage.getItem('apollo_brightness') || '100', 10) || 100));
+  let appBrightness = (() => {
+    try {
+      const raw = parseInt(localStorage.getItem('apollo_brightness') || '100', 10);
+      if (!Number.isFinite(raw) || raw < 20) {
+        localStorage.setItem('apollo_brightness', '100');
+        return 100;
+      }
+      return Math.min(100, raw);
+    } catch (_) {
+      return 100;
+    }
+  })();
 
   function setScreenBrightness(pct) {
     const clamped = Math.max(20, Math.min(100, Math.round(Number(pct) || 100)));
     appBrightness = clamped;
-    FreeKioskBridge.setBrightness(clamped);
+    FreeKioskBridge.setBrightness(clamped, { persist: true });
+    if (typeof syncScreenDimmer === 'function') syncScreenDimmer(clamped);
     DeviceControlEngine.sendMacro('brightness', clamped);
     return clamped;
   }

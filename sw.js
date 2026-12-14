@@ -1,7 +1,7 @@
 /* Apollo v4.0 — Cache-First Service Worker (Instant Offline Desk Boot) */
 'use strict';
 
-var CACHE_NAME = 'apollo-shell-v4';
+var CACHE_NAME = 'apollo-shell-v4-2';
 var SHELL_ASSETS = [
   './',
   './index.html',
@@ -65,6 +65,26 @@ self.addEventListener('fetch', function (event) {
   // Only cache same-origin app-shell requests; never intercept Worker/Open-Meteo/Gemini APIs
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf('/api/') !== -1) return;
+
+  var isNavigation = req.mode === 'navigate' || url.pathname === '/' || /\/index\.html$/.test(url.pathname);
+  if (isNavigation) {
+    event.respondWith(
+      fetch(req).then(function (networkRes) {
+        if (networkRes && networkRes.ok && networkRes.type === 'basic') {
+          var copy = networkRes.clone();
+          caches.open(CACHE_NAME).then(function (cache) { try { cache.put(req, copy); } catch (e) {} });
+        }
+        return networkRes;
+      }).catch(function () {
+        return caches.open(CACHE_NAME).then(function (cache) {
+          return cache.match(req).then(function (c) {
+            return c || cache.match('./index.html') || cache.match('./');
+          });
+        });
+      })
+    );
+    return;
+  }
 
   event.respondWith(
     caches.open(CACHE_NAME).then(function (cache) {

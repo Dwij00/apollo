@@ -211,6 +211,10 @@ const ConfigLoader = {
     // Accept full URL with #, raw #key=..., query string, or raw Gemini API key starting with AIza/AQ.
     if (str.includes('#')) str = str.split('#').pop();
     else if (str.includes('?')) str = str.split('?').pop();
+    str = str.replace(/^[/?]+/, '');
+    if (!str.includes('=') && /%3D/i.test(str)) {
+      try { str = decodeURIComponent(str); } catch (_) {}
+    }
 
     let changed = false;
     if (!str.includes('=') && (/^AIza[0-9A-Za-z_-]{20,}$/.test(str) || /^AQ\.[0-9A-Za-z._-]{15,}$/.test(str))) {
@@ -295,6 +299,7 @@ const ConfigLoader = {
     if (exa) { cfg.exaKey = exa; localStorage.setItem(LS.EXA_KEY, exa); changed = true; }
     if (firecrawl) { cfg.firecrawlKey = firecrawl; localStorage.setItem(LS.FIRECRAWL_KEY, firecrawl); changed = true; }
     if (gateway && isValidBridgeUrl(gateway)) { cfg.gatewayUrl = gateway; localStorage.setItem(LS.GATEWAY_URL, gateway); changed = true; }
+    else if (rawGw) { this.lastError = `Invalid gateway URL (${rawGw.slice(0, 48)})`; }
     if (gwtoken) { cfg.gatewayToken = gwtoken; localStorage.setItem(LS.GATEWAY_TOKEN, gwtoken); changed = true; }
     if (ollama && /^https?:\/\/.+/.test(ollama)) { cfg.ollamaUrl = ollama; localStorage.setItem(LS.OLLAMA_URL, ollama); changed = true; }
     if (calUrl && /^https?:\/\/.+/.test(calUrl)) { cfg.calendarUrl = calUrl; localStorage.setItem(LS.CALENDAR_URL, calUrl); changed = true; }
@@ -343,9 +348,12 @@ const ConfigLoader = {
 
 let toastTimer = null;
 function showToast(msg) {
+  if (typeof msg !== 'string') return;
+  const safe = msg.trim().slice(0, 140);
+  if (!safe) return;
   const el = $('toast-pill');
   if (!el) return;
-  el.textContent = msg;
+  el.textContent = safe;
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
@@ -1058,11 +1066,41 @@ const FreeKioskBridge = (() => {
     }
   });
 
-  async function setBrightness(pct) {
-    const clamped = Math.max(1, Math.min(100, Math.round(pct)));
+  function getSavedDayBrightness() {
+    try {
+      const raw = parseInt(localStorage.getItem('apollo_brightness') || '100', 10);
+      if (!Number.isFinite(raw) || raw < 20) {
+        localStorage.setItem('apollo_brightness', '100');
+        return 100;
+      }
+      return Math.min(100, raw);
+    } catch (_) {
+      return 100;
+    }
+  }
+
+  function syncScreenDimmer(overridePct = null) {
     const dimEl = $('screen-dim-overlay');
-    if (dimEl) dimEl.style.opacity = ((100 - clamped) / 100 * 0.76).toFixed(3);
-    try { localStorage.setItem('apollo_brightness', String(clamped)); } catch (_) {}
+    const scrimEl = $('sleep-dim-scrim');
+    const mode = (typeof ApolloStore !== 'undefined' && ApolloStore.get) ? ApolloStore.get().mode : 'AMBIENT_IDLE';
+    const inSleep = mode === 'BEDSIDE_SLEEP' || mode === 'DEEP_SLEEP' || mode === 'BLACKOUT_SLEEP';
+    if (!inSleep) {
+      if (scrimEl) scrimEl.style.opacity = '0';
+      if (dimEl) {
+        const pct = overridePct != null ? Math.max(20, Math.min(100, Math.round(overridePct))) : getSavedDayBrightness();
+        dimEl.style.opacity = pct >= 100 ? '0' : ((100 - pct) / 100 * 0.76).toFixed(3);
+      }
+    }
+  }
+
+  async function setBrightness(pct, opts = {}) {
+    const persist = opts.persist !== false;
+    const clamped = Math.max(1, Math.min(100, Math.round(pct)));
+    if (persist) {
+      const dayPct = Math.max(20, clamped);
+      try { localStorage.setItem('apollo_brightness', String(dayPct)); } catch (_) {}
+      syncScreenDimmer(dayPct);
+    }
     if (!NativeBridge.setBrightness(clamped)) {
       await callEndpoint(`/api/brightness?level=${Math.max(5, clamped)}`);
     }
@@ -1075,8 +1113,9 @@ const FreeKioskBridge = (() => {
     }
     return clamped;
   }
-  return { sleepScreen, wakeScreen, stopGuard, setBrightness, setVolume };
+  return { sleepScreen, wakeScreen, stopGuard, setBrightness, setVolume, syncScreenDimmer, getSavedDayBrightness };
 })();
+window.syncScreenDimmer = FreeKioskBridge.syncScreenDimmer;
 
 /* =========================================================================
    MODULE 6B: TABLET DEVICE CONTROL ENGINE (INTENTS + FREEKIOSK + MACRODROID)
@@ -1544,29 +1583,46 @@ const CloudGateway = (() => {
     if (st.gateway.kvEnabled && !isGuest) syncMemory('pull').catch(() => {});
   }
 
+  let pingInFlight = null;
   async function ping(quiet = true) {
+    if (pingInFlight) return pingInFlight;
     const st = ApolloStore.get();
     const url = st.config.gatewayUrl;
     if (!url) {
-      st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: '' };
+      let rawStored = '';
+      try { rawStored = (localStorage.getItem(LS.GATEWAY_URL) || '').trim(); } catch (_) {}
+      const errReason = ConfigLoader.lastError || (rawStored && !/^https?:\/\//i.test(rawStored) ? 'Missing https://' : '');
+      st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: errReason };
       ApolloStore.emit('gateway');
       return false;
     }
-    try {
-      const res = await fetchWithTimeout(`${url}/api/status`, { method: 'GET', headers: authHeaders() }, 5000);
-      if (!res.ok) {
-        st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: `HTTP ${res.status}` };
+    pingInFlight = (async () => {
+      try {
+        const res = await fetchWithTimeout(`${url}/api/status`, { method: 'GET', headers: authHeaders() }, 5000);
+        if (!res.ok) {
+          const errLabel = (res.status === 401 || res.status === 403) ? `HTTP ${res.status} Invalid Token` : `HTTP ${res.status}`;
+          st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: errLabel };
+          ApolloStore.emit('gateway');
+          return false;
+        }
+        const d = await res.json();
+        applyStatusData(d, quiet);
+        return true;
+      } catch (e) {
+        const msg = e?.message || '';
+        const errLabel = (typeof navigator !== 'undefined' && navigator.onLine === false)
+          ? 'Network offline'
+          : (e?.name === 'AbortError'
+              ? 'Timeout (5s)'
+              : (/Failed to fetch|NetworkError|CORS/i.test(msg) ? 'CORS / Network blocked' : (msg || 'unreachable')));
+        st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: errLabel };
         ApolloStore.emit('gateway');
         return false;
+      } finally {
+        pingInFlight = null;
       }
-      const d = await res.json();
-      applyStatusData(d, quiet);
-      return true;
-    } catch (e) {
-      st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: e?.message || 'unreachable' };
-      ApolloStore.emit('gateway');
-      return false;
-    }
+    })();
+    return pingInFlight;
   }
 
   async function search(query, signal = null) {
@@ -1820,6 +1876,9 @@ const ApolloBootGuard = (() => {
       });
       safeRun('WakeLock', () => {
         if (typeof WakeLockManager !== 'undefined') WakeLockManager.init();
+      });
+      safeRun('DimmerSync', () => {
+        if (typeof syncScreenDimmer === 'function') syncScreenDimmer();
       });
       status.stage2 = 'ok';
     };

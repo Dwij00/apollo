@@ -1155,6 +1155,11 @@ const WeatherPollutionService = (() => {
     renderWidget();
     fetchAll();
     setInterval(fetchAll, 15 * 60 * 1000);
+    ApolloStore.subscribe((_, topic) => {
+      if (topic === 'connectivity' && typeof ApolloConnectivity !== 'undefined' && !ApolloConnectivity.isOffline()) {
+        if (!ApolloStore.get().weather || lastFetchFailed) fetchAll();
+      }
+    });
   }
 
   function setPaused(paused) {
@@ -1818,11 +1823,11 @@ const BedsideSleepEngine = (() => {
     const st = ApolloStore.get();
     el.classList.remove('working', 'ready', 'hidden');
     if (st.sleep?.workingSilently) {
-      el.textContent = '● WORKING SILENTLY';
+      el.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-right:6px;flex-shrink:0;"><circle cx="12" cy="12" r="7"/></svg><span>WORKING SILENTLY</span>';
       el.classList.add('working');
     } else if ((st.morningInbox || []).length > 0) {
       const n = st.morningInbox.length;
-      el.textContent = `✦ ${n} MORNING ${n === 1 ? 'UPDATE' : 'UPDATES'}`;
+      el.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-right:6px;flex-shrink:0;"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>${n} MORNING ${n === 1 ? 'UPDATE' : 'UPDATES'}</span>`;
       el.classList.add('ready');
     } else {
       el.classList.add('hidden');
@@ -2467,6 +2472,15 @@ const CardRenderer = (() => {
     renderQuickChips(card);
     UIMotion.syncTargets();
     scheduleAutoDismiss(card);
+    requestAnimationFrame(() => {
+      const curMode = ApolloStore.get().mode;
+      const ov = $('active-overlay');
+      if (ov && curMode !== 'AMBIENT_IDLE' && curMode !== 'MUSIC_MODE' && curMode !== 'YOUTUBE_MODE' && curMode !== 'BEDSIDE_SLEEP' && curMode !== 'DEEP_SLEEP' && curMode !== 'BLACKOUT_SLEEP') {
+        ov.classList.add('interactive', 'visible');
+        ov.style.opacity = '1';
+        ov.style.pointerEvents = 'auto';
+      }
+    });
   }
 
   function render(card) {

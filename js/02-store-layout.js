@@ -645,7 +645,17 @@ const UIMotion = (() => {
     cardProgress.setTarget(hasCard ? 1 : 0);
     wakeThread.setTarget((isSleep || isYT || !isCanvasMode) ? 0 : (isIdle ? (idleAmbient ? 1 : 0) : 1));
 
-    $('active-overlay').classList.toggle('interactive', !isIdle && !isMusic && !isSleep && !isYT);
+    const overlayVisible = !isIdle && !isMusic && !isSleep && !isYT;
+    const ovEl = $('active-overlay');
+    if (ovEl) {
+      ovEl.classList.toggle('interactive', overlayVisible);
+      ovEl.classList.toggle('visible', overlayVisible);
+      if (!overlayVisible) {
+        ovEl.style.opacity = '';
+        ovEl.style.pointerEvents = '';
+      }
+    }
+    if (!isSleep && typeof syncScreenDimmer === 'function') syncScreenDimmer();
     $('music-layer').classList.toggle('active', isMusic);
     $('sleep-curtain').classList.toggle('active', isSleep);
     $('youtube-layer').classList.toggle('active', isYT);
@@ -1231,7 +1241,7 @@ const BrightnessRampEngine = (() => {
       if (NativeBridge.isAvailable()) {
         NativeBridge.setBrightness(Math.max(1, p));
       } else if (typeof FreeKioskBridge !== 'undefined' && FreeKioskBridge.setBrightness) {
-        FreeKioskBridge.setBrightness(Math.max(1, p));
+        FreeKioskBridge.setBrightness(Math.max(1, p), { persist: false });
       }
       const scrim = $('sleep-dim-scrim');
       if (scrim) {
@@ -3958,7 +3968,10 @@ const TimeThemeEngine = (() => {
     ambientLux = Math.max(0, val);
     const dimEl = $('screen-dim-overlay');
     if (dimEl && ApolloStore.get().mode === 'AMBIENT_IDLE') {
-      dimEl.style.opacity = ambientLux < 8 ? '0.32' : (ambientLux < 25 ? '0.14' : '0');
+      if (ambientLux < 8) dimEl.style.opacity = '0.32';
+      else if (ambientLux < 25) dimEl.style.opacity = '0.14';
+      else if (typeof syncScreenDimmer === 'function') syncScreenDimmer();
+      else dimEl.style.opacity = '0';
     }
   }
 

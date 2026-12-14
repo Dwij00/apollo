@@ -323,8 +323,13 @@ const SingularityRenderer = (() => {
       cx = width * 0.5;
       cy = Math.max(height * 0.55, height - 165);
     } else if (anchor === 'dead-center') {
-      cx = width * (hasCard ? 0.24 : 0.5);
-      cy = height * 0.48;
+      cx = width * 0.5;
+      if (hasCard) {
+        const halfH = Math.round((Number(sCfg.height) || 160) * 0.30);
+        cy = Math.max(76 + halfH, Math.min(height * 0.16, 130));
+      } else {
+        cy = height * 0.48;
+      }
     }
 
     const rgb = getAccentRGB(sCfg);

@@ -417,7 +417,7 @@ const DiagnosticDrawer = (() => {
                 ? `Gateway: ONLINE (Guest · ${st.gateway.providers.length} secrets · Memory Isolated)`
                 : `Gateway: ONLINE (${st.gateway.providers.length} secrets${st.gateway.kvEnabled ? ' + KV' : ''})`)
             : `Gateway: Offline (${st.gateway.lastError || 'unreachable'})`)
-        : 'Gateway: Not linked';
+        : (st.gateway?.lastError ? `Gateway: Not linked (${st.gateway.lastError})` : (ConfigLoader.lastError ? `Gateway: Not linked (${ConfigLoader.lastError})` : 'Gateway: Not linked'));
       const cfgErrText = ConfigLoader.lastError ? ` · ConfigErr: ${ConfigLoader.lastError}` : '';
       const bgStat = (typeof ApolloBootGuard !== 'undefined' && ApolloBootGuard.getStatus) ? ApolloBootGuard.getStatus() : null;
       const bgText = bgStat ? ` · Boot: ${bgStat.stage1 === 'ok' && bgStat.stage2 === 'ok' ? 'OK' : 'Init'}${bgStat.swRegistered ? '+SW' : ''}` : '';
@@ -516,7 +516,12 @@ const DiagnosticDrawer = (() => {
       if (e.key === 'd' || e.key === 'D') setOpen(!open);
       if (e.key === 'Escape') {
         if (open) { setOpen(false); return; }
-        if (VoiceEngine.isSleepState(curMode)) { VoiceEngine.wakeFromDeepSleep(false); return; }
+        if (VoiceEngine.isSleepState(curMode)) {
+          VoiceEngine.unlockAudio();
+          const hasInbox = (ApolloStore.get().morningInbox || []).length > 0;
+          VoiceEngine.wakeFromDeepSleep(!hasInbox);
+          return;
+        }
         if (curMode === 'SPEAKING' || curMode === 'THINKING' || curMode === 'LISTENING' || curMode === 'FOLLOW_UP') {
           if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('escape');
           VoiceEngine.returnToIdle(true);
@@ -524,8 +529,10 @@ const DiagnosticDrawer = (() => {
       }
       if (e.code === 'Space' && !open && curMode !== 'YOUTUBE_MODE') {
         e.preventDefault();
+        VoiceEngine.unlockAudio();
         if (VoiceEngine.isSleepState(curMode)) {
-          VoiceEngine.wakeFromDeepSleep(false);
+          const hasInbox = (ApolloStore.get().morningInbox || []).length > 0;
+          VoiceEngine.wakeFromDeepSleep(!hasInbox);
         } else if (curMode === 'SPEAKING' || curMode === 'THINKING') {
           // <100ms Spacebar barge-in stops speech/thinking immediately
           if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('space');
@@ -697,7 +704,9 @@ const DiagnosticDrawer = (() => {
         const cur = CustomLayoutEngine.get();
         const nextSec = !cur.clock.showSeconds;
         CustomLayoutEngine.update('clock.showSeconds', nextSec, true);
-        FlipClockRenderer.showFacePill(nextSec ? 'Seconds: On' : 'Seconds: Off');
+        const label = nextSec ? 'Seconds: On' : 'Seconds: Off';
+        FlipClockRenderer.showFacePill(label);
+        showToast(label);
         syncUI();
         return;
       }
@@ -840,6 +849,23 @@ const DiagnosticDrawer = (() => {
       showToast('Saved keys cleared');
     };
 
+    if ($('btn-reconnect-gateway')) $('btn-reconnect-gateway').onclick = async () => {
+      const cfg = ApolloStore.get().config;
+      if (!cfg.gatewayUrl) {
+        showToast(ConfigLoader.lastError || 'No Gateway URL saved — open via #v=...&t=...');
+        syncUI();
+        return;
+      }
+      showToast('Reconnecting Gateway…');
+      const ok = await CloudGateway.ping(false);
+      await ApolloConnectivity.probeOnce();
+      if (ok && typeof WeatherPollutionService !== 'undefined') WeatherPollutionService.fetchAll();
+      syncUI();
+      if (!ok) {
+        const err = ApolloStore.get().gateway?.lastError || 'unreachable';
+        showToast(`Gateway failed: ${err}`);
+      }
+    };
     if ($('btn-reset-breakers')) $('btn-reset-breakers').onclick = () => {
       if (VoiceEngine.resetProviderBreakers) VoiceEngine.resetProviderBreakers();
       syncUI();
@@ -909,23 +935,38 @@ const DiagnosticDrawer = (() => {
         showToast('Voice Pack download requires Apollo Android APK');
       }
     };
-    if ($('btn-open-cog-graph')) $('btn-open-cog-graph').onclick = () => {
-      setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'cog_graph' });
-    };
-    if ($('btn-open-skills')) $('btn-open-skills').onclick = () => {
-      setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'skills' });
-    };
-    if ($('btn-open-workflows')) $('btn-open-workflows').onclick = () => {
-      setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'workflows' });
-    };
+    function openStudioCard(card) {
+      setOpen(false);
+      const stNow = ApolloStore.get();
+      if (VoiceEngine.isSleepState(stNow.mode)) {
+        stNow.sleep.active = false;
+        stNow.sleep.silentOutput = false;
+        stNow.sleep.workingSilently = false;
+        try { localStorage.removeItem(LS.DEEP_SLEEP); } catch (_) {}
+      } else if (stNow.sleep) {
+        stNow.sleep.silentOutput = false;
+      }
+      if (typeof syncScreenDimmer === 'function') syncScreenDimmer();
+      ApolloStore.setMode('SPEAKING');
+      CardRenderer.show(card);
+      requestAnimationFrame(() => {
+        const ov = $('active-overlay');
+        if (ov) {
+          ov.classList.add('interactive', 'visible');
+          ov.style.opacity = '1';
+          ov.style.pointerEvents = 'auto';
+        }
+      });
+    }
+    if ($('btn-open-cog-graph')) $('btn-open-cog-graph').onclick = () => openStudioCard({ type: 'cog_graph' });
+    if ($('btn-open-skills')) $('btn-open-skills').onclick = () => openStudioCard({ type: 'skills' });
+    if ($('btn-open-workflows')) $('btn-open-workflows').onclick = () => openStudioCard({ type: 'workflows' });
     if ($('btn-auto-learn-diag')) $('btn-auto-learn-diag').onclick = () => {
       const on = LoopEngine.toggleAutoLearn();
       syncUI();
       showToast(`Auto-Learn Mode ${on ? 'On' : 'Off'}`);
     };
-    if ($('btn-open-digest')) $('btn-open-digest').onclick = () => {
-      setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'digest' });
-    };
+    if ($('btn-open-digest')) $('btn-open-digest').onclick = () => openStudioCard({ type: 'digest' });
 
     $('btn-brain-mode').onclick = () => {
       const cfg = ApolloStore.get().config;
@@ -1018,7 +1059,10 @@ const DiagnosticDrawer = (() => {
       btn.onclick = () => {
         const target = btn.dataset.previewState;
         setOpen(false);
-        if (target === 'AMBIENT_IDLE') VoiceEngine.returnToIdle();
+        if (target === 'AMBIENT_IDLE') {
+          if (VoiceEngine.isSleepState(ApolloStore.get().mode)) VoiceEngine.wakeFromDeepSleep(true);
+          else VoiceEngine.returnToIdle();
+        }
         else if (target === 'BEDSIDE_SLEEP') VoiceEngine.enterBedsideSleep(true);
         else if (target === 'DEEP_SLEEP') VoiceEngine.enterDeepSleep(true);
         else if (target === 'BLACKOUT_SLEEP') VoiceEngine.enterBlackoutSleep(true);
@@ -1033,21 +1077,19 @@ const DiagnosticDrawer = (() => {
       };
     });
 
-    $('btn-test-wx-card').onclick = () => { setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'weather' }); };
-    $('btn-test-stopwatch-card').onclick = () => { setOpen(false); StopwatchEngine.start(); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'stopwatch' }); };
-    $('btn-test-timer-card').onclick = () => { setOpen(false); startTimer(25 * 60, '25 Minute Focus'); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'timer' }); };
-    $('btn-test-alarm-card').onclick = () => { setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'alarms' }); };
-    $('btn-test-pomo-card').onclick = () => { setOpen(false); PomodoroEngine.start(25, 5, 4, 'Deep Work Pomodoro'); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'pomodoro' }); };
+    $('btn-test-wx-card').onclick = () => openStudioCard({ type: 'weather' });
+    $('btn-test-stopwatch-card').onclick = () => { StopwatchEngine.start(); openStudioCard({ type: 'stopwatch' }); };
+    $('btn-test-timer-card').onclick = () => { startTimer(25 * 60, '25 Minute Focus'); openStudioCard({ type: 'timer' }); };
+    $('btn-test-alarm-card').onclick = () => openStudioCard({ type: 'alarms' });
+    $('btn-test-pomo-card').onclick = () => { PomodoroEngine.start(25, 5, 4, 'Deep Work Pomodoro'); openStudioCard({ type: 'pomodoro' }); };
     $('btn-test-task-card').onclick = () => {
-      setOpen(false);
       const st = ApolloStore.get();
       if (!st.tasks.length) {
         st.tasks.push({ id: 1, text: 'Review evening schedule', done: false });
         st.tasks.push({ id: 2, text: 'Wind down before 11 PM', done: false });
         ApolloStore.saveTasks();
       }
-      ApolloStore.setMode('SPEAKING');
-      CardRenderer.show({ type: 'tasks' });
+      openStudioCard({ type: 'tasks' });
     };
     $('btn-test-youtube').onclick = () => { setOpen(false); YouTubeStreamer.playByQuery('lofi beats to relax study', 'jfKfPfyJRdk'); };
 
