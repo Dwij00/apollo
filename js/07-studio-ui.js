@@ -268,11 +268,6 @@ const DiagnosticDrawer = (() => {
         $('diag-clock-opts-grid').querySelectorAll('[data-clock-format]').forEach((b) => {
           b.classList.toggle('selected', b.dataset.clockFormat === curFmt);
         });
-        const secOn = FlipClockRenderer.getPrecision && FlipClockRenderer.getPrecision() !== 'hm';
-        if ($('btn-ctrl-seconds')) {
-          $('btn-ctrl-seconds').textContent = `Seconds: ${secOn ? 'On' : 'Off'}`;
-          $('btn-ctrl-seconds').classList.toggle('selected', Boolean(secOn));
-        }
         const pm = FlipClockRenderer.getPrecision ? FlipClockRenderer.getPrecision() : 'hm';
         if ($('btn-clock-precision')) {
           $('btn-clock-precision').textContent = pm === 'hmsms' ? 'Clock: +Sec & ms' : (pm === 'hms' ? 'Clock: +Seconds' : 'Clock: HH:MM');
@@ -693,21 +688,13 @@ const DiagnosticDrawer = (() => {
         syncUI();
         return;
       }
-      if (e.target.closest('#btn-ctrl-seconds')) {
-        e.stopPropagation();
-        const nextSec = FlipClockRenderer.getPrecision ? FlipClockRenderer.getPrecision() === 'hm' : true;
-        if (FlipClockRenderer.setPrecision) FlipClockRenderer.setPrecision(nextSec ? 'hms' : 'hm');
-        CustomLayoutEngine.update('clock.showSeconds', nextSec, true);
-        const label = nextSec ? 'Seconds: On' : 'Seconds: Off';
-        FlipClockRenderer.showFacePill(label);
-        showToast(label);
-        syncUI();
-        return;
-      }
       if (e.target.closest('#btn-ctrl-flaps')) {
         e.stopPropagation();
-        const nextFlaps = FlipClockRenderer.getClockFlaps ? FlipClockRenderer.getClockFlaps() === 'off' : true;
-        if (FlipClockRenderer.setClockFlaps) FlipClockRenderer.setClockFlaps(nextFlaps ? 'on' : 'off');
+        const curFlaps = document.body.getAttribute('data-flaps') || (FlipClockRenderer.getClockFlaps ? FlipClockRenderer.getClockFlaps() : 'on');
+        const nextFlaps = curFlaps === 'off';
+        const nextVal = nextFlaps ? 'on' : 'off';
+        document.body.setAttribute('data-flaps', nextVal);
+        if (FlipClockRenderer.setClockFlaps) FlipClockRenderer.setClockFlaps(nextVal);
         CustomLayoutEngine.update('clock.showFlaps', nextFlaps, true);
         syncUI();
         showToast(`Fliqlo flaps: ${nextFlaps ? 'Tiles On' : 'Minimal'}`);
@@ -961,6 +948,7 @@ const DiagnosticDrawer = (() => {
       });
     }
     if ($('btn-open-cog-graph')) $('btn-open-cog-graph').onclick = () => openStudioCard({ type: 'cog_graph' });
+    if ($('btn-open-memory')) $('btn-open-memory').onclick = () => openStudioCard({ type: 'memory_v2' });
     if ($('btn-open-skills')) $('btn-open-skills').onclick = () => openStudioCard({ type: 'skills' });
     if ($('btn-open-workflows')) $('btn-open-workflows').onclick = () => openStudioCard({ type: 'workflows' });
     if ($('btn-auto-learn-diag')) $('btn-auto-learn-diag').onclick = () => {
@@ -1050,9 +1038,15 @@ const DiagnosticDrawer = (() => {
       }
       const d7Btn = e.target.closest('[data-d7-color]');
       if (d7Btn) {
-        FlipClockRenderer.setDigital7Color(d7Btn.dataset.d7Color);
+        e.stopPropagation();
+        const color = d7Btn.dataset.d7Color;
+        if (FlipClockRenderer.setDigital7Color) FlipClockRenderer.setDigital7Color(color);
+        $('diag-clock-face-opts-grid')?.querySelectorAll('[data-d7-color]').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.d7Color === color);
+        });
         syncUI();
         showToast(`Digital-7: ${d7Btn.textContent}`);
+        return;
       }
     });
 

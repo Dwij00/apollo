@@ -1503,6 +1503,8 @@ const MasterMemoryEngine = (() => {
   }
 
   function addFact(text, opts = {}) {
+    const clean = String(text || '').trim();
+    if (!clean || clean.endsWith('?') || /^(?:what|when|where|who|why|how|can you)\b/i.test(clean)) return null;
     return upsertFact(text, opts);
   }
 

@@ -1010,7 +1010,7 @@ const WeatherPollutionService = (() => {
 
     if (w) {
       $('wx-temp-val').textContent = `${Math.round(w.temp)}°`;
-      $('wx-cond-text').textContent = st.atmosphereLabel || w.condition;
+      $('wx-cond-text').textContent = w.condition || 'Clear';
       const sunBit = w.isDay && w.radiation > 40 ? ` · ${Math.round(w.radiation)}W` : '';
       $('wx-hl-text').textContent = `H ${Math.round(w.hi)}° · L ${Math.round(w.lo)}°${sunBit}`;
     } else if (lastFetchFailed || (typeof ApolloConnectivity !== 'undefined' && ApolloConnectivity.isOffline())) {

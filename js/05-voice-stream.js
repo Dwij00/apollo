@@ -4328,6 +4328,45 @@ const VoiceEngine = (() => {
         returnToIdle(false);
         return;
       }
+    }
+
+    // 0B. Calendar Read/Write Intent Guard (ALWAYS call GET/POST /api/calendar via CalendarFeedService first)
+    const calWriteMatch = query.match(/^(?:schedule|add|create|book|put)\s+(.+?)\s+(?:on|to)\s+(?:my\s+)?(?:google\s+)?calendar\b(.*)$/i);
+    if (calWriteMatch) {
+      const rawTitle = (calWriteMatch[1] || 'Meeting').trim();
+      const ev = buildGoogleCalendarEvent({ title: rawTitle, date: CalendarFeedService.toLocalIsoDate(new Date()), duration_minutes: 60 });
+      showThinking('Scheduling on calendar…', true);
+      const writeRes = await CalendarFeedService.createEvent(ev);
+      hideThinking();
+      const calErr = writeRes?.error || (CalendarFeedService.getLastError ? CalendarFeedService.getLastError() : '');
+      if (writeRes && writeRes.blocked === 'guest') {
+        await speak("Guest mode cannot edit the owner's Google Calendar.");
+        return;
+      }
+      if (!writeRes || (!writeRes.ok && !writeRes.remote && calErr)) {
+        CardRenderer.show({ type: 'summary', data: { title: 'Calendar Error', body: calErr || 'Could not schedule event.' } });
+        await speak(`I could not schedule that on your calendar: ${calErr || 'Calendar service unavailable'}.`);
+        return;
+      }
+      CardRenderer.show({ type: 'calendar_event', data: ev });
+      await speak(`Scheduled ${ev.title} for ${ev.displayDate} on your calendar.`);
+      return;
+    }
+    if (/\b(?:what(?:'s| is)\s+(?:on\s+)?my\s+calendar|show\s+(?:me\s+)?my\s+calendar|my\s+calendar|my\s+schedule|what(?:'s| is)\s+my\s+schedule|check\s+my\s+calendar)\b/i.test(lower)) {
+      showThinking('Checking calendar…', true);
+      await CalendarFeedService.fetchFeed(true);
+      hideThinking();
+      const calErr = CalendarFeedService.getLastError ? CalendarFeedService.getLastError() : '';
+      if (calErr) {
+        CardRenderer.show({ type: 'summary', data: { title: 'Calendar Unavailable', body: calErr } });
+        await speak(`I could not fetch your calendar: ${calErr}.`);
+        return;
+      }
+      const upcoming = CalendarFeedService.getUpcoming(12);
+      CardRenderer.show({ type: 'calendar_agenda', data: { events: upcoming } });
+      const summary = upcoming.length ? upcoming.slice(0, 4).map((e) => CalendarFeedService.formatEventLabel(e)).join(', ') : '';
+      await speak(upcoming.length ? `Here is your calendar: ${summary}.` : `Your calendar is clear, ${MasterMemoryEngine.getAddressName()}.`);
+      return;
     } else {
       pendingConfirmation = null;
     }

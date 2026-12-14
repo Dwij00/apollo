@@ -58,6 +58,11 @@ body[data-singularity-anchor="left-of-card"] #card-mount { max-width: 72vw; }
 .ans-prompt-echo { font-size: 14.5px; color: var(--ink-secondary); font-style: italic; line-height: 1.4; }
 .ans-stamp { font-size: 11px; color: var(--ink-secondary); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
 .ans-action-rail { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--hairline); }
+
+/* Hide duplicate Simpler/Example suggestion pills below Answer Card when .apollo-card already has footer actions */
+#card-slot:has(.apollo-card) ~ #next-suggestions {
+  display: none !important;
+}
 .ans-action-rail > * { margin: 4px 8px 0 0; }
 .ans-util-group { display: inline-flex; align-items: center; }
 .ans-util-group > * + * { margin-left: 6px; }
