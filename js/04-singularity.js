@@ -19,7 +19,7 @@ const ThinkingAnimEngine = (() => {
     const h = String(hint || '').toLowerCase();
     if (/search|live|source|web/.test(h)) return ['SEARCHES', 'READINGS', 'VERIFIES', 'DRAFTING'];
     if (/calendar|schedule|sync/.test(h)) return ['CALENDAR', 'CHECKING', 'SYNCING ', 'UPDATING'];
-    return ['LISTENS ', 'THINKING', 'ANALYZES', 'DRAFTING'];
+    return ['THINKS  ', 'THINKING', 'ANALYZES', 'DRAFTING'];
   }
 
   function renderFlapWord(word) {

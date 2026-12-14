@@ -158,6 +158,7 @@ body[data-theme="daylight-paper"] .weather-widget {
   background: var(--surface-card) !important;
   color: var(--ink-primary) !important;
   border: 1px solid var(--hairline-strong) !important;
+  transition: none !important;
 }
 body[data-theme="daylight-paper"] .wx-temp-val,
 body[data-theme="daylight-paper"] .wx-cond-text,

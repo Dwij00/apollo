@@ -147,7 +147,12 @@ const ConfigLoader = {
     } finally {
       try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
     }
-    if (changed && typeof onSuccess === 'function') onSuccess();
+    if (changed) {
+      if (cfg.gatewayUrl && typeof CloudGateway !== 'undefined' && typeof CloudGateway.ping === 'function') {
+        CloudGateway.ping(true);
+      }
+      if (typeof onSuccess === 'function') onSuccess();
+    }
     return changed;
   },
 

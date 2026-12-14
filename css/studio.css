@@ -108,10 +108,15 @@ body[data-singularity-mode="escapement"] .status-pill {
   display: none !important;
 }
 body[data-singularity-anchor="top-center"] .thinking-stage {
-  position: fixed; top: 76px; left: 50%; transform: translate3d(-50%, 0, 0);
+  position: fixed; top: 84px; left: 50%; transform: translate3d(-50%, 0, 0);
 }
 body[data-singularity-anchor="dead-center"]:not(.has-active-card) .thinking-stage {
   position: fixed; top: 48%; left: 50%; transform: translate3d(-50%, -50%, 0);
+}
+body[data-singularity-anchor="dead-center"]:not([data-state="AMBIENT_IDLE"]):not(.has-active-card)[data-singularity-mode="core"] .standby-layer,
+body[data-singularity-anchor="dead-center"]:not([data-state="AMBIENT_IDLE"]):not(.has-active-card)[data-singularity-mode="halo"] .standby-layer {
+  opacity: 0.12 !important;
+  transition: opacity 0.25s ease;
 }
 body[data-singularity-anchor="dead-center"].has-active-card .thinking-stage {
   position: fixed; top: 76px; left: 50%; transform: translate3d(-50%, 0, 0);
