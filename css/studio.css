@@ -60,7 +60,8 @@ body[data-singularity-anchor="left-of-card"] #card-mount { max-width: 72vw; }
 .ans-action-rail { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--hairline); }
 
 /* Hide duplicate Simpler/Example suggestion pills below Answer Card when .apollo-card already has footer actions */
-#card-slot:has(.apollo-card) ~ #next-suggestions {
+body:has(.apollo-card #btn-card-simpler) #next-suggestions,
+body:has(.apollo-card #btn-card-example) #next-suggestions {
   display: none !important;
 }
 .ans-action-rail > * { margin: 4px 8px 0 0; }

@@ -350,6 +350,23 @@ const DiagnosticDrawer = (() => {
       $('diag-voice-grid')?.querySelectorAll('.diag-chip').forEach((b) => {
         b.classList.toggle('selected', b.dataset.voice === curVoice);
       });
+      if ($('diag-voice-grid') && !$('diag-voice-dsp-wrap')) {
+        const wrap = document.createElement('div');
+        wrap.id = 'diag-voice-dsp-wrap';
+        wrap.style.marginTop = '10px';
+        wrap.innerHTML =
+          '<div style="font-size:11px;opacity:.7;margin-bottom:6px;letter-spacing:.04em;text-transform:uppercase">Apollo Voice Character</div>' +
+          '<div id="diag-voice-dsp-grid" class="diag-chip-grid" style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<button type="button" class="diag-chip" data-voice-dsp="studio">Apollo Studio</button>' +
+            '<button type="button" class="diag-chip" data-voice-dsp="deep">Deep Desk</button>' +
+            '<button type="button" class="diag-chip" data-voice-dsp="natural">Natural</button>' +
+          '</div>';
+        $('diag-voice-grid').insertAdjacentElement('afterend', wrap);
+      }
+      const curDsp = window.ApolloVoiceDSP ? window.ApolloVoiceDSP.getPresetId() : 'studio';
+      $('diag-voice-dsp-grid')?.querySelectorAll('[data-voice-dsp]').forEach((b) => {
+        b.classList.toggle('selected', b.dataset.voiceDsp === curDsp);
+      });
       if ($('btn-voice-custom')) {
         $('btn-voice-custom').textContent = st.config.voiceId
           ? `Custom (${st.config.voiceId.slice(0, 10)}…)`
@@ -948,7 +965,7 @@ const DiagnosticDrawer = (() => {
       });
     }
     if ($('btn-open-cog-graph')) $('btn-open-cog-graph').onclick = () => openStudioCard({ type: 'cog_graph' });
-    if ($('btn-open-memory')) $('btn-open-memory').onclick = () => openStudioCard({ type: 'memory_v2' });
+    if ($('btn-open-memory')) $('btn-open-memory').onclick = () => openStudioCard({ type: 'memory' });
     if ($('btn-open-skills')) $('btn-open-skills').onclick = () => openStudioCard({ type: 'skills' });
     if ($('btn-open-workflows')) $('btn-open-workflows').onclick = () => openStudioCard({ type: 'workflows' });
     if ($('btn-auto-learn-diag')) $('btn-auto-learn-diag').onclick = () => {
@@ -1000,6 +1017,14 @@ const DiagnosticDrawer = (() => {
       showToast(`Voice set to ${ConfigLoader.activeVoiceName(cfg)}`);
     });
 
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('#diag-voice-dsp-grid [data-voice-dsp]');
+      if (!btn || !window.ApolloVoiceDSP) return;
+      const preset = window.ApolloVoiceDSP.setPreset(btn.dataset.voiceDsp);
+      syncUI();
+      showToast(`Voice Character: ${preset.label}`);
+    });
+
     $('diag-theme-pack-grid')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-theme-pack]');
       if (!btn) return;
@@ -1040,11 +1065,12 @@ const DiagnosticDrawer = (() => {
       if (d7Btn) {
         e.stopPropagation();
         const color = d7Btn.dataset.d7Color;
+        document.body.dataset.d7Color = color;
         if (FlipClockRenderer.setDigital7Color) FlipClockRenderer.setDigital7Color(color);
+        syncUI();
         $('diag-clock-face-opts-grid')?.querySelectorAll('[data-d7-color]').forEach((b) => {
           b.classList.toggle('selected', b.dataset.d7Color === color);
         });
-        syncUI();
         showToast(`Digital-7: ${d7Btn.textContent}`);
         return;
       }

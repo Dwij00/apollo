@@ -328,7 +328,7 @@ const CalendarFeedService = (() => {
   function getMergedEvents() {
     const startFloor = new Date();
     startFloor.setHours(0, 0, 0, 0);
-    const minTs = startFloor.getTime() - 12 * 60 * 60 * 1000;
+    const minTs = startFloor.getTime();
     const maxTs = startFloor.getTime() + 180 * 24 * 60 * 60 * 1000;
     const map = new Map();
     const addItem = (ev, isLocal) => {
@@ -443,7 +443,7 @@ const CalendarFeedService = (() => {
 
   function hasGatewayCal() {
     const st = ApolloStore.get();
-    return Boolean(st.config.gatewayUrl && st.gateway?.online && st.gateway?.calendarEnabled);
+    return Boolean(st.config.gatewayUrl && (st.config.gatewayToken || (st.gateway?.online && st.gateway?.calendarEnabled)));
   }
 
   async function fetchFeed(force = false) {
@@ -451,7 +451,7 @@ const CalendarFeedService = (() => {
     const cfg = st.config;
     let url = (cfg.calendarUrl || '').trim();
     const secret = (cfg.calendarSecret || '').trim();
-    const useGw = !url && hasGatewayCal();
+    const useGw = hasGatewayCal();
     if (!url && !useGw) { lastError = 'No calendar URL saved'; return events; }
     if (!force && lastSyncAt && Date.now() - lastSyncAt < 10 * 60 * 1000 && events.length) return events;
 
@@ -641,7 +641,7 @@ const CalendarFeedService = (() => {
       };
     }
 
-    const useGw = !url && hasGatewayCal();
+    const useGw = hasGatewayCal();
     const isAppsScript = /script\.google\.com\/macros\/s\//i.test(url);
     if (!isAppsScript && !useGw) {
       return {
@@ -765,7 +765,7 @@ const CalendarFeedService = (() => {
     }
     const url = (cfg.calendarUrl || '').trim();
     const secret = (cfg.calendarSecret || '').trim();
-    const useGw = !url && hasGatewayCal();
+    const useGw = hasGatewayCal();
     if (!/script\.google\.com\/macros\/s\//i.test(url) && !useGw) return { ok: false, error: 'No Apps Script URL' };
     try {
       const res = useGw

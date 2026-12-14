@@ -62,6 +62,98 @@ var ApolloInterruptController = (function () {
 })();
 window.ApolloInterruptController = ApolloInterruptController;
 
+var ApolloVoiceDSP = (function () {
+  var LS_KEY = 'apollo_voice_dsp_v1';
+  var PRESETS = {
+    studio: { id: 'studio', label: 'Apollo Studio', lowshelfGain: 2.5, peakingGain: -2.0, rate: 0.97, bypass: false },
+    deep: { id: 'deep', label: 'Deep Desk', lowshelfGain: 4.0, peakingGain: -2.5, rate: 0.94, bypass: false },
+    natural: { id: 'natural', label: 'Natural', lowshelfGain: 0, peakingGain: 0, rate: 1.0, bypass: true },
+  };
+  var chainCtx = null;
+  var chainDest = null;
+  var lowshelf = null;
+  var peaking = null;
+  var lowpass = null;
+  var compressor = null;
+
+  function getPresetId() {
+    try {
+      var saved = localStorage.getItem(LS_KEY);
+      if (saved && PRESETS[saved]) return saved;
+    } catch (_) {}
+    return 'studio';
+  }
+
+  function getPreset() {
+    return PRESETS[getPresetId()];
+  }
+
+  function applyGains(p) {
+    if (!lowshelf || !peaking) return;
+    lowshelf.gain.value = p.lowshelfGain;
+    peaking.gain.value = p.peakingGain;
+  }
+
+  function setPreset(id) {
+    var next = PRESETS[id] ? id : 'studio';
+    try { localStorage.setItem(LS_KEY, next); } catch (_) {}
+    applyGains(PRESETS[next]);
+    return PRESETS[next];
+  }
+
+  function ensureChain(ctx, dest) {
+    if (chainCtx === ctx && chainDest === dest && lowshelf) return;
+    chainCtx = ctx;
+    chainDest = dest;
+    lowshelf = ctx.createBiquadFilter();
+    lowshelf.type = 'lowshelf';
+    lowshelf.frequency.value = 165;
+
+    peaking = ctx.createBiquadFilter();
+    peaking.type = 'peaking';
+    peaking.frequency.value = 3400;
+    peaking.Q.value = 1.4;
+
+    lowpass = ctx.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.value = 11500;
+
+    compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.ratio.value = 3;
+    compressor.attack.value = 0.008;
+    compressor.release.value = 0.18;
+
+    lowshelf.connect(peaking);
+    peaking.connect(lowpass);
+    lowpass.connect(compressor);
+    compressor.connect(dest);
+    applyGains(getPreset());
+  }
+
+  function connectSource(ctx, src, dest) {
+    var p = getPreset();
+    try { src.playbackRate.value = p.rate; } catch (_) {}
+    if (p.bypass) {
+      src.connect(dest);
+      return p;
+    }
+    ensureChain(ctx, dest);
+    applyGains(p);
+    src.connect(lowshelf);
+    return p;
+  }
+
+  return {
+    PRESETS: PRESETS,
+    getPresetId: getPresetId,
+    getPreset: getPreset,
+    setPreset: setPreset,
+    connectSource: connectSource,
+  };
+})();
+window.ApolloVoiceDSP = ApolloVoiceDSP;
+
 /* Sentence-chunked streaming splitter (Chrome 80 safe) */
 function createSentenceSplitter(onSentence) {
   var buf = '';
@@ -1269,11 +1361,12 @@ const VoiceEngine = (() => {
       let settled = false;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
-      src.connect(ttsAnalyser);
+      const dspPreset = ApolloVoiceDSP.connectSource(ctx, src, ttsAnalyser);
       activeSource = src;
       ApolloInterruptController.setSource(src);
 
-      const watchdogMs = Math.max(1800, Math.round((buffer.duration || 1) * 1000) + 1500);
+      const rate = (dspPreset && dspPreset.rate) ? dspPreset.rate : 1;
+      const watchdogMs = Math.max(1800, Math.round(((buffer.duration || 1) / rate) * 1000) + 1500);
       const watchdog = setTimeout(() => finish(), watchdogMs);
 
       function finish() {
@@ -4352,7 +4445,7 @@ const VoiceEngine = (() => {
       await speak(`Scheduled ${ev.title} for ${ev.displayDate} on your calendar.`);
       return;
     }
-    if (/\b(?:what(?:'s| is)\s+(?:on\s+)?my\s+calendar|show\s+(?:me\s+)?my\s+calendar|my\s+calendar|my\s+schedule|what(?:'s| is)\s+my\s+schedule|check\s+my\s+calendar)\b/i.test(lower)) {
+    if (/\b(?:calendar|schedule)\b/i.test(lower)) {
       showThinking('Checking calendar…', true);
       await CalendarFeedService.fetchFeed(true);
       hideThinking();
