@@ -1,0 +1,1464 @@
+// Apollo v4.0 — 07: 6-Tab Customization Studio, Hotkeys & BootGuard Bootstrap
+'use strict';
+
+/* =========================================================================
+   MODULE 11: CUSTOMIZATION STUDIO & DIAGNOSTICS (6 TABS, ZERO INPUTS)
+   ========================================================================= */
+const DiagnosticDrawer = (() => {
+  let open = false;
+  let activeTab = 'clock';
+  let cornerTaps = 0;
+  let cornerReset = null;
+  let syncRaf = null;
+  let panelsBuilt = false;
+  let singPreviewTimer = null;
+  let activeAcc = 'weather';
+
+  const CLOCK_STEPPERS = [
+    { path: 'clock.width',     label: 'Clock Width',          min: 160, max: 460, step: 10, unit: ' px' },
+    { path: 'clock.height',    label: 'Clock Height',         min: 150, max: 440, step: 10, unit: ' px' },
+    { path: 'clock.fontScale', label: 'Digit Font Scale',     min: 60,  max: 100, step: 2,  unit: '%' },
+    { path: 'clock.colonGap',  label: 'Tile / Digit Spacing', min: 0,   max: 48,  step: 4,  unit: ' px' },
+    { path: 'clock.colonDot',  label: 'Colon Size',           min: 10,  max: 32,  step: 2,  unit: ' px' },
+    { path: 'clock.radius',    label: 'Corner Radius',        min: 0,   max: 28,  step: 2,  unit: ' px' },
+    { path: 'clock.offsetY',   label: 'Vertical Position (Y)',min: -80, max: 80,  step: 8,  unit: ' px' },
+    { path: 'clock.dimOpacity',label: 'Display Dimmer',       min: 20,  max: 100, step: 5,  unit: '%', scale: 100 }
+  ];
+
+  const WIDGET_SPECS = [
+    {
+      id: 'weather', title: 'Weather & AQI Card', showPath: 'widgets.weather.show',
+      steppers: [
+        { path: 'widgets.weather.width', label: 'Width', min: 180, max: 380, step: 10, unit: ' px' },
+        { path: 'widgets.weather.scale', label: 'Height / Scale', min: 75, max: 130, step: 5, unit: '%' }
+      ],
+      options: [
+        { label: 'Layout', path: 'widgets.weather.mode', choices: [['full', 'Full (+ H/L & AQI)'], ['compact', 'Compact (Temp)']] },
+        { label: 'Corner', path: 'widgets.weather.corner', choices: [['top-right', 'Top-Right'], ['bottom-right', 'Bottom-Right']] }
+      ]
+    },
+    {
+      id: 'horizon', title: 'Solar Horizon Bar', showPath: 'widgets.horizon.show',
+      steppers: [
+        { path: 'widgets.horizon.width',     label: 'Length (Width)', min: 220, max: 760, step: 20, unit: ' px' },
+        { path: 'widgets.horizon.thickness', label: 'Thickness',      min: 1,   max: 4,   step: 1,  unit: ' px' },
+        { path: 'widgets.horizon.offsetY',   label: 'Y-Offset',       min: -40, max: 40,  step: 4,  unit: ' px' }
+      ],
+      toggles: [
+        { path: 'widgets.horizon.showMarker', label: 'Sun / Moon Marker' },
+        { path: 'widgets.horizon.showEvents', label: 'Calendar Event Dots' }
+      ]
+    },
+    {
+      id: 'alarm', title: 'Next Alarm & Reminder', showPath: 'widgets.alarm.show',
+      steppers: [
+        { path: 'widgets.alarm.width', label: 'Width',      min: 200, max: 440, step: 10, unit: ' px' },
+        { path: 'widgets.alarm.scale', label: 'Text Scale', min: 75,  max: 130, step: 5,  unit: '%' }
+      ],
+      toggles: [{ path: 'widgets.alarm.showCountdown', label: 'Live Countdown ("in 9h 33m")' }],
+      options: [
+        { label: 'Placement', path: 'widgets.alarm.corner', choices: [['bottom-left', 'Bottom-Left'], ['bottom-center', 'Bottom-Center']] }
+      ]
+    },
+    {
+      id: 'focus', title: "Today's Focus / Schedule", showPath: 'widgets.focus.show',
+      steppers: [
+        { path: 'widgets.focus.width', label: 'Width',      min: 200, max: 460, step: 10, unit: ' px' },
+        { path: 'widgets.focus.scale', label: 'Text Scale', min: 75,  max: 130, step: 5,  unit: '%' }
+      ],
+      options: [
+        { label: 'Max Items Shown', path: 'widgets.focus.maxItems', choices: [[1, '1'], [2, '2'], [3, '3'], [4, '4']], num: true }
+      ],
+      toggles: [{ path: 'widgets.focus.showTimeBadges', label: 'Event Time Badges' }]
+    },
+    {
+      id: 'topBar', title: 'Top Date & Status Strip', showPath: 'widgets.topBar.show',
+      steppers: [
+        { path: 'widgets.topBar.scale', label: 'Text Scale', min: 75, max: 130, step: 5, unit: '%' }
+      ],
+      toggles: [
+        { path: 'widgets.topBar.showDate',  label: 'Show Date' },
+        { path: 'widgets.topBar.showMic',   label: 'Show Mic / Online' },
+        { path: 'widgets.topBar.showSleep', label: 'Show Sleep Pill' }
+      ]
+    },
+    {
+      id: 'answer', title: 'Answer Sheet (.apollo-card)', showPath: null,
+      steppers: [
+        { path: 'widgets.answer.width',        label: 'Card Width', min: 520, max: 960, step: 20, unit: ' px' },
+        { path: 'widgets.answer.maxHeightPct', label: 'Max Height', min: 45,  max: 85,  step: 5,  unit: '%' },
+        { path: 'widgets.answer.fontSize',     label: 'Body Font',  min: 15,  max: 22,  step: 1,  unit: ' px' }
+      ],
+      options: [
+        { label: 'Auto-Dismiss', path: 'widgets.answer.autoDismissSec', choices: [[0, 'Off'], [30, '30s'], [60, '60s'], [120, '120s']], num: true }
+      ]
+    }
+  ];
+
+  const SING_GROUPS = [
+    { label: 'Singularity Mode', path: 'singularity.mode', choices: [['core', 'Singularity Core'], ['scramble', 'Split-Flap Board'], ['escapement', 'Braun Escapement'], ['vustrip', '24-Bar VU Strip'], ['halo', 'Minimal Halo']] },
+    { label: 'Screen Position',  path: 'singularity.anchor', choices: [['top-center', 'Top Center'], ['dead-center', 'Dead Center'], ['bottom-center', 'Bottom Center'], ['left-of-card', 'Left of Card']] },
+    { label: 'Idle Standby',     path: 'singularity.idleMode', choices: [['hidden', 'Hidden When Idle'], ['micro-dot', 'Subtle Micro-Dot'], ['ambient', 'Always-On Core']] },
+    { label: 'Particle Density', path: 'singularity.density', choices: [['minimal', 'Minimal (Low CPU)'], ['balanced', 'Balanced'], ['rich', 'Rich']] },
+    { label: 'Motion Speed',     path: 'singularity.speed', choices: [[0.6, 'Calm (0.6×)'], [1.0, 'Normal (1.0×)'], [1.5, 'Lively (1.5×)']], num: true },
+    { label: 'Voice Reactivity', path: 'singularity.reactivity', choices: [['subtle', 'Subtle'], ['balanced', 'Balanced'], ['high', 'High']] },
+    { label: 'Color Style',      path: 'singularity.colorMode', choices: [['accent', 'Theme Accent'], ['brass', 'Warm Brass'], ['orange', 'Braun Orange'], ['mono', 'Monochrome Ink'], ['white', 'Solar White'], ['ember', 'Ember Red']] }
+  ];
+
+  function renderStepperHTML(s) {
+    const scale = s.scale || 1;
+    const raw = CustomLayoutEngine.getPath(s.path);
+    const disp = Math.round((Number(raw) || 0) * scale);
+    const pct = Math.max(0, Math.min(100, ((disp - s.min) / Math.max(1, s.max - s.min)) * 100));
+    return `
+      <div class="stepper-row" data-stepper-path="${s.path}" data-min="${s.min}" data-max="${s.max}" data-step="${s.step}" data-unit="${escHTML(s.unit || '')}" data-scale="${scale}">
+        <div class="stepper-head">
+          <span class="stepper-label">${escHTML(s.label)}</span>
+          <span class="stepper-val mono" data-stepper-reset title="Double-tap to reset">${disp}${escHTML(s.unit || '')}</span>
+        </div>
+        <div class="stepper-ctrl">
+          <button class="stepper-btn" data-stepper-dir="-1" type="button" aria-label="Decrease ${escHTML(s.label)}">−</button>
+          <div class="stepper-gauge" data-stepper-gauge role="slider" aria-label="${escHTML(s.label)}" aria-valuemin="${s.min}" aria-valuemax="${s.max}" aria-valuenow="${disp}">
+            <div class="stepper-track"><div class="stepper-fill" style="width:${pct.toFixed(1)}%"></div></div>
+          </div>
+          <button class="stepper-btn" data-stepper-dir="1" type="button" aria-label="Increase ${escHTML(s.label)}">+</button>
+        </div>
+      </div>`;
+  }
+
+  function buildStudioPanelsOnce() {
+    if (panelsBuilt) return;
+    panelsBuilt = true;
+    const clkMount = $('clock-steppers-mount');
+    if (clkMount) clkMount.innerHTML = CLOCK_STEPPERS.map(renderStepperHTML).join('');
+
+    const wMount = $('widgets-acc-mount');
+    if (wMount) {
+      wMount.innerHTML = WIDGET_SPECS.map((w) => {
+        const isOpen = w.id === activeAcc;
+        const showVal = w.showPath ? Boolean(CustomLayoutEngine.getPath(w.showPath)) : true;
+        const showBtn = w.showPath
+          ? `<button class="diag-chip ${showVal ? 'selected' : ''}" data-cfg-toggle="${w.showPath}" type="button" style="min-height:30px;padding:0 10px;font-size:11px;">${showVal ? 'Shown' : 'Hidden'}</button>`
+          : '';
+        const stepsHtml = (w.steppers || []).map(renderStepperHTML).join('');
+        const optsHtml = (w.options || []).map((o) => `
+          <div>
+            <div class="diag-label mono" style="margin-bottom:6px;">${escHTML(o.label)}</div>
+            <div class="diag-grid">${o.choices.map(([val, lbl]) => `<button class="diag-chip" data-cfg-set="${o.path}" data-cfg-val="${escHTML(val)}" ${o.num ? 'data-cfg-num="1"' : ''} type="button">${escHTML(lbl)}</button>`).join('')}</div>
+          </div>`).join('');
+        const togHtml = (w.toggles && w.toggles.length)
+          ? `<div class="diag-grid">${w.toggles.map((t) => `<button class="diag-chip" data-cfg-toggle="${t.path}" data-cfg-label="${escHTML(t.label)}" type="button">${escHTML(t.label)}</button>`).join('')}</div>`
+          : '';
+        return `
+          <div class="widget-acc ${isOpen ? 'open' : ''}" data-acc-id="${w.id}">
+            <div class="widget-acc-head" data-acc-toggle="${w.id}">
+              <div class="widget-acc-left"><span class="widget-acc-title">${escHTML(w.title)}</span></div>
+              <div class="widget-acc-right">${showBtn}<span class="widget-acc-chev">▾</span></div>
+            </div>
+            <div class="widget-acc-body">${stepsHtml}${optsHtml}${togHtml}</div>
+          </div>`;
+      }).join('');
+    }
+
+    const sMount = $('singularity-studio-mount');
+    if (sMount) {
+      const sSteppers = [
+        { path: 'singularity.width',  label: 'Singularity Width',  min: 56, max: 320, step: 8, unit: ' px' },
+        { path: 'singularity.height', label: 'Singularity Height', min: 40, max: 320, step: 8, unit: ' px' }
+      ].map(renderStepperHTML).join('');
+      const groupsList = SING_GROUPS.map((g, i) => `
+        <div class="diag-section" ${i === 0 ? 'style="border-top:0;padding-top:2px;"' : ''}>
+          <div class="diag-label mono">${escHTML(g.label)}</div>
+          <div class="diag-grid">${g.choices.map(([val, lbl]) => `<button class="diag-chip" data-cfg-set="${g.path}" data-cfg-val="${escHTML(val)}" ${g.num ? 'data-cfg-num="1"' : ''} type="button">${escHTML(lbl)}</button>`).join('')}</div>
+        </div>`);
+      const dimSection = `<div class="diag-section"><div class="diag-label mono">Dimensions</div>${sSteppers}</div>`;
+      groupsList.splice(1, 0, dimSection);
+      const previewHtml = `
+        <div class="diag-section">
+          <div class="diag-label mono">Live 6s State Preview (Beside Drawer)</div>
+          <div class="diag-grid">
+            <button class="diag-chip" data-sing-preview="LISTENING" type="button">Preview Listening</button>
+            <button class="diag-chip" data-sing-preview="THINKING" type="button">Preview Thinking</button>
+            <button class="diag-chip" data-sing-preview="SPEAKING" type="button">Preview Speaking</button>
+            <button class="diag-chip" data-sing-preview="AMBIENT_IDLE" type="button">Idle</button>
+            <button class="diag-chip" id="btn-sim-audio" type="button">Sim Audio: Off</button>
+          </div>
+        </div>`;
+      sMount.innerHTML = groupsList.join('') + previewHtml;
+    }
+  }
+
+  function syncSteppersIn(container) {
+    if (!container) return;
+    container.querySelectorAll('[data-stepper-path]').forEach((row) => {
+      const path = row.dataset.stepperPath;
+      const min = Number(row.dataset.min);
+      const max = Number(row.dataset.max);
+      const scale = Number(row.dataset.scale) || 1;
+      const unit = row.dataset.unit || '';
+      const disp = Math.round((Number(CustomLayoutEngine.getPath(path)) || 0) * scale);
+      const pct = Math.max(0, Math.min(100, ((disp - min) / Math.max(1, max - min)) * 100));
+      const valEl = row.querySelector('.stepper-val');
+      if (valEl) {
+        const nextTxt = `${disp}${unit}`;
+        if (valEl.textContent !== nextTxt) valEl.textContent = nextTxt;
+      }
+      const fillEl = row.querySelector('.stepper-fill');
+      if (fillEl) fillEl.style.width = pct.toFixed(1) + '%';
+      const gauge = row.querySelector('[data-stepper-gauge]');
+      if (gauge) gauge.setAttribute('aria-valuenow', String(disp));
+    });
+  }
+
+  function syncDeclarativeControlsIn(container) {
+    if (!container) return;
+    container.querySelectorAll('[data-cfg-set]').forEach((btn) => {
+      const cur = CustomLayoutEngine.getPath(btn.dataset.cfgSet);
+      const val = btn.dataset.cfgNum ? Number(btn.dataset.cfgVal) : btn.dataset.cfgVal;
+      btn.classList.toggle('selected', cur === val);
+    });
+    container.querySelectorAll('[data-cfg-toggle]').forEach((btn) => {
+      const on = Boolean(CustomLayoutEngine.getPath(btn.dataset.cfgToggle));
+      btn.classList.toggle('selected', on);
+      if (!btn.dataset.cfgLabel) btn.textContent = on ? 'Shown' : 'Hidden';
+    });
+  }
+
+  function setActiveTab(tab) {
+    activeTab = tab || 'clock';
+    $('studio-tabs')?.querySelectorAll('[data-studio-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.studioTab === activeTab);
+    });
+    document.querySelectorAll('#studio-scroll [data-studio-panel]').forEach((p) => {
+      p.classList.toggle('active', p.dataset.studioPanel === activeTab);
+    });
+    syncUI();
+  }
+
+  function setOpen(flag) {
+    open = flag;
+    if (open) buildStudioPanelsOnce();
+    $('diag-backdrop').classList.toggle('open', open);
+    $('diag-drawer').classList.toggle('open', open);
+    if (open) syncUI();
+  }
+
+  function scheduleSync() {
+    if (!open || syncRaf) return;
+    syncRaf = requestAnimationFrame(() => {
+      syncRaf = null;
+      if (open) syncUI();
+    });
+  }
+
+  function syncUI() {
+    if (!panelsBuilt) buildStudioPanelsOnce();
+    const st = ApolloStore.get();
+    const cLayout = CustomLayoutEngine.get();
+
+    if (activeTab === 'clock') {
+      if ($('diag-clock-style-grid')) {
+        const curCs = FlipClockRenderer.getClockStyle ? FlipClockRenderer.getClockStyle() : cLayout.clock.style;
+        $('diag-clock-style-grid').querySelectorAll('.diag-chip').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.clockStyle === curCs);
+        });
+      }
+      if ($('diag-clock-opts-grid')) {
+        const curFmt = FlipClockRenderer.getClockFormat ? FlipClockRenderer.getClockFormat() : '12h';
+        $('diag-clock-opts-grid').querySelectorAll('[data-clock-format]').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.clockFormat === curFmt);
+        });
+        const secOn = FlipClockRenderer.getPrecision && FlipClockRenderer.getPrecision() !== 'hm';
+        if ($('btn-ctrl-seconds')) {
+          $('btn-ctrl-seconds').textContent = `Seconds: ${secOn ? 'On' : 'Off'}`;
+          $('btn-ctrl-seconds').classList.toggle('selected', Boolean(secOn));
+        }
+        const pm = FlipClockRenderer.getPrecision ? FlipClockRenderer.getPrecision() : 'hm';
+        if ($('btn-clock-precision')) {
+          $('btn-clock-precision').textContent = pm === 'hmsms' ? 'Clock: +Sec & ms' : (pm === 'hms' ? 'Clock: +Seconds' : 'Clock: HH:MM');
+        }
+        const flapsOn = !FlipClockRenderer.getClockFlaps || FlipClockRenderer.getClockFlaps() !== 'off';
+        if ($('btn-ctrl-flaps')) {
+          $('btn-ctrl-flaps').textContent = `Flaps: ${flapsOn ? 'Tiles On' : 'Minimal'}`;
+          $('btn-ctrl-flaps').classList.toggle('selected', flapsOn);
+        }
+        if ($('btn-clock-dim-auto')) {
+          $('btn-clock-dim-auto').textContent = `Auto Night Dim: ${cLayout.clock.dimAuto ? 'On' : 'Off'}`;
+          $('btn-clock-dim-auto').classList.toggle('selected', Boolean(cLayout.clock.dimAuto));
+        }
+      }
+      if ($('diag-clock-face-opts-grid')) {
+        const curPol = FlipClockRenderer.getPolarColor ? FlipClockRenderer.getPolarColor() : 'harmony';
+        $('diag-clock-face-opts-grid').querySelectorAll('[data-polar-color]').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.polarColor === curPol);
+        });
+        const curD7 = FlipClockRenderer.getDigital7Color ? FlipClockRenderer.getDigital7Color() : 'theme';
+        $('diag-clock-face-opts-grid').querySelectorAll('[data-d7-color]').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.d7Color === curD7);
+        });
+      }
+      syncSteppersIn($('tab-clock'));
+      return;
+    }
+
+    if (activeTab === 'widgets') {
+      syncSteppersIn($('tab-widgets'));
+      syncDeclarativeControlsIn($('tab-widgets'));
+      return;
+    }
+
+    if (activeTab === 'singularity') {
+      syncSteppersIn($('tab-singularity'));
+      syncDeclarativeControlsIn($('tab-singularity'));
+      const simBtn = $('btn-sim-audio');
+      if (simBtn) {
+        simBtn.textContent = `Sim Audio: ${st.simAudio ? 'On' : 'Off'}`;
+        simBtn.classList.toggle('selected', st.simAudio);
+      }
+      document.querySelectorAll('[data-sing-preview]').forEach((b) => {
+        b.classList.toggle('selected', st.mode === b.dataset.singPreview);
+      });
+      return;
+    }
+
+    if (activeTab === 'theme') {
+      if ($('diag-theme-pack-grid')) {
+        const curPack = TimeThemeEngine.getThemePack ? TimeThemeEngine.getThemePack() : 'braun';
+        $('diag-theme-pack-grid').querySelectorAll('[data-theme-pack]').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.themePack === curPack);
+        });
+      }
+      if ($('btn-daylight-auto')) {
+        const autoOn = TimeThemeEngine.getDaylightPaperAuto ? TimeThemeEngine.getDaylightPaperAuto() : false;
+        $('btn-daylight-auto').textContent = `Auto Daylight Paper: ${autoOn ? 'On' : 'Off'}`;
+        $('btn-daylight-auto').classList.toggle('selected', autoOn);
+      }
+      $('diag-tod-grid')?.querySelectorAll('.diag-chip').forEach((b) => {
+        b.classList.toggle('selected', b.dataset.tod === (st.config.todOverride || 'auto'));
+      });
+      $('diag-sky-grid')?.querySelectorAll('.diag-chip').forEach((b) => {
+        b.classList.toggle('selected', b.dataset.sky === st.skyOverride);
+      });
+      $('studio-accent-grid')?.querySelectorAll('[data-accent-swatch]').forEach((b) => {
+        b.classList.toggle('selected', b.dataset.accentSwatch === (cLayout.accentPreset || 'theme'));
+      });
+      $('studio-custom-slots-grid')?.querySelectorAll('[data-apply-slot]').forEach((b) => {
+        const has = CustomLayoutEngine.hasSlot(Number(b.dataset.applySlot));
+        b.textContent = has ? `My Preset ${b.dataset.applySlot} ✓` : `My Preset ${b.dataset.applySlot} (Empty)`;
+        b.classList.toggle('ok', has);
+      });
+      return;
+    }
+
+    if (activeTab === 'voice') {
+      const curVoice = st.config.voiceId ? 'custom' : st.config.voicePreset;
+      $('diag-voice-grid')?.querySelectorAll('.diag-chip').forEach((b) => {
+        b.classList.toggle('selected', b.dataset.voice === curVoice);
+      });
+      if ($('btn-voice-custom')) {
+        $('btn-voice-custom').textContent = st.config.voiceId
+          ? `Custom (${st.config.voiceId.slice(0, 10)}…)`
+          : 'Custom ID (None)';
+      }
+      const scBtn = $('btn-soundscape-diag');
+      if (scBtn) {
+        const curSc = SoundscapeEngine.getActive();
+        scBtn.textContent = curSc ? `Rain Sound: ${curSc.label}` : 'Rain Sound: Off';
+        scBtn.classList.toggle('selected', Boolean(curSc));
+      }
+      return;
+    }
+
+    // TAB 6: SYSTEM
+    const diag = st.ttsDiag;
+    const box = $('tts-status-box');
+    if (box) {
+      box.classList.remove('ok', 'warn', 'err');
+      box.classList.add(diag.level || 'warn');
+    }
+    if ($('tts-status-text')) $('tts-status-text').textContent = diag.statusLine;
+    if ($('tts-endpoint-meta')) {
+      const keyLabel = st.config.geminiKey
+        ? ConfigLoader.maskKey(st.config.geminiKey)
+        : (st.gateway?.online
+          ? (st.gateway.guest ? 'MANAGED BY GATEWAY (GUEST)' : 'MANAGED BY GATEWAY')
+          : (st.config.gatewayUrl ? 'GATEWAY LINKED (CHECKING…)' : 'MISSING'));
+      $('tts-endpoint-meta').textContent =
+        `Endpoint: POST /v1beta/interactions · Voice: ${ConfigLoader.activeVoiceName(st.config)} · Key: ${keyLabel}`;
+    }
+    if ($('tts-attempt-log')) $('tts-attempt-log').textContent = diag.attemptLog;
+    if ($('mic-status-line')) $('mic-status-line').textContent = st.micDiag.statusLine;
+
+    if ($('btn-fk-bridge')) {
+      $('btn-fk-bridge').textContent = `FK Sleep Dimmer: ${st.config.fkBridge ? 'On' : 'Off'}`;
+      $('btn-fk-bridge').classList.toggle('selected', st.config.fkBridge);
+    }
+    const b = st.bridge;
+    const bLine = $('bridge-status-line');
+    if (bLine) {
+      if (!st.config.bridgeUrl) bLine.textContent = 'Laptop: Standalone Mode (add #bridge=https://...&bkey=... to link)';
+      else if (b.online) bLine.textContent = `Laptop: ONLINE (${b.host} · ${b.os}) · Ollama: ${b.ollamaReady ? b.ollamaModel : 'Not running'}`;
+      else bLine.textContent = `Laptop: Offline (${b.lastError || 'Standalone active'}) · ${st.config.bridgeUrl}`;
+    }
+    const brainBtn = $('btn-brain-mode');
+    if (brainBtn) {
+      brainBtn.textContent = st.config.brainMode === 'ollama' ? 'Brain: Ollama Primary' : 'Brain: Cloud + Ollama Backup';
+      brainBtn.classList.toggle('selected', st.config.brainMode === 'ollama');
+    }
+    const rd = st.routerDiag || {};
+    if ($('router-status-line')) {
+      $('router-status-line').textContent = `Router: ${rd.lastProvider || 'Ready'} · ${rd.lastLane || '—'} · ${rd.lastLatencyMs ? rd.lastLatencyMs + 'ms' : '—'} · Search: ${rd.lastSearchSource || '—'}${rd.hedgedWins ? ` · Hedged wins: ${rd.hedgedWins}` : ''}`;
+    }
+    if ($('mcp-status-line')) {
+      const mcpCnt = Array.isArray(b.mcpTools) ? b.mcpTools.length : 0;
+      const gwText = st.config.gatewayUrl
+        ? (st.gateway.online
+            ? (st.gateway.guest
+                ? `Gateway: ONLINE (Guest · ${st.gateway.providers.length} secrets · Memory Isolated)`
+                : `Gateway: ONLINE (${st.gateway.providers.length} secrets${st.gateway.kvEnabled ? ' + KV' : ''})`)
+            : `Gateway: Offline (${st.gateway.lastError || 'unreachable'})`)
+        : 'Gateway: Not linked';
+      const cfgErrText = ConfigLoader.lastError ? ` · ConfigErr: ${ConfigLoader.lastError}` : '';
+      const bgStat = (typeof ApolloBootGuard !== 'undefined' && ApolloBootGuard.getStatus) ? ApolloBootGuard.getStatus() : null;
+      const bgText = bgStat ? ` · Boot: ${bgStat.stage1 === 'ok' && bgStat.stage2 === 'ok' ? 'OK' : 'Init'}${bgStat.swRegistered ? '+SW' : ''}` : '';
+      const rtMode = NativeBridge.isAvailable()
+        ? 'Local APK'
+        : (/android/i.test(navigator.userAgent) ? (location.protocol === 'file:' ? 'Tablet Local' : 'Tablet Web') : 'Desktop');
+      if ($('diag-drawer-title')) $('diag-drawer-title').textContent = `Apollo Studio · ${APOLLO_BUILD.version}`;
+      if ($('diag-version-line')) $('diag-version-line').textContent = `Build: ${APOLLO_BUILD.label} · ${APOLLO_BUILD.builtAt}`;
+      $('mcp-status-line').textContent = `Build: ${APOLLO_BUILD.version} · Runtime: ${rtMode}${bgText} · MCP Host: ${b.online ? `${mcpCnt} tools` : 'Offline'} · ${gwText}${cfgErrText}`;
+      const guestBadge = $('guest-mode-badge');
+      if (guestBadge) guestBadge.style.display = (st.gateway?.online && st.gateway?.guest) ? 'block' : 'none';
+    }
+    const phGrid = $('provider-health-grid');
+    if (phGrid) {
+      const snap = VoiceEngine.getProviderHealth ? VoiceEngine.getProviderHealth() : {};
+      const cfg = st.config;
+      const configuredMap = {
+        gateway: Boolean(cfg.gatewayUrl), gemini: Boolean(cfg.geminiKey), groq: Boolean(cfg.groqKey),
+        nim: Boolean(cfg.nimKey), cloudflare: Boolean(cfg.cfAccount && cfg.cfToken),
+        openrouter: Boolean(cfg.openrouterKey), zai: Boolean(cfg.zaiKey), cohere: Boolean(cfg.cohereKey),
+        ollama: Boolean(b.ollamaReady || cfg.ollamaUrl || !/android/i.test(navigator.userAgent))
+      };
+      const items = Object.keys(configuredMap).filter((k) => configuredMap[k]).map((id) => {
+        const p = snap[id] || { state: 'CLOSED', ewmaMs: 0, cooldownUntil: 0 };
+        let cls = 'closed', stateLabel = p.ewmaMs ? `${p.ewmaMs}ms` : 'READY';
+        if (p.state === 'OPEN') { cls = 'open'; stateLabel = `OPEN ${Math.max(1, Math.ceil((p.cooldownUntil - Date.now()) / 1000))}s`; }
+        else if (p.state === 'HALF_OPEN') { cls = 'half'; stateLabel = 'PROBE'; }
+        else if (p.state === 'QUARANTINED') { cls = 'auth'; stateLabel = 'AUTH ERR'; }
+        return `<span class="ph-pill ${cls}"><span class="ph-dot"></span><span>${escHTML(id.toUpperCase())} · ${escHTML(stateLabel)}</span></span>`;
+      });
+      phGrid.innerHTML = items.length ? items.join('') : '<span class="ph-pill">No AI keys configured</span>';
+    }
+    if ($('btn-privacy-diag')) {
+      const on = PrivacyEngine.isEnabled();
+      $('btn-privacy-diag').textContent = `Privacy Mode: ${on ? 'On' : 'Off'}`;
+      $('btn-privacy-diag').classList.toggle('selected', on);
+    }
+    if ($('btn-auto-learn-diag')) {
+      const al = LoopEngine.isAutoLearn();
+      $('btn-auto-learn-diag').textContent = `Auto-Learn: ${al ? 'On' : 'Off'}`;
+      $('btn-auto-learn-diag').classList.toggle('selected', al);
+    }
+  }
+
+  function applyStepperDelta(row, dir) {
+    const path = row.dataset.stepperPath;
+    const min = Number(row.dataset.min);
+    const max = Number(row.dataset.max);
+    const step = Number(row.dataset.step);
+    const scale = Number(row.dataset.scale) || 1;
+    const cur = Math.round((Number(CustomLayoutEngine.getPath(path)) || 0) * scale);
+    const next = Math.max(min, Math.min(max, cur + dir * step));
+    const val = scale === 1 ? next : Number((next / scale).toFixed(2));
+    if (path === 'clock.dimOpacity') CustomLayoutEngine.setPath('clock.dimAuto', false);
+    CustomLayoutEngine.setPath(path, val);
+    syncSteppersIn(row.parentElement);
+  }
+
+  function applyStepperFromPointer(row, gauge, clientX) {
+    const rect = gauge.getBoundingClientRect();
+    if (!rect.width) return;
+    const min = Number(row.dataset.min);
+    const max = Number(row.dataset.max);
+    const step = Number(row.dataset.step);
+    const scale = Number(row.dataset.scale) || 1;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const snapped = Math.round((ratio * (max - min)) / step) * step + min;
+    const clamped = Math.max(min, Math.min(max, snapped));
+    const val = scale === 1 ? clamped : Number((clamped / scale).toFixed(2));
+    if (row.dataset.stepperPath === 'clock.dimOpacity') CustomLayoutEngine.setPath('clock.dimAuto', false);
+    CustomLayoutEngine.setPath(row.dataset.stepperPath, val);
+    syncSteppersIn(row.parentElement);
+  }
+
+  function init() {
+    const gearBtn = $('btn-open-settings');
+    if (gearBtn) {
+      gearBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setOpen(!open);
+      });
+    }
+
+    // 5-tap secret top-right corner gesture (preserved)
+    $('corner-secret-zone').addEventListener('click', (e) => {
+      e.stopPropagation();
+      cornerTaps++;
+      clearTimeout(cornerReset);
+      cornerReset = setTimeout(() => { cornerTaps = 0; }, 1600);
+      if (cornerTaps >= 5) { cornerTaps = 0; setOpen(!open); }
+    });
+
+    // Desktop 'D' hotkey + <100ms Escape/Spacebar barge-in + sleep exit + universal wake
+    window.addEventListener('keydown', (e) => {
+      const curMode = ApolloStore.get().mode;
+      if (e.key === 'd' || e.key === 'D') setOpen(!open);
+      if (e.key === 'Escape') {
+        if (open) { setOpen(false); return; }
+        if (VoiceEngine.isSleepState(curMode)) { VoiceEngine.wakeFromDeepSleep(false); return; }
+        if (curMode === 'SPEAKING' || curMode === 'THINKING' || curMode === 'LISTENING' || curMode === 'FOLLOW_UP') {
+          if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('escape');
+          VoiceEngine.returnToIdle(true);
+        }
+      }
+      if (e.code === 'Space' && !open && curMode !== 'YOUTUBE_MODE') {
+        e.preventDefault();
+        if (VoiceEngine.isSleepState(curMode)) {
+          VoiceEngine.wakeFromDeepSleep(false);
+        } else if (curMode === 'SPEAKING' || curMode === 'THINKING') {
+          // <100ms Spacebar barge-in stops speech/thinking immediately
+          if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('space');
+          VoiceEngine.returnToIdle(false);
+        } else {
+          VoiceEngine.summonApollo(true);
+        }
+      }
+    });
+
+    $('btn-diag-close').onclick = () => setOpen(false);
+    $('diag-backdrop').onclick = () => setOpen(false);
+
+    const tabsNav = $('studio-tabs');
+    if (tabsNav) {
+      tabsNav.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-studio-tab]');
+        if (btn) setActiveTab(btn.dataset.studioTab);
+      });
+    }
+
+    // Single delegated handler inside #diag-drawer for Steppers (hold/tap/gauge/double-tap), Accordions, Toggles & Declarative Chips
+    const drawer = $('diag-drawer');
+    let holdDelay = null;
+    let holdInterval = null;
+    let dragRow = null;
+    let dragGauge = null;
+    let lastValTap = { el: null, at: 0 };
+
+    function stopStepperDrag() {
+      clearTimeout(holdDelay);
+      clearInterval(holdInterval);
+      holdDelay = null;
+      holdInterval = null;
+      dragRow = null;
+      dragGauge = null;
+    }
+
+    drawer.addEventListener('pointerdown', (e) => {
+      const stepBtn = e.target.closest('[data-stepper-dir]');
+      if (stepBtn) {
+        const row = stepBtn.closest('[data-stepper-path]');
+        const dir = Number(stepBtn.dataset.stepperDir);
+        if (row && dir) {
+          e.preventDefault();
+          applyStepperDelta(row, dir);
+          holdDelay = setTimeout(() => {
+            holdInterval = setInterval(() => applyStepperDelta(row, dir), 120);
+          }, 320);
+        }
+        return;
+      }
+      const gauge = e.target.closest('[data-stepper-gauge]');
+      if (gauge) {
+        const row = gauge.closest('[data-stepper-path]');
+        if (row) {
+          e.preventDefault();
+          dragRow = row;
+          dragGauge = gauge;
+          applyStepperFromPointer(row, gauge, e.clientX);
+        }
+      }
+    });
+    drawer.addEventListener('pointermove', (e) => {
+      if (dragRow && dragGauge) applyStepperFromPointer(dragRow, dragGauge, e.clientX);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+      drawer.addEventListener(ev, stopStepperDrag);
+    });
+
+    drawer.addEventListener('click', (e) => {
+      // Double-tap stepper value to reset to default
+      const resetEl = e.target.closest('[data-stepper-reset]');
+      if (resetEl) {
+        const now = Date.now();
+        if (lastValTap.el === resetEl && now - lastValTap.at < 360) {
+          lastValTap = { el: null, at: 0 };
+          const row = resetEl.closest('[data-stepper-path]');
+          if (row) {
+            const defVal = CustomLayoutEngine.getDefaultPath(row.dataset.stepperPath);
+            if (row.dataset.stepperPath === 'clock.dimOpacity') CustomLayoutEngine.setPath('clock.dimAuto', false);
+            CustomLayoutEngine.setPath(row.dataset.stepperPath, defVal, true);
+            syncUI();
+            showToast('Reset to default');
+          }
+        } else {
+          lastValTap = { el: resetEl, at: now };
+        }
+        return;
+      }
+
+      const togBtn = e.target.closest('[data-cfg-toggle]');
+      if (togBtn) {
+        e.stopPropagation();
+        const path = togBtn.dataset.cfgToggle;
+        CustomLayoutEngine.setPath(path, !CustomLayoutEngine.getPath(path), true);
+        syncUI();
+        return;
+      }
+
+      const accHead = e.target.closest('[data-acc-toggle]');
+      if (accHead) {
+        const accId = accHead.dataset.accToggle;
+        const accEl = accHead.closest('.widget-acc');
+        const wasOpen = accEl && accEl.classList.contains('open');
+        drawer.querySelectorAll('.widget-acc').forEach((el) => el.classList.remove('open'));
+        if (accEl && !wasOpen) {
+          accEl.classList.add('open');
+          activeAcc = accId;
+        }
+        return;
+      }
+
+      const setBtn = e.target.closest('[data-cfg-set]');
+      if (setBtn) {
+        const val = setBtn.dataset.cfgNum ? Number(setBtn.dataset.cfgVal) : setBtn.dataset.cfgVal;
+        CustomLayoutEngine.setPath(setBtn.dataset.cfgSet, val, true);
+        syncUI();
+        return;
+      }
+
+      const singPrev = e.target.closest('[data-sing-preview]');
+      if (singPrev) {
+        const target = singPrev.dataset.singPreview;
+        clearTimeout(singPreviewTimer);
+        if (target === 'AMBIENT_IDLE') {
+          VoiceEngine.returnToIdle();
+        } else {
+          ApolloStore.setMode(target);
+          $('transcript-line').textContent =
+            target === 'LISTENING' ? 'Apollo, how is the air quality today?'
+            : target === 'THINKING' ? 'Checking air quality…'
+            : 'It is 27 degrees and clear in Ahmedabad.';
+          $('status-pill').classList.toggle('visible', target === 'THINKING');
+          UIMotion.syncTargets();
+          if (target === 'THINKING' && typeof ThinkingAnimEngine !== 'undefined') {
+            ThinkingAnimEngine.sync('THINKING', 'Checking air quality…');
+          }
+          singPreviewTimer = setTimeout(() => {
+            if (ApolloStore.get().mode === target) VoiceEngine.returnToIdle();
+            syncUI();
+          }, 6000);
+        }
+        syncUI();
+        return;
+      }
+
+      if (e.target.closest('#btn-sim-audio')) {
+        const st = ApolloStore.get();
+        st.simAudio = !st.simAudio;
+        syncUI();
+        return;
+      }
+      if (e.target.closest('#btn-clock-dim-auto')) {
+        const nextAuto = !CustomLayoutEngine.get().clock.dimAuto;
+        CustomLayoutEngine.setPath('clock.dimAuto', nextAuto, true);
+        FlipClockRenderer.setClockDimmer(nextAuto ? 'auto' : String(Math.round(CustomLayoutEngine.get().clock.dimOpacity * 100)));
+        syncUI();
+        return;
+      }
+      const fmtBtn = e.target.closest('[data-clock-format]');
+      if (fmtBtn) {
+        FlipClockRenderer.setClockFormat(fmtBtn.dataset.clockFormat);
+        syncUI();
+        showToast(`Time format: ${fmtBtn.textContent}`);
+        return;
+      }
+      if (e.target.closest('#btn-ctrl-seconds')) {
+        const cur = CustomLayoutEngine.get();
+        const nextSec = !cur.clock.showSeconds;
+        CustomLayoutEngine.update('clock.showSeconds', nextSec, true);
+        FlipClockRenderer.showFacePill(nextSec ? 'Seconds: On' : 'Seconds: Off');
+        syncUI();
+        return;
+      }
+      if (e.target.closest('#btn-ctrl-flaps')) {
+        const cur = CustomLayoutEngine.get();
+        const nextFlaps = !cur.clock.showFlaps;
+        CustomLayoutEngine.update('clock.showFlaps', nextFlaps, true);
+        syncUI();
+        showToast(`Fliqlo flaps: ${nextFlaps ? 'Tiles On' : 'Minimal'}`);
+        return;
+      }
+    });
+
+    // Theme Tab: Presets, Personal Slots, Accents & Reset
+    $('studio-presets-grid')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-layout-preset]');
+      if (!btn) return;
+      CustomLayoutEngine.applyPreset(btn.dataset.layoutPreset);
+      syncUI();
+      showToast(`Preset: ${btn.textContent}`);
+    });
+    $('studio-custom-slots-grid')?.addEventListener('click', (e) => {
+      const saveBtn = e.target.closest('[data-save-slot]');
+      if (saveBtn) {
+        const slot = Number(saveBtn.dataset.saveSlot);
+        CustomLayoutEngine.saveSlot(slot);
+        syncUI();
+        showToast(`Saved to My Preset ${slot}`);
+        return;
+      }
+      const appBtn = e.target.closest('[data-apply-slot]');
+      if (appBtn) {
+        const slot = Number(appBtn.dataset.applySlot);
+        if (CustomLayoutEngine.applySlot(slot)) {
+          syncUI();
+          showToast(`Loaded My Preset ${slot}`);
+        } else {
+          showToast(`My Preset ${slot} is empty — tap Save ${slot} first`);
+        }
+      }
+    });
+    $('studio-accent-grid')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-accent-swatch]');
+      if (!btn) return;
+      CustomLayoutEngine.setPath('accentPreset', btn.dataset.accentSwatch, true);
+      TimeThemeEngine.apply(true);
+      syncUI();
+      showToast(`Accent: ${btn.textContent.trim()}`);
+    });
+    if ($('btn-reset-custom-layout')) {
+      $('btn-reset-custom-layout').onclick = () => {
+        CustomLayoutEngine.resetAll();
+        syncUI();
+        showToast('All layout & theme settings reset');
+      };
+    }
+
+    // Live TTS & Mic Controls (Voice Tab)
+    $('btn-test-tts').onclick = () => {
+      VoiceEngine.speak('Apollo systems online. All instruments calibrated and ready, master.', { keepMode: true, hideTranscript: true, enterFollowUp: false });
+    };
+    $('btn-test-yes').onclick = () => {
+      VoiceEngine.speak('Yes, master.', { isWakeAck: true, keepMode: true, hideTranscript: true, enterFollowUp: false });
+    };
+    $('btn-test-mic').onclick = () => { setOpen(false); VoiceEngine.testMicNow(); };
+    if ($('btn-mic-mode')) {
+      $('btn-mic-mode').textContent = VoiceEngine.getMicModeLabel();
+      $('btn-mic-mode').onclick = () => {
+        VoiceEngine.toggleMicMode();
+        $('btn-mic-mode').textContent = VoiceEngine.getMicModeLabel();
+        syncUI();
+      };
+    }
+    if ($('btn-mic-sens')) {
+      $('btn-mic-sens').textContent = VoiceEngine.getMicSensLabel();
+      $('btn-mic-sens').onclick = () => {
+        VoiceEngine.toggleMicSens();
+        $('btn-mic-sens').textContent = VoiceEngine.getMicSensLabel();
+        syncUI();
+      };
+    }
+    if ($('btn-clock-precision')) {
+      $('btn-clock-precision').onclick = () => {
+        const order = ['hm', 'hms', 'hmsms'];
+        const next = order[(order.indexOf(FlipClockRenderer.getPrecision()) + 1) % order.length];
+        FlipClockRenderer.setPrecision(next);
+        syncUI();
+        showToast(next === 'hmsms' ? 'Clock: Hours, Minutes, Seconds & ms' : (next === 'hms' ? 'Clock: Hours, Minutes & Seconds' : 'Clock: Hours & Minutes'));
+      };
+    }
+    $('btn-open-ytm-diag').onclick = () => { setOpen(false); openYouTubeMusicDirect(); };
+
+    $('btn-fk-bridge').onclick = () => {
+      const cfg = ApolloStore.get().config;
+      cfg.fkBridge = !cfg.fkBridge;
+      localStorage.setItem(LS.FK_BRIDGE, cfg.fkBridge ? '1' : '0');
+      syncUI();
+      showToast(`FreeKiosk Sleep Dimmer ${cfg.fkBridge ? 'On' : 'Off'}`);
+    };
+
+    $('btn-import-clip').onclick = async () => {
+      try {
+        const txt = await navigator.clipboard.readText();
+        const cfg = ApolloStore.get().config;
+        if (ConfigLoader.applyParamString(txt, cfg)) {
+          VoiceEngine.invalidateWakeCache();
+          if (VoiceEngine.clearProviderAuthQuarantine) VoiceEngine.clearProviderAuthQuarantine();
+          WeatherPollutionService.fetchAll();
+          LaptopBridge.ping(true);
+          CloudGateway.ping(true);
+          ApolloStore.setTTSDiag(
+            cfg.geminiKey ? 'warn' : 'err',
+            cfg.geminiKey
+              ? `Voice: Key imported (${ConfigLoader.maskKey(cfg.geminiKey)}) — tap Test Gemini TTS`
+              : 'Voice: Config imported (no Gemini key found)',
+            'Imported via Clipboard'
+          );
+          syncUI();
+          showToast('Config imported from clipboard');
+        } else {
+          showToast('Clipboard has no valid key or #key=... string');
+        }
+      } catch (_) {
+        showToast('Clipboard blocked — use URL #key=... once');
+      }
+    };
+
+    $('btn-clear-keys').onclick = () => {
+      [LS.GEMINI_KEY, LS.GROQ_KEY, LS.OPENROUTER_KEY, LS.NIM_KEY, LS.CF_ACCOUNT, LS.CF_TOKEN, LS.ZAI_KEY, LS.COHERE_KEY, LS.TAVILY_KEY, LS.EXA_KEY, LS.FIRECRAWL_KEY, LS.GATEWAY_URL, LS.GATEWAY_TOKEN, LS.VOICE_ID].forEach((k) => localStorage.removeItem(k));
+      const cfg = ApolloStore.get().config;
+      cfg.geminiKey = ''; cfg.groqKey = ''; cfg.openrouterKey = ''; cfg.nimKey = '';
+      cfg.cfAccount = ''; cfg.cfToken = ''; cfg.zaiKey = ''; cfg.cohereKey = '';
+      cfg.tavilyKey = ''; cfg.exaKey = ''; cfg.firecrawlKey = '';
+      cfg.gatewayUrl = ''; cfg.gatewayToken = ''; cfg.voiceId = '';
+      if (VoiceEngine.resetProviderBreakers) VoiceEngine.resetProviderBreakers();
+      CloudGateway.ping(true);
+      VoiceEngine.invalidateWakeCache();
+      ApolloStore.setTTSDiag('err', 'Voice: Saved keys cleared — will fall back to browser speechSynthesis', 'Keys cleared');
+      syncUI();
+      showToast('Saved keys cleared');
+    };
+
+    if ($('btn-reset-breakers')) $('btn-reset-breakers').onclick = () => {
+      if (VoiceEngine.resetProviderBreakers) VoiceEngine.resetProviderBreakers();
+      syncUI();
+      showToast('All Omni-Router circuit breakers reset');
+    };
+    if ($('btn-refresh-mcp')) $('btn-refresh-mcp').onclick = async () => {
+      await LaptopBridge.ping(true);
+      const tools = await LaptopBridge.fetchMcpTools(false);
+      if (!tools.length && !ApolloStore.get().bridge.online) showToast('Laptop bridge offline');
+      syncUI();
+    };
+    if ($('btn-sync-memory')) $('btn-sync-memory').onclick = async () => {
+      const st = ApolloStore.get();
+      const okBr = await LaptopBridge.syncMemory('both');
+      const okGw = await CloudGateway.syncMemory('both');
+      syncUI();
+      if (okBr || okGw) showToast('Shared memory synced');
+      else if (st.gateway?.online && st.gateway?.guest) showToast('Guest Mode: Shared KV Memory & Calendar are owner-only');
+      else showToast('No Bridge or Gateway online to sync');
+    };
+    if ($('btn-soundscape-diag')) $('btn-soundscape-diag').onclick = () => {
+      SoundscapeEngine.toggle('rain');
+      syncUI();
+    };
+    if ($('btn-privacy-diag')) $('btn-privacy-diag').onclick = () => {
+      const on = PrivacyEngine.toggle();
+      showToast(`Privacy Mode ${on ? 'On' : 'Off'}`);
+      syncUI();
+    };
+    if ($('btn-backup-export')) $('btn-backup-export').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(BackupEngine.exportJson());
+        showToast('Full Apollo backup copied to clipboard');
+      } catch (_) {
+        showToast('Clipboard blocked — cannot copy backup');
+      }
+    };
+    if ($('btn-backup-enc')) $('btn-backup-enc').onclick = async () => {
+      try {
+        const payload = await BackupEngine.exportEncryptedJson('apollo_vault');
+        await navigator.clipboard.writeText(payload);
+        showToast('Encrypted (.apollo.enc) backup copied');
+      } catch (_) {
+        showToast('Clipboard blocked — encrypted backup failed');
+      }
+    };
+    if ($('btn-backup-import')) $('btn-backup-import').onclick = async () => {
+      try {
+        const txt = await navigator.clipboard.readText();
+        const ok = BackupEngine.importSmart
+          ? await BackupEngine.importSmart(txt, 'apollo_vault')
+          : BackupEngine.importJson(txt);
+        if (ok) {
+          syncUI();
+          showToast('Apollo backup restored!');
+        } else {
+          showToast('Clipboard has no valid Apollo backup JSON or .apollo.enc');
+        }
+      } catch (_) {
+        showToast('Clipboard blocked — paste backup failed');
+      }
+    };
+    if ($('btn-install-voice-pack')) $('btn-install-voice-pack').onclick = () => {
+      if (NativeBridge.installVoicePack('en_US-ryan-medium')) {
+        showToast('Downloading offline Sherpa Piper voice pack…');
+      } else {
+        showToast('Voice Pack download requires Apollo Android APK');
+      }
+    };
+    if ($('btn-open-cog-graph')) $('btn-open-cog-graph').onclick = () => {
+      setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'cog_graph' });
+    };
+    if ($('btn-open-skills')) $('btn-open-skills').onclick = () => {
+      setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'skills' });
+    };
+    if ($('btn-open-workflows')) $('btn-open-workflows').onclick = () => {
+      setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'workflows' });
+    };
+    if ($('btn-auto-learn-diag')) $('btn-auto-learn-diag').onclick = () => {
+      const on = LoopEngine.toggleAutoLearn();
+      syncUI();
+      showToast(`Auto-Learn Mode ${on ? 'On' : 'Off'}`);
+    };
+    if ($('btn-open-digest')) $('btn-open-digest').onclick = () => {
+      setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'digest' });
+    };
+
+    $('btn-brain-mode').onclick = () => {
+      const cfg = ApolloStore.get().config;
+      cfg.brainMode = cfg.brainMode === 'ollama' ? 'auto' : 'ollama';
+      localStorage.setItem(LS.BRAIN_MODE, cfg.brainMode);
+      syncUI();
+      showToast(cfg.brainMode === 'ollama' ? 'Brain: Laptop Ollama Primary' : 'Brain: Cloud + Ollama Backup');
+    };
+    $('btn-bridge-ping').onclick = async () => { await LaptopBridge.ping(false); syncUI(); };
+    $('btn-bridge-ytm').onclick = async () => {
+      const r = await LaptopBridge.sendPC('play_pause');
+      showToast(r.ok ? 'Sent Play/Pause to laptop' : 'Laptop bridge offline');
+    };
+    $('btn-bridge-clear').onclick = () => {
+      localStorage.removeItem(LS.BRIDGE_URL);
+      localStorage.removeItem(LS.BRIDGE_TOKEN);
+      const cfg = ApolloStore.get().config;
+      cfg.bridgeUrl = ''; cfg.bridgeToken = '';
+      ApolloStore.get().bridge.online = false;
+      ApolloStore.get().bridge.ollamaReady = false;
+      LaptopBridge.updateVisualState();
+      syncUI();
+      showToast('Laptop unlinked — standalone mode');
+    };
+
+    $('diag-voice-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-voice]');
+      if (!btn) return;
+      const v = btn.dataset.voice;
+      const cfg = ApolloStore.get().config;
+      if (v === 'custom') {
+        if (!cfg.voiceId) { showToast('Set custom voice via #voice=voice_... or Clipboard'); return; }
+      } else {
+        cfg.voicePreset = v;
+        cfg.voiceId = '';
+        localStorage.setItem(LS.VOICE_PRESET, v);
+        localStorage.removeItem(LS.VOICE_ID);
+      }
+      VoiceEngine.invalidateWakeCache();
+      syncUI();
+      showToast(`Voice set to ${ConfigLoader.activeVoiceName(cfg)}`);
+    });
+
+    $('diag-theme-pack-grid')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-theme-pack]');
+      if (!btn) return;
+      TimeThemeEngine.setThemePack(btn.dataset.themePack);
+      syncUI();
+      showToast(`Theme Pack: ${btn.textContent}`);
+    });
+    if ($('btn-daylight-auto')) {
+      $('btn-daylight-auto').onclick = () => {
+        const next = !(TimeThemeEngine.getDaylightPaperAuto && TimeThemeEngine.getDaylightPaperAuto());
+        TimeThemeEngine.setDaylightPaperAuto(next);
+        syncUI();
+        showToast(next ? 'Auto Daylight Paper: Sunrise to Sunset' : 'Auto Daylight Paper: Off');
+      };
+    }
+    $('diag-tod-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tod]');
+      if (!btn) return;
+      TimeThemeEngine.setOverride(btn.dataset.tod);
+      syncUI();
+    });
+    $('diag-clock-style-grid')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-clock-style]');
+      if (!btn) return;
+      FlipClockRenderer.setClockStyle(btn.dataset.clockStyle, true);
+      syncUI();
+      showToast(`Clock face: ${btn.textContent}`);
+    });
+    $('diag-clock-face-opts-grid')?.addEventListener('click', (e) => {
+      const polBtn = e.target.closest('[data-polar-color]');
+      if (polBtn) {
+        FlipClockRenderer.setPolarColor(polBtn.dataset.polarColor);
+        syncUI();
+        showToast(`PolarClock: ${polBtn.textContent}`);
+        return;
+      }
+      const d7Btn = e.target.closest('[data-d7-color]');
+      if (d7Btn) {
+        FlipClockRenderer.setDigital7Color(d7Btn.dataset.d7Color);
+        syncUI();
+        showToast(`Digital-7: ${d7Btn.textContent}`);
+      }
+    });
+
+    // Mode & Card Previews (System Tab)
+    document.querySelectorAll('[data-preview-state]').forEach((btn) => {
+      btn.onclick = () => {
+        const target = btn.dataset.previewState;
+        setOpen(false);
+        if (target === 'AMBIENT_IDLE') VoiceEngine.returnToIdle();
+        else if (target === 'BEDSIDE_SLEEP') VoiceEngine.enterBedsideSleep(true);
+        else if (target === 'DEEP_SLEEP') VoiceEngine.enterDeepSleep(true);
+        else if (target === 'BLACKOUT_SLEEP') VoiceEngine.enterBlackoutSleep(true);
+        else if (target === 'MUSIC_MODE') MusicModeRenderer.openAmbient();
+        else {
+          ApolloStore.setMode(target);
+          $('transcript-line').textContent =
+            target === 'FOLLOW_UP' ? 'Listening for follow-up…' : 'It is 27 degrees and clear in Ahmedabad.';
+          $('status-pill').classList.toggle('visible', target === 'THINKING');
+          UIMotion.syncTargets();
+        }
+      };
+    });
+
+    $('btn-test-wx-card').onclick = () => { setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'weather' }); };
+    $('btn-test-stopwatch-card').onclick = () => { setOpen(false); StopwatchEngine.start(); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'stopwatch' }); };
+    $('btn-test-timer-card').onclick = () => { setOpen(false); startTimer(25 * 60, '25 Minute Focus'); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'timer' }); };
+    $('btn-test-alarm-card').onclick = () => { setOpen(false); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'alarms' }); };
+    $('btn-test-pomo-card').onclick = () => { setOpen(false); PomodoroEngine.start(25, 5, 4, 'Deep Work Pomodoro'); ApolloStore.setMode('SPEAKING'); CardRenderer.show({ type: 'pomodoro' }); };
+    $('btn-test-task-card').onclick = () => {
+      setOpen(false);
+      const st = ApolloStore.get();
+      if (!st.tasks.length) {
+        st.tasks.push({ id: 1, text: 'Review evening schedule', done: false });
+        st.tasks.push({ id: 2, text: 'Wind down before 11 PM', done: false });
+        ApolloStore.saveTasks();
+      }
+      ApolloStore.setMode('SPEAKING');
+      CardRenderer.show({ type: 'tasks' });
+    };
+    $('btn-test-youtube').onclick = () => { setOpen(false); YouTubeStreamer.playByQuery('lofi beats to relax study', 'jfKfPfyJRdk'); };
+
+    $('diag-sky-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sky]');
+      if (!btn) return;
+      ApolloStore.get().skyOverride = btn.dataset.sky;
+      WeatherPollutionService.renderWidget();
+      if (LivingSkyRenderer && LivingSkyRenderer.renderOnce) LivingSkyRenderer.renderOnce();
+      syncUI();
+    });
+
+    ApolloStore.subscribe((_, topic) => {
+      if (open && (topic === 'ttsDiag' || topic === 'micDiag' || topic === 'tod' || topic === 'bridge' || topic === 'gateway' || topic === 'router')) {
+        scheduleSync();
+      }
+    });
+  }
+
+  return { init, syncUI, setOpen, setActiveTab };
+})();
+
+/* =========================================================================
+   MODULE 12: BOOTSTRAP & INTERACTION WIRING
+   ========================================================================= */
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (typeof ApolloBootGuard !== 'undefined' && ApolloBootGuard.boot) {
+    ApolloBootGuard.boot();
+  }
+  window.addEventListener('hashchange', () => {
+    ConfigLoader.consumeHash(ApolloStore.get().config, () => {
+      showToast('Configuration saved & URL scrubbed');
+      CloudGateway.ping(false);
+      ApolloConnectivity.probeOnce();
+      DiagnosticDrawer.syncUI();
+    });
+  });
+  try {
+    if (localStorage.getItem('apollo_seen_ver') !== APOLLO_BUILD.version) {
+      localStorage.setItem('apollo_seen_ver', APOLLO_BUILD.version);
+      setTimeout(() => showToast(`${APOLLO_BUILD.label} ready`), 900);
+    }
+  } catch (_) {}
+  ApolloStore.subscribe((_, topic) => {
+    if (topic === 'tasks' || topic === 'reminders' || topic === 'alarms') {
+      renderWhisperRail();
+      GlanceRail.refresh();
+    } else if (topic === 'weather' || topic === 'air') {
+      GlanceRail.refresh();
+    }
+  });
+  setInterval(() => GlanceRail.refresh(), 60000);
+
+  // Primary touch triggers (Standby clock gestures + forgiving ambient wake for Android WebView)
+  let lastWakeTapAt = 0;
+  const triggerManualWake = (e) => {
+    const now = Date.now();
+    if (now - lastWakeTapAt < 450) return;
+    lastWakeTapAt = now;
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    VoiceEngine.unlockAudio();
+    VoiceEngine.summonApollo(true);
+  };
+  const clockStageEl = $('clock-stage');
+  if (clockStageEl) {
+    let ptrStart = null;
+    let longPressTimer = null;
+    let longPressed = false;
+    clockStageEl.addEventListener('pointerdown', (e) => {
+      VoiceEngine.unlockAudio();
+      ptrStart = { x: e.clientX, y: e.clientY, t: Date.now() };
+      longPressed = false;
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => {
+        longPressed = true;
+        if (DiagnosticDrawer && DiagnosticDrawer.setOpen) DiagnosticDrawer.setOpen(true);
+      }, 600);
+    });
+    clockStageEl.addEventListener('pointerup', (e) => {
+      clearTimeout(longPressTimer);
+      if (!ptrStart) return;
+      const dx = e.clientX - ptrStart.x;
+      const dy = e.clientY - ptrStart.y;
+      const dt = Date.now() - ptrStart.t;
+      ptrStart = null;
+      e.stopPropagation();
+      if (longPressed) return;
+      if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        FlipClockRenderer.cycleClockFace(dx < 0 ? 1 : -1);
+        return;
+      }
+      if (Math.abs(dx) < 16 && Math.abs(dy) < 16 && dt < 550) {
+        FlipClockRenderer.toggleSecondsQuick();
+      }
+    });
+    ['pointercancel', 'pointerleave'].forEach((ev) => {
+      clockStageEl.addEventListener(ev, () => { clearTimeout(longPressTimer); ptrStart = null; });
+    });
+    clockStageEl.addEventListener('click', (e) => e.stopPropagation());
+  }
+  $('btn-wake-top').addEventListener('click', triggerManualWake);
+  $('ambient-layer').addEventListener('click', (e) => {
+    if (e.target.closest('button, a, #clock-stage, #weather-widget, #whisper-alarm-slot, #whisper-tasks-slot, #corner-secret-zone, #mini-pomo-chip, #mini-timer-chip, #mini-sw-chip, #glance-pill, #workflow-pill')) return;
+    triggerManualWake(e);
+  });
+  $('weather-widget').onclick = (e) => {
+    e.stopPropagation();
+    if (!ApolloStore.get().weather) {
+      showToast('Refreshing weather…');
+      WeatherPollutionService.fetchAll();
+      return;
+    }
+    ApolloStore.setMode('SPEAKING');
+    CardRenderer.show({ type: 'weather' });
+  };
+  // Unlock Web Audio + ensure hands-free wake recognition is running on first user gesture
+  let firstGestureDone = false;
+  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((ev) => {
+    window.addEventListener(ev, () => {
+      VoiceEngine.unlockAudio();
+      const dot = $('presence-dot');
+      const needsTap = dot && dot.classList.contains('needs-tap');
+      if (!firstGestureDone || needsTap) {
+        firstGestureDone = true;
+        VoiceEngine.resumeIdleListening(true);
+      }
+    }, { passive: true });
+  });
+
+  // Automatically recover speech recognition & weather when Wi-Fi reconnects
+  window.addEventListener('online', () => {
+    VoiceEngine.resumeIdleListening();
+    WeatherPollutionService.fetchAll();
+  });
+
+  const miniPomoChip = $('mini-pomo-chip');
+  if (miniPomoChip) miniPomoChip.onclick = (e) => {
+    e.stopPropagation();
+    ApolloStore.setMode('SPEAKING');
+    CardRenderer.show({ type: 'pomodoro' });
+  };
+  $('mini-timer-chip').onclick = (e) => {
+    e.stopPropagation();
+    ApolloStore.setMode('SPEAKING');
+    CardRenderer.show({ type: 'timer' });
+  };
+  const miniSwChip = $('mini-sw-chip');
+  if (miniSwChip) miniSwChip.onclick = (e) => {
+    e.stopPropagation();
+    ApolloStore.setMode('SPEAKING');
+    CardRenderer.show({ type: 'stopwatch' });
+  };
+  $('whisper-alarm-slot').onclick = (e) => {
+    e.stopPropagation();
+    ApolloStore.setMode('SPEAKING');
+    const stNow = ApolloStore.get();
+    if ((stNow.alarms || []).some((a) => a.enabled)) {
+      CardRenderer.show({ type: 'alarms' });
+    } else {
+      CardRenderer.show({ type: 'reminders' });
+    }
+  };
+  $('whisper-tasks-slot').onclick = () => {
+    ApolloStore.setMode('SPEAKING');
+    CardRenderer.show({ type: 'tasks' });
+  };
+
+  $('btn-mute-mic').onclick = () => VoiceEngine.toggleMute();
+  $('btn-barge-listen').onclick = () => {
+    if (ApolloStore.get().mode === 'LISTENING' && VoiceEngine.finishRecordingNow()) return;
+    VoiceEngine.summonApollo(true);
+  };
+  $('btn-return-idle').onclick = () => {
+    if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('tap_stop');
+    VoiceEngine.returnToIdle(true);
+  };
+  if ($('active-mini-clock')) $('active-mini-clock').onclick = () => {
+    if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('tap_clock');
+    VoiceEngine.returnToIdle(true);
+  };
+  const thinkingStageEl = $('thinking-stage');
+  if (thinkingStageEl) {
+    thinkingStageEl.addEventListener('click', (e) => {
+      const m = ApolloStore.get().mode;
+      if (m === 'SPEAKING' || m === 'THINKING') {
+        e.stopPropagation();
+        if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('tap_singularity');
+        VoiceEngine.returnToIdle(false);
+      }
+    });
+  }
+  const singCanvasEl = $('singularity-canvas');
+  if (singCanvasEl) {
+    singCanvasEl.addEventListener('click', (e) => {
+      const m = ApolloStore.get().mode;
+      if (m === 'SPEAKING' || m === 'THINKING') {
+        e.stopPropagation();
+        if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('tap_singularity');
+        VoiceEngine.returnToIdle(false);
+      }
+    });
+  }
+  const lwPomoBtn = $('btn-lw-pomo-toggle');
+  if (lwPomoBtn) lwPomoBtn.onclick = (e) => { e.stopPropagation(); PomodoroEngine.togglePause(); syncMiniChip(); };
+  const lwTimerBtn = $('btn-lw-timer-toggle');
+  if (lwTimerBtn) lwTimerBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (ApolloStore.get().timer.paused) TimerEngine.resume(); else TimerEngine.pause();
+    syncMiniChip();
+  };
+  const lwSwBtn = $('btn-lw-sw-toggle');
+  if (lwSwBtn) lwSwBtn.onclick = (e) => { e.stopPropagation(); StopwatchEngine.toggle(); syncMiniChip(); };
+  const btnHelp = $('btn-show-help');
+  if (btnHelp) btnHelp.onclick = () => {
+    ApolloStore.setMode('SPEAKING');
+    CardRenderer.show({ type: 'help' });
+  };
+
+  $('btn-yt-pause').onclick = () => YouTubeStreamer.setPaused(!ApolloStore.get().youtube.paused);
+  $('btn-yt-close').onclick = () => YouTubeStreamer.close(true);
+  $('btn-yt-wake').onclick = () => {
+    YouTubeStreamer.setPaused(true);
+    VoiceEngine.summonApollo(true);
+  };
+
+  $('btn-music-exit').onclick = () => VoiceEngine.returnToIdle();
+  $('btn-lyric-minus').onclick = () => MusicModeRenderer.nudge(-500);
+  $('btn-lyric-plus').onclick = () => MusicModeRenderer.nudge(500);
+  $('btn-lyric-toggle').onclick = () => MusicModeRenderer.togglePause();
+  $('btn-open-ytm-music').onclick = () => openYouTubeMusicDirect();
+  $('btn-music-wake').onclick = () => VoiceEngine.summonApollo(true);
+
+  // Laptop YouTube Music Hardware Controls (visible only when Laptop Extension is online)
+  $('btn-pc-prev').onclick = () => LaptopBridge.sendPC('prev');
+  $('btn-pc-playpause').onclick = () => LaptopBridge.sendPC('play_pause');
+  $('btn-pc-next').onclick = () => LaptopBridge.sendPC('next');
+  $('btn-pc-voldown').onclick = () => LaptopBridge.sendPC('vol_down');
+  $('btn-pc-volup').onclick = () => LaptopBridge.sendPC('vol_up');
+
+  // Deep Sleep Blackout Curtain: hold 2s on blackout curtain wakes; Bedside Sleep micro-controls handle bedtime cleanly
+  let sleepHoldTimer = null;
+  let sleepWhisperTimer = null;
+  const sleepCurtain = $('sleep-curtain');
+  const sleepWhisper = $('sleep-whisper');
+
+  if ($('conn-pill')) {
+    $('conn-pill').onclick = async (e) => {
+      e.stopPropagation();
+      if (ApolloConnectivity.isOffline()) {
+        if (!NativeBridge.openNetworkPanel()) CardRenderer.show({ type: 'offline_gate', data: {} });
+      } else {
+        const s = await ApolloConnectivity.probeOnce();
+        showToast(`Connectivity: ${s.replace(/_/g, ' ')}`);
+      }
+    };
+  }
+  if ($('btn-quick-sleep')) {
+    $('btn-quick-sleep').onclick = (e) => {
+      e.stopPropagation();
+      VoiceEngine.unlockAudio();
+      VoiceEngine.enterDeepSleep(false);
+    };
+  }
+  if ($('btn-sleep-wake')) {
+    $('btn-sleep-wake').onclick = (e) => {
+      e.stopPropagation();
+      VoiceEngine.wakeFromDeepSleep(false);
+    };
+  }
+  if ($('btn-awake-early')) {
+    $('btn-awake-early').onclick = (e) => {
+      e.stopPropagation();
+      VoiceEngine.wakeFromDeepSleep(false, { skipImminentAlarm: true });
+    };
+  }
+  if ($('btn-sleep-bedside')) {
+    $('btn-sleep-bedside').onclick = (e) => {
+      e.stopPropagation();
+      VoiceEngine.enterBedsideSleep(true);
+    };
+  }
+  if ($('btn-sleep-blackout')) {
+    $('btn-sleep-blackout').onclick = (e) => {
+      e.stopPropagation();
+      VoiceEngine.enterBlackoutSleep(true);
+    };
+  }
+  if ($('btn-sleep-sound')) {
+    $('btn-sleep-sound').onclick = (e) => {
+      e.stopPropagation();
+      VoiceEngine.unlockAudio();
+      const cur = SoundscapeEngine.getActive();
+      const rem = SoundscapeEngine.getTimerRemainingMin ? SoundscapeEngine.getTimerRemainingMin() : 0;
+      if (!cur) {
+        SoundscapeEngine.start('rain');
+        SoundscapeEngine.setFadeTimer(30);
+      } else if (cur.id === 'rain' && rem === 30) {
+        SoundscapeEngine.setFadeTimer(45);
+      } else if (cur.id === 'rain') {
+        SoundscapeEngine.start('brown');
+        SoundscapeEngine.setFadeTimer(30);
+      } else {
+        SoundscapeEngine.stop();
+      }
+      BedsideSleepEngine.syncControls();
+    };
+  }
+  if ($('bedside-alarm-pill')) {
+    $('bedside-alarm-pill').onclick = (e) => {
+      e.stopPropagation();
+      const nextAl = findNextChronologicalAlarm(ApolloStore.get().alarms);
+      if (!nextAl) {
+        AlarmEngine.add('6:30 AM', 'Morning Alarm');
+        BedsideSleepEngine.syncAll();
+        showToast('Morning alarm set for 6:30 AM');
+      } else {
+        VoiceEngine.wakeFromDeepSleep(true).then(() => {
+          ApolloStore.setMode('SPEAKING');
+          CardRenderer.show({ type: 'alarms' });
+        });
+      }
+    };
+  }
+  if ($('btn-bedside-set-630')) {
+    $('btn-bedside-set-630').onclick = (e) => {
+      e.stopPropagation();
+      ApolloStore.get().sleep.bedsidePromptPending = false;
+      AlarmEngine.add('6:30 AM', 'Morning Alarm');
+      BedsideSleepEngine.syncAll();
+      showToast('Morning alarm set for 6:30 AM');
+    };
+  }
+  if ($('btn-bedside-set-700')) {
+    $('btn-bedside-set-700').onclick = (e) => {
+      e.stopPropagation();
+      ApolloStore.get().sleep.bedsidePromptPending = false;
+      AlarmEngine.add('7:00 AM', 'Morning Alarm');
+      BedsideSleepEngine.syncAll();
+      showToast('Morning alarm set for 7:00 AM');
+    };
+  }
+  if ($('bedside-agent-dot')) {
+    $('bedside-agent-dot').onclick = (e) => {
+      e.stopPropagation();
+      if ((ApolloStore.get().morningInbox || []).length > 0) {
+        VoiceEngine.wakeFromDeepSleep(false);
+      }
+    };
+  }
+
+  let bedsideRevealTimer = null;
+  sleepCurtain.addEventListener('pointerdown', (e) => {
+    const curMode = ApolloStore.get().mode;
+    if (curMode === 'BEDSIDE_SLEEP' || curMode === 'DEEP_SLEEP') {
+      const ctrls = sleepCurtain.querySelector('.bedside-controls');
+      if (ctrls) {
+        ctrls.classList.add('bright');
+        clearTimeout(bedsideRevealTimer);
+        bedsideRevealTimer = setTimeout(() => ctrls.classList.remove('bright'), 4000);
+      }
+      return;
+    }
+    if (curMode !== 'BLACKOUT_SLEEP') return;
+    if (e.target && e.target.closest('button')) return;
+    clearTimeout(sleepHoldTimer);
+    sleepWhisper.classList.add('peek');
+    clearTimeout(sleepWhisperTimer);
+    sleepWhisperTimer = setTimeout(() => sleepWhisper.classList.remove('peek'), 2200);
+    sleepHoldTimer = setTimeout(() => {
+      sleepWhisper.classList.remove('peek');
+      VoiceEngine.wakeFromDeepSleep(false);
+    }, 2000);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+    sleepCurtain.addEventListener(ev, () => clearTimeout(sleepHoldTimer));
+  });
+
+  // Never auto-lock into Bedside/Sleep on boot when opened via #link or during the first 60s
+  let lastActivityAt = Date.now();
+  ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => { lastActivityAt = Date.now(); }, { passive: true }));
+  const savedSleepState = localStorage.getItem(LS.DEEP_SLEEP);
+  if (ConfigLoader.bootedViaLink) {
+    try { localStorage.removeItem(LS.DEEP_SLEEP); } catch (_) {}
+  } else if (savedSleepState) {
+    setTimeout(() => {
+      const nowDt = new Date();
+      const minNow = nowDt.getHours() * 60 + nowDt.getMinutes();
+      const isBedtime = minNow >= (22 * 60 + 30) || nowDt.getHours() < 7;
+      const idleLongEnough = (Date.now() - lastActivityAt) >= 60000;
+      if (isBedtime && idleLongEnough && ApolloStore.get().mode === 'AMBIENT_IDLE') {
+        if (savedSleepState === 'blackout') VoiceEngine.enterBlackoutSleep(true);
+        else if (savedSleepState === '1' || savedSleepState === 'deep') VoiceEngine.enterDeepSleep(true);
+        else if (savedSleepState === 'bedside') VoiceEngine.enterBedsideSleep(true);
+      } else {
+        try { localStorage.removeItem(LS.DEEP_SLEEP); } catch (_) {}
+      }
+    }, 60000);
+  }
+
+  // Gentle idle luminance step-down after 4 minutes of inactivity
+  let idleDimTimer = null;
+  function resetIdleDim() {
+    document.body.setAttribute('data-idle-dimmed', 'false');
+    clearTimeout(idleDimTimer);
+    idleDimTimer = setTimeout(() => {
+      if (ApolloStore.get().mode === 'AMBIENT_IDLE') {
+        document.body.setAttribute('data-idle-dimmed', 'true');
+      }
+    }, 240000);
+  }
+  ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, resetIdleDim, { passive: true }));
+  resetIdleDim();
+});
