@@ -152,8 +152,17 @@
     body[data-theme="daylight-paper"] .ms-readout-card { color: #F2F0E5 !important; }
     body[data-theme="daylight-paper"] .ampm-badge { color: rgba(242, 240, 229, 0.72) !important; }
     body[data-theme="daylight-paper"] .ms-unit-tag { color: rgba(242, 240, 229, 0.62) !important; }
+    body[data-theme="daylight-paper"] .wc-letter,
+    body[data-theme="daylight-paper"] .wc-letter.lit { color: #F2F0E5; }
+    body[data-theme="daylight-paper"][data-flaps="off"] .flip-half,
+    body[data-theme="daylight-paper"][data-flaps="off"] .ms-readout-card,
+    body[data-theme="daylight-paper"][data-flaps="off"] .ampm-badge,
     body[data-theme="daylight-paper"][data-clock-style="minimal"] .flip-half,
-    body[data-theme="daylight-paper"][data-clock-style="minimal"] .ms-readout-card { color: #100F0F !important; }
+    body[data-theme="daylight-paper"][data-clock-style="minimal"] .ms-readout-card,
+    body[data-theme="daylight-paper"][data-clock-style="standby"] .flip-half,
+    body[data-theme="daylight-paper"][data-clock-style="leica"] .flip-half,
+    body[data-theme="daylight-paper"][data-clock-style="editorial"] .flip-half,
+    body[data-theme="daylight-paper"][data-clock-style="analog"] .flip-half { color: #100F0F !important; }
     body[data-theme="daylight-paper"] .flip-card { box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 10px 24px rgba(16, 15, 15, 0.16); }
 
     /* Calibrated Kelvin / Braun / Leica Semantic State Accents (Zero Neon Cyan) */
@@ -210,6 +219,7 @@
     body[data-state="BEDSIDE_SLEEP"] #living-sky-canvas { opacity: 0.12; }
     body[data-state="YOUTUBE_MODE"] #living-sky-canvas,
     body[data-state="MUSIC_MODE"] #living-sky-canvas { opacity: 0; }
+    body[data-clock-style="ember"] #living-sky-canvas,
     body[data-clock-style="nightstand"] #living-sky-canvas { opacity: 0.14; }
 
     /* Custom Timer / Stopwatch SVG Ring, Laps & Alarm Controls */
@@ -534,13 +544,14 @@
     #corner-secret-zone { position: fixed; top: 0; right: 0; width: 56px; height: 56px; z-index: 60; background: transparent; cursor: default; }
 
     /* =========================================================================
-       3. MONUMENTAL FLIQLO MECHANICAL SPLIT-FLAP CLOCK (68% HEIGHT)
+       3. ALWAYS-ON CLOCK SUITE (FLIQLO, CLOCKSAVER, POLARCLOCK 3, WORD CLOCK, DIGITAL-7, EMBER)
        ========================================================================= */
     .clock-stage {
       position: absolute; top: var(--clock-center-y, 52%); left: 50%; transform: translate(-50%, -50%);
       display: flex; align-items: center; justify-content: center; cursor: pointer;
       contain: layout style;
-      transition: top 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+      opacity: var(--clock-dim-opacity, 1);
+      transition: top 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
     }
     .clock-digits-row { display: flex; align-items: flex-end; justify-content: center; }
     .clock-digits-row > * + * { margin-left: var(--clock-colon-gap, 18px); }
@@ -564,7 +575,7 @@
       background: radial-gradient(circle at var(--sun-x, 50%) var(--sun-y, 12%), rgba(255, 255, 255, 0.16) 0%, transparent 62%);
     }
 
-    /* 6 Curated Clock Personalities: flip (Fliqlo Studio), standby (StandBy Bold), analog (Braun AB 1), leica (Rangefinder), editorial (Stacked), nightstand (Ember) */
+    /* Legacy Braun Analog Dial (kept for backward compatibility) */
     #solar-chrono-wrap {
       position: absolute; top: 50%; left: 50%; width: 320px; height: 320px;
       margin-top: -160px; margin-left: -160px; pointer-events: none; z-index: 10;
@@ -604,48 +615,348 @@
     body[data-clock-style="analog"] .clock-colon span + span,
     body[data-clock-style="solar"] .clock-colon span + span { margin-top: 6px !important; }
 
-    /* Option 1 (Default) & Nightstand: Authentic 2-Tile Fliqlo / Braun Split-Flap */
+    /* Hide main flip-card row when dedicated researched faces are active */
+    body[data-clock-style="clocksaver"] .clock-digits-row,
+    body[data-clock-style="polarclock"] .clock-digits-row,
+    body[data-clock-style="wordclock"] .clock-digits-row,
+    body[data-clock-style="digital7"] .clock-digits-row { display: none; }
+
+    /* Face 1 (Default) & Face 6 (Ember): Authentic 2-Tile Fliqlo Split-Flap */
+    body[data-clock-style="fliqlo"] .flip-pair:not(.sub-pair),
     body[data-clock-style="flip"] .flip-pair:not(.sub-pair),
+    body[data-clock-style="ember"] .flip-pair:not(.sub-pair),
     body[data-clock-style="nightstand"] .flip-pair:not(.sub-pair) {
       position: relative;
-      width: var(--clock-tile-w, 306px);
-      height: var(--clock-card-h, 290px);
+      width: var(--clock-tile-w, 300px);
+      height: var(--clock-card-h, 288px);
       border-radius: 16px;
       background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-top-b) 49.4%, var(--flap-bot-a) 50.6%, var(--flap-bot-b) 100%);
       border: 1px solid var(--hairline-strong);
-      box-shadow: inset 0 1px 0 var(--highlight-top), 0 12px 28px rgba(0, 0, 0, 0.42);
+      box-shadow: inset 0 1px 0 var(--highlight-top), 0 14px 32px rgba(0, 0, 0, 0.45);
       display: flex; align-items: center; justify-content: center;
       overflow: hidden;
-      transition: width 0.52s var(--ease-out), height 0.52s var(--ease-out), background-color var(--theme-xfade);
+      transition: width 0.52s var(--ease-out), height 0.52s var(--ease-out), background-color var(--theme-xfade), border-color var(--theme-xfade);
     }
+    body[data-clock-style="fliqlo"] .flip-pair:not(.sub-pair)::after,
     body[data-clock-style="flip"] .flip-pair:not(.sub-pair)::after,
+    body[data-clock-style="ember"] .flip-pair:not(.sub-pair)::after,
     body[data-clock-style="nightstand"] .flip-pair:not(.sub-pair)::after {
       content: ''; position: absolute; left: 0; right: 0; top: 50%;
       height: 3px; margin-top: -1.5px;
       background: var(--flap-slit); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05);
       z-index: 9; pointer-events: none;
     }
+    body[data-clock-style="fliqlo"] .flip-card:not(.sub-card),
     body[data-clock-style="flip"] .flip-card:not(.sub-card),
+    body[data-clock-style="ember"] .flip-card:not(.sub-card),
     body[data-clock-style="nightstand"] .flip-card:not(.sub-card) {
-      width: 47%; height: 100%; border-radius: 0; border: 0;
+      width: 46%; height: 100%; border-radius: 0; border: 0;
       background: transparent; box-shadow: none;
     }
-    body[data-clock-style="flip"] .flip-card:not(.sub-card)::before,
-    body[data-clock-style="flip"] .flip-card:not(.sub-card)::after,
-    body[data-clock-style="flip"] .flip-card:not(.sub-card) .flip-slit,
-    body[data-clock-style="nightstand"] .flip-card:not(.sub-card)::before,
-    body[data-clock-style="nightstand"] .flip-card:not(.sub-card)::after,
-    body[data-clock-style="nightstand"] .flip-card:not(.sub-card) .flip-slit { display: none; }
+    body[data-clock-style="fliqlo"] .flip-card .flip-half,
+    body[data-clock-style="flip"] .flip-card .flip-half,
+    body[data-clock-style="ember"] .flip-card .flip-half,
+    body[data-clock-style="nightstand"] .flip-card .flip-half { letter-spacing: -0.03em; }
+    body[data-clock-style="fliqlo"] .flip-card::before,
+    body[data-clock-style="fliqlo"] .flip-card::after,
+    body[data-clock-style="fliqlo"] .flip-card .flip-slit,
+    body[data-clock-style="flip"] .flip-card::before,
+    body[data-clock-style="flip"] .flip-card::after,
+    body[data-clock-style="flip"] .flip-card .flip-slit,
+    body[data-clock-style="ember"] .flip-card::before,
+    body[data-clock-style="ember"] .flip-card::after,
+    body[data-clock-style="ember"] .flip-card .flip-slit,
+    body[data-clock-style="nightstand"] .flip-card::before,
+    body[data-clock-style="nightstand"] .flip-card::after,
+    body[data-clock-style="nightstand"] .flip-card .flip-slit { display: none; }
+    body[data-clock-style="fliqlo"] .flip-pair:not(.sub-pair) > .flip-card + .flip-card,
     body[data-clock-style="flip"] .flip-pair:not(.sub-pair) > .flip-card + .flip-card,
+    body[data-clock-style="ember"] .flip-pair:not(.sub-pair) > .flip-card + .flip-card,
     body[data-clock-style="nightstand"] .flip-pair:not(.sub-pair) > .flip-card + .flip-card { margin-left: -6px; }
+    body[data-clock-style="fliqlo"] .ampm-badge,
     body[data-clock-style="flip"] .ampm-badge,
+    body[data-clock-style="ember"] .ampm-badge,
     body[data-clock-style="nightstand"] .ampm-badge {
       position: absolute; top: 14px; left: 16px; bottom: auto;
       font-size: 13px; font-weight: 600; letter-spacing: 0.16em;
       color: var(--ink-secondary); opacity: 0.85; z-index: 12;
     }
+    /* Fliqlo Unified 2-Digit Seconds Mini-Tile (42% height, bottom-right baseline) */
+    body[data-clock-style="fliqlo"] .flip-pair.sub-pair,
+    body[data-clock-style="flip"] .flip-pair.sub-pair,
+    body[data-clock-style="ember"] .flip-pair.sub-pair,
+    body[data-clock-style="nightstand"] .flip-pair.sub-pair {
+      position: relative;
+      width: var(--clock-sub-tile-w, 128px);
+      height: var(--clock-sub-h, 122px);
+      border-radius: 11px;
+      background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-top-b) 49.4%, var(--flap-bot-a) 50.6%, var(--flap-bot-b) 100%);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: inset 0 1px 0 var(--highlight-top), 0 8px 20px rgba(0, 0, 0, 0.36);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    body[data-clock-style="fliqlo"] .flip-pair.sub-pair::after,
+    body[data-clock-style="flip"] .flip-pair.sub-pair::after,
+    body[data-clock-style="ember"] .flip-pair.sub-pair::after,
+    body[data-clock-style="nightstand"] .flip-pair.sub-pair::after {
+      content: ''; position: absolute; left: 0; right: 0; top: 50%;
+      height: 2px; margin-top: -1px;
+      background: var(--flap-slit); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
+      z-index: 9; pointer-events: none;
+    }
+    body[data-clock-style="fliqlo"] .flip-card.sub-card,
+    body[data-clock-style="flip"] .flip-card.sub-card,
+    body[data-clock-style="ember"] .flip-card.sub-card,
+    body[data-clock-style="nightstand"] .flip-card.sub-card {
+      width: 46%; height: 100%; border-radius: 0; border: 0;
+      background: transparent; box-shadow: none;
+    }
+    body[data-clock-style="fliqlo"] .flip-pair.sub-pair > .flip-card + .flip-card,
+    body[data-clock-style="flip"] .flip-pair.sub-pair > .flip-card + .flip-card,
+    body[data-clock-style="ember"] .flip-pair.sub-pair > .flip-card + .flip-card,
+    body[data-clock-style="nightstand"] .flip-pair.sub-pair > .flip-card + .flip-card { margin-left: -3px; }
+    body[data-clock-style="fliqlo"] .clock-sub-colon,
+    body[data-clock-style="flip"] .clock-sub-colon,
+    body[data-clock-style="ember"] .clock-sub-colon,
+    body[data-clock-style="nightstand"] .clock-sub-colon { display: none; }
 
-    /* Option 2: StandBy Bold (plus legacy 'minimal' alias) */
+    /* Fliqlo "Minimal (Hide Flaps)" Toggle */
+    body[data-flaps="off"] .flip-pair,
+    body[data-flaps="off"] .flip-card,
+    body[data-flaps="off"] .ms-readout-card {
+      background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+    }
+    body[data-flaps="off"] .flip-pair::after,
+    body[data-flaps="off"] .flip-card::before,
+    body[data-flaps="off"] .flip-card::after,
+    body[data-flaps="off"] .flip-slit,
+    body[data-flaps="off"] .clock-sun-sheen { display: none !important; }
+    body[data-flaps="off"] .flip-upper-static,
+    body[data-flaps="off"] .flip-lower-static,
+    body[data-flaps="off"] .flip-leaf-upper,
+    body[data-flaps="off"] .flip-leaf-lower { background: transparent !important; }
+
+    /* 24-Hour Mode: hide AM/PM badge cleanly */
+    body[data-clock-format="24h"] .ampm-badge,
+    body[data-clock-format="24h"] .cs-ampm,
+    body[data-clock-format="24h"] .polar-ampm,
+    body[data-clock-format="24h"] .d7-ampm { display: none !important; }
+
+    /* Face 2: ClockSaver (Geometric Bold Numerals + Ambient Aura + Vertical Roll) */
+    #clocksaver-wrap {
+      display: none; position: relative; flex-direction: column; align-items: center; justify-content: center;
+      padding: 18px 34px;
+    }
+    body[data-clock-style="clocksaver"] #clocksaver-wrap { display: flex; }
+    #clocksaver-aura {
+      position: absolute; top: 50%; left: 50%;
+      width: 580px; height: 340px; margin-left: -290px; margin-top: -170px;
+      border-radius: 50%; pointer-events: none; z-index: 0;
+      background: radial-gradient(ellipse at 50% 50%, rgba(var(--tod-accent-rgb), 0.22) 0%, rgba(var(--accent-rgb), 0.10) 45%, transparent 74%);
+      animation: csAuraDrift 16s ease-in-out infinite alternate;
+    }
+    @keyframes csAuraDrift {
+      0%   { transform: translate3d(-18px, -8px, 0) scale(0.96); opacity: 0.78; }
+      100% { transform: translate3d(18px, 8px, 0) scale(1.06); opacity: 1; }
+    }
+    .cs-main-row { position: relative; z-index: 1; display: flex; align-items: baseline; justify-content: center; }
+    .cs-digits-row { display: flex; align-items: center; justify-content: center; }
+    .cs-digit-slot {
+      position: relative; overflow: hidden;
+      width: var(--cs-digit-w, 124px); height: var(--cs-digit-h, 214px);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Inter', sans-serif; font-weight: 700;
+      font-size: var(--cs-font-size, 206px); line-height: 1;
+      letter-spacing: -0.035em; color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+    }
+    .cs-digit-slot.cs-sec-slot {
+      width: var(--cs-sec-w, 56px); height: var(--cs-sec-h, 96px);
+      font-size: var(--cs-sec-font, 88px); color: var(--ink-secondary);
+    }
+    .cs-digit-char { display: block; will-change: transform, opacity; }
+    .cs-digit-char.rolling-in { animation: csRollIn 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .cs-digit-old {
+      position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none; animation: csRollOut 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes csRollIn  { from { transform: translate3d(0, 22%, 0); opacity: 0; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
+    @keyframes csRollOut { from { transform: translate3d(0, 0, 0); opacity: 1; } to { transform: translate3d(0, -22%, 0); opacity: 0; } }
+    .cs-colon {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      margin: 0 var(--clock-colon-gap, 18px);
+    }
+    .cs-colon span {
+      width: var(--clock-colon-dot, 19px); height: var(--clock-colon-dot, 19px);
+      border-radius: 50%; background: var(--ink-primary);
+      animation: colonCalmPulse 2s ease-in-out infinite;
+    }
+    .cs-colon span + span { margin-top: var(--clock-colon-sep, 48px); }
+    .cs-sec-group { display: none; align-items: center; margin-left: 14px; }
+    body[data-clock-precision="hms"] .cs-sec-group,
+    body[data-clock-precision="hmsms"] .cs-sec-group { display: flex; }
+    .cs-ampm {
+      margin-left: 12px; font-size: 16px; font-weight: 600; letter-spacing: 0.16em;
+      color: var(--tod-accent); align-self: flex-start; margin-top: 22px;
+    }
+    .cs-signature-line {
+      position: relative; z-index: 1; margin-top: 14px;
+      font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--ink-secondary); opacity: 0.85; text-align: center;
+      max-width: 560px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Face 3: PolarClock 3 (6 Concentric Sculpted SVG Rings + Instant Glance Readout) */
+    #polar-clock-wrap {
+      display: none; align-items: center; justify-content: center;
+    }
+    body[data-clock-style="polarclock"] #polar-clock-wrap { display: flex; }
+    .polar-svg-box {
+      width: var(--polar-size, 360px); height: var(--polar-size, 360px);
+      flex-shrink: 0; transition: width 0.45s var(--ease-out), height 0.45s var(--ease-out);
+    }
+    #polar-clock-svg { width: 100%; height: 100%; display: block; }
+    .polar-track { fill: none; stroke: rgba(255, 255, 255, 0.06); stroke-width: 14; stroke-linecap: round; }
+    body[data-theme="daylight-paper"] .polar-track { stroke: rgba(16, 15, 15, 0.08); }
+    .polar-arc { fill: none; stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+    .polar-readout {
+      display: flex; flex-direction: column; justify-content: center;
+      margin-left: 28px; padding-left: 24px; border-left: 1px solid var(--hairline-strong);
+    }
+    .polar-time-row { display: flex; align-items: baseline; }
+    .polar-time-val {
+      font-family: 'Barlow Condensed', 'Inter', sans-serif; font-weight: 600;
+      font-size: var(--polar-time-font, 76px); line-height: 0.94;
+      letter-spacing: -0.02em; color: var(--ink-primary); font-variant-numeric: tabular-nums;
+    }
+    .polar-sec-val {
+      display: none; margin-left: 6px; font-family: 'JetBrains Mono', monospace;
+      font-size: 24px; font-weight: 500; color: var(--tod-accent); font-variant-numeric: tabular-nums;
+    }
+    body[data-clock-precision="hms"] .polar-sec-val,
+    body[data-clock-precision="hmsms"] .polar-sec-val { display: inline-block; }
+    .polar-ampm {
+      margin-left: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: var(--ink-secondary);
+    }
+    .polar-date-val {
+      margin-top: 8px; font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase;
+      color: var(--ink-secondary);
+    }
+    .polar-ring-legend {
+      margin-top: 10px; font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--ink-whisper);
+    }
+
+    /* Face 4: Word Clock (11x10 QLOCKTWO Matrix + 4 Corner Minute Dots) */
+    #word-clock-wrap {
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+    }
+    body[data-clock-style="wordclock"] #word-clock-wrap { display: flex; }
+    .wc-bezel {
+      position: relative;
+      width: var(--word-w, 440px); height: var(--word-h, 360px);
+      padding: 26px 30px; border-radius: 14px;
+      background: linear-gradient(180deg, var(--flap-top-a) 0%, var(--flap-bot-b) 100%);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: inset 0 1px 0 var(--highlight-top), 0 14px 32px rgba(0, 0, 0, 0.42);
+      display: flex; align-items: center; justify-content: center;
+      transition: width 0.45s var(--ease-out), height 0.45s var(--ease-out);
+    }
+    .wc-corner-dot {
+      position: absolute; width: 6px; height: 6px; border-radius: 50%;
+      background: var(--ink-primary); opacity: 0.13;
+      transition: opacity 0.42s ease, background-color 0.42s ease;
+    }
+    .wc-corner-dot.tl { top: 12px; left: 12px; }
+    .wc-corner-dot.tr { top: 12px; right: 12px; }
+    .wc-corner-dot.bl { bottom: 12px; left: 12px; }
+    .wc-corner-dot.br { bottom: 12px; right: 12px; }
+    .wc-corner-dot.lit { opacity: 1; background: var(--tod-accent); }
+    .wc-grid {
+      width: 100%; height: 100%;
+      display: grid; grid-template-columns: repeat(11, 1fr); grid-template-rows: repeat(10, 1fr);
+      align-items: center; justify-items: center;
+    }
+    .wc-letter {
+      font-family: 'JetBrains Mono', 'Inter', monospace;
+      font-size: var(--word-font, 20px); font-weight: 600; line-height: 1;
+      color: var(--ink-primary); opacity: 0.13;
+      transition: opacity 0.42s ease, color 0.42s ease;
+      user-select: none; -webkit-user-select: none;
+    }
+    .wc-letter.lit { opacity: 1; color: var(--ink-primary); }
+    .wc-sub-caption {
+      margin-top: 10px; font-size: 12.5px; letter-spacing: 0.16em; text-transform: uppercase;
+      color: var(--ink-secondary); opacity: 0.85;
+    }
+
+    /* Face 5: Digital Clock-7 (Inline 7-Segment SVG + Ghost 8 + Date/Day/Year Telemetry) */
+    #digital7-wrap {
+      display: none; flex-direction: column; align-items: stretch; justify-content: center;
+      --d7-ink: var(--ink-primary);
+    }
+    body[data-clock-style="digital7"] #digital7-wrap { display: flex; }
+    body[data-d7-color="emerald"] #digital7-wrap { --d7-ink: #6FE3A1; }
+    body[data-d7-color="amber"]   #digital7-wrap { --d7-ink: #E5A94C; }
+    body[data-d7-color="red"]     #digital7-wrap { --d7-ink: #C24338; }
+    .d7-main-row { display: flex; align-items: flex-end; justify-content: center; }
+    .d7-pair { display: flex; align-items: center; }
+    .d7-pair > * + * { margin-left: 10px; }
+    .d7-svg-digit {
+      width: var(--d7-digit-w, 86px); height: var(--d7-digit-h, 152px);
+      display: block; flex-shrink: 0;
+    }
+    .d7-svg-digit.d7-sec { width: var(--d7-sec-w, 42px); height: var(--d7-sec-h, 74px); }
+    .d7-ghost { fill: var(--d7-ink); opacity: 0.065; }
+    .d7-seg { fill: var(--d7-ink); opacity: 0; transition: opacity 0.14s linear; }
+    .d7-seg.on { opacity: 1; }
+    .d7-colon {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      align-self: center; margin: 0 var(--clock-colon-gap, 18px);
+    }
+    .d7-colon span {
+      width: var(--clock-colon-dot, 18px); height: var(--clock-colon-dot, 18px);
+      border-radius: 3px; background: var(--d7-ink);
+      animation: colonCalmPulse 2s ease-in-out infinite;
+    }
+    .d7-colon span + span { margin-top: var(--clock-colon-sep, 46px); }
+    .d7-right-col {
+      display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+      margin-left: 16px; height: var(--d7-digit-h, 152px);
+    }
+    .d7-ampm {
+      font-size: 15px; font-weight: 600; letter-spacing: 0.16em;
+      color: var(--d7-ink); opacity: 0.88; padding-top: 4px;
+    }
+    .d7-sec-row { display: flex; align-items: flex-end; }
+    .d7-sec-row.hidden-sec { display: none; }
+    .d7-sec-colon {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      align-self: center; margin-right: 8px;
+    }
+    .d7-sec-colon span { width: 7px; height: 7px; border-radius: 2px; background: var(--d7-ink); opacity: 0.72; }
+    .d7-sec-colon span + span { margin-top: 14px; }
+    .d7-date-strip {
+      margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--hairline-strong);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 16px; font-weight: 500; letter-spacing: 0.20em; text-transform: uppercase;
+      color: var(--d7-ink); opacity: 0.86;
+    }
+
+    /* 1.5s Face Name & Quick Toggle Pill */
+    #clock-face-pill {
+      position: absolute; left: 50%; bottom: 108px; transform: translate3d(-50%, 8px, 0);
+      padding: 6px 14px; border-radius: var(--radius-pill);
+      background: var(--surface-card); border: 1px solid var(--hairline-strong);
+      font-size: 11.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-primary);
+      opacity: 0; pointer-events: none; z-index: 14;
+      transition: opacity 0.24s ease, transform 0.24s var(--ease-out);
+    }
+    #clock-face-pill.show { opacity: 0.94; transform: translate3d(-50%, 0, 0); }
+
+    /* Legacy StandBy Bold / Minimal / Leica / Editorial Aliases */
     body[data-clock-style="standby"] .flip-card,
     body[data-clock-style="standby"] .ms-readout-card,
     body[data-clock-style="minimal"] .flip-card,
@@ -715,6 +1026,7 @@
     body[data-clock-style="editorial"] .flip-half span { height: var(--clock-sub-h, 150px) !important; }
     body[data-clock-style="editorial"] #pair-min .flip-half { color: var(--tod-accent); opacity: 0.88; }
 
+    body[data-clock-style="ember"],
     body[data-clock-style="nightstand"] {
       --bg-base: #060404 !important; --bg-vignette-center: #0A0605 !important; --bg-vignette-edge: #030202 !important;
       --flap-top-a: #120B0A !important; --flap-top-b: #0D0807 !important; --flap-bot-a: #0F0908 !important; --flap-bot-b: #0A0605 !important;
@@ -725,17 +1037,21 @@
       --accent: #C24338 !important; --accent-rgb: 194, 67, 56 !important;
       --tod-glow: transparent !important;
     }
-    body[data-clock-style="nightstand"] .flip-pair:not(.sub-pair),
+    body[data-clock-style="ember"] .flip-pair,
+    body[data-clock-style="nightstand"] .flip-pair,
+    body[data-clock-style="ember"] .flip-card,
     body[data-clock-style="nightstand"] .flip-card,
+    body[data-clock-style="ember"] .flip-half,
     body[data-clock-style="nightstand"] .flip-half { text-shadow: none !important; box-shadow: none !important; }
 
     /* Razor-Sharp Inline SVG Solar Horizon (Replaces stretched 320x200 canvas line) */
     #solar-horizon-svg {
       position: absolute; left: 50%; bottom: 76px; width: 520px; max-width: 68vw; height: 24px;
-      margin-left: -260px; pointer-events: none; z-index: 4; opacity: 0.92;
+      margin-left: -260px; pointer-events: none; z-index: 4; opacity: calc(0.92 * var(--clock-dim-opacity, 1));
       transition: opacity 0.6s ease;
     }
     @media (max-width: 780px) { #solar-horizon-svg { margin-left: -34vw; } }
+    body[data-clock-style="ember"] #solar-horizon-svg,
     body[data-clock-style="nightstand"] #solar-horizon-svg,
     body[data-clock-style="analog"] #solar-horizon-svg,
     body[data-clock-style="solar"] #solar-horizon-svg,
@@ -869,14 +1185,15 @@
 
     .flip-slit { position: absolute; top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--flap-slit); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04); z-index: 7; pointer-events: none; }
     .ampm-badge { position: absolute; top: 14px; left: 16px; z-index: 12; font-size: 13px; font-weight: 600; letter-spacing: 0.16em; color: var(--ink-secondary); opacity: 0.85; pointer-events: none; }
-    .clock-colon { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 4px; }
+    .clock-colon { display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 var(--clock-colon-gap, 18px); }
+    .clock-digits-row > .clock-colon + * { margin-left: 0; }
     .clock-colon span + span { margin-top: var(--clock-colon-sep, 54px); }
     .clock-colon span {
-      width: var(--clock-colon-dot, 18px); height: var(--clock-colon-dot, 18px); border-radius: 4px;
-      background: var(--ink-primary); opacity: 0.78;
+      width: var(--clock-colon-dot, 19px); height: var(--clock-colon-dot, 19px); border-radius: 4px;
+      background: var(--ink-primary); opacity: 0.84;
       animation: colonCalmPulse 2s ease-in-out infinite;
     }
-    @keyframes colonCalmPulse { 0%, 100% { opacity: 0.86; } 50% { opacity: 0.48; } }
+    @keyframes colonCalmPulse { 0%, 100% { opacity: 0.88; } 50% { opacity: 0.52; } }
 
     /* =========================================================================
        4. BOTTOM WHISPER RAIL (18% HEIGHT, AUTO-HIDING WHEN EMPTY)
@@ -1684,7 +2001,7 @@
         </div>
       </header>
 
-      <section class="clock-stage" id="clock-stage" aria-label="Tap to wake Apollo">
+      <section class="clock-stage" id="clock-stage" aria-label="Tap clock for seconds or swipe to change face">
         <div id="solar-chrono-wrap" aria-hidden="true">
           <svg viewBox="0 0 220 220" style="width:100%;height:100%;">
             <circle cx="110" cy="110" r="102" fill="none" stroke="var(--hairline-strong)" stroke-width="1"/>
@@ -1697,6 +2014,8 @@
             <circle cx="110" cy="110" r="4" fill="#DA5928"/>
           </svg>
         </div>
+
+        <!-- Face 1 (Fliqlo) & Face 6 (Ember) -->
         <div class="clock-digits-row">
           <div class="flip-pair" id="pair-hour">
             <span class="ampm-badge mono" id="ampm-badge">PM</span>
@@ -1723,7 +2042,106 @@
             </div>
           </div>
         </div>
+
+        <!-- Face 2: ClockSaver -->
+        <div id="clocksaver-wrap">
+          <div id="clocksaver-aura" aria-hidden="true"></div>
+          <div class="cs-main-row">
+            <div class="cs-digits-row">
+              <div class="cs-digit-slot" id="cs-h1"><span class="cs-digit-char">0</span></div>
+              <div class="cs-digit-slot" id="cs-h2"><span class="cs-digit-char">7</span></div>
+              <div class="cs-colon" aria-hidden="true"><span></span><span></span></div>
+              <div class="cs-digit-slot" id="cs-m1"><span class="cs-digit-char">2</span></div>
+              <div class="cs-digit-slot" id="cs-m2"><span class="cs-digit-char">5</span></div>
+              <div class="cs-sec-group">
+                <div class="cs-digit-slot cs-sec-slot" id="cs-s1"><span class="cs-digit-char">0</span></div>
+                <div class="cs-digit-slot cs-sec-slot" id="cs-s2"><span class="cs-digit-char">0</span></div>
+              </div>
+            </div>
+            <span class="cs-ampm mono" id="cs-ampm">PM</span>
+          </div>
+          <div class="cs-signature-line mono" id="clocksaver-sig">CALM DESK STANDBY</div>
+        </div>
+
+        <!-- Face 3: PolarClock 3 -->
+        <div id="polar-clock-wrap">
+          <div class="polar-svg-box">
+            <svg id="polar-clock-svg" viewBox="0 0 380 380" aria-hidden="true">
+              <defs>
+                <linearGradient id="polar-g-sec" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="var(--accent)"/><stop offset="100%" stop-color="var(--tod-accent)"/></linearGradient>
+                <linearGradient id="polar-g-min" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#E5A94C"/><stop offset="100%" stop-color="#C6974F"/></linearGradient>
+                <linearGradient id="polar-g-hr"  x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#D97852"/><stop offset="100%" stop-color="#B85D3B"/></linearGradient>
+                <linearGradient id="polar-g-dow" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#76B48F"/><stop offset="100%" stop-color="#588E6E"/></linearGradient>
+                <linearGradient id="polar-g-dom" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6A9FB5"/><stop offset="100%" stop-color="#4D7E94"/></linearGradient>
+                <linearGradient id="polar-g-mon" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#C9B79C"/><stop offset="100%" stop-color="#9B8B73"/></linearGradient>
+              </defs>
+              <g transform="rotate(-90 190 190)">
+                <circle class="polar-track" cx="190" cy="190" r="168"/>
+                <circle class="polar-track" cx="190" cy="190" r="144"/>
+                <circle class="polar-track" cx="190" cy="190" r="120"/>
+                <circle class="polar-track" cx="190" cy="190" r="96"/>
+                <circle class="polar-track" cx="190" cy="190" r="72"/>
+                <circle class="polar-track" cx="190" cy="190" r="48"/>
+                <circle class="polar-arc" id="polar-sec" cx="190" cy="190" r="168" stroke="url(#polar-g-sec)"/>
+                <circle class="polar-arc" id="polar-min" cx="190" cy="190" r="144" stroke="url(#polar-g-min)"/>
+                <circle class="polar-arc" id="polar-hr"  cx="190" cy="190" r="120" stroke="url(#polar-g-hr)"/>
+                <circle class="polar-arc" id="polar-dow" cx="190" cy="190" r="96"  stroke="url(#polar-g-dow)"/>
+                <circle class="polar-arc" id="polar-dom" cx="190" cy="190" r="72"  stroke="url(#polar-g-dom)"/>
+                <circle class="polar-arc" id="polar-mon" cx="190" cy="190" r="48"  stroke="url(#polar-g-mon)"/>
+              </g>
+            </svg>
+          </div>
+          <div class="polar-readout" id="polar-readout">
+            <div class="polar-time-row">
+              <span class="polar-time-val tabular" id="polar-time-val">07:25</span>
+              <span class="polar-sec-val tabular" id="polar-sec-val">:00</span>
+              <span class="polar-ampm mono" id="polar-ampm">PM</span>
+            </div>
+            <div class="polar-date-val mono" id="polar-date-val">MON 14 DEC</div>
+            <div class="polar-ring-legend mono">SEC · MIN · HR · WK · DAY · MO</div>
+          </div>
+        </div>
+
+        <!-- Face 4: Word Clock (11x10 Matrix + 4 Corner Dots) -->
+        <div id="word-clock-wrap">
+          <div class="wc-bezel">
+            <span class="wc-corner-dot tl" id="wc-dot-1" aria-hidden="true"></span>
+            <span class="wc-corner-dot tr" id="wc-dot-2" aria-hidden="true"></span>
+            <span class="wc-corner-dot br" id="wc-dot-3" aria-hidden="true"></span>
+            <span class="wc-corner-dot bl" id="wc-dot-4" aria-hidden="true"></span>
+            <div class="wc-grid" id="wc-grid" aria-hidden="true"></div>
+          </div>
+          <div class="wc-sub-caption mono" id="wc-sub-caption">07:25 PM · MON 14 DEC</div>
+        </div>
+
+        <!-- Face 5: Digital Clock-7 -->
+        <div id="digital7-wrap">
+          <div class="d7-main-row">
+            <div class="d7-pair">
+              <svg class="d7-svg-digit" id="d7-h1" viewBox="0 0 54 96" aria-hidden="true"></svg>
+              <svg class="d7-svg-digit" id="d7-h2" viewBox="0 0 54 96" aria-hidden="true"></svg>
+            </div>
+            <div class="d7-colon" aria-hidden="true"><span></span><span></span></div>
+            <div class="d7-pair">
+              <svg class="d7-svg-digit" id="d7-m1" viewBox="0 0 54 96" aria-hidden="true"></svg>
+              <svg class="d7-svg-digit" id="d7-m2" viewBox="0 0 54 96" aria-hidden="true"></svg>
+            </div>
+            <div class="d7-right-col">
+              <span class="d7-ampm mono" id="d7-ampm">PM</span>
+              <div class="d7-sec-row" id="d7-sec-row">
+                <div class="d7-sec-colon" aria-hidden="true"><span></span><span></span></div>
+                <div class="d7-pair">
+                  <svg class="d7-svg-digit d7-sec" id="d7-s1" viewBox="0 0 54 96" aria-hidden="true"></svg>
+                  <svg class="d7-svg-digit d7-sec" id="d7-s2" viewBox="0 0 54 96" aria-hidden="true"></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="d7-date-strip mono" id="d7-date-strip">MONDAY · 14 DECEMBER 2026</div>
+        </div>
       </section>
+
+      <div id="clock-face-pill" class="mono" aria-hidden="true">FLIQLO</div>
 
       <svg id="solar-horizon-svg" viewBox="0 0 640 24" aria-hidden="true"></svg>
 
@@ -2014,14 +2432,48 @@
     </div>
 
     <div class="diag-section">
-      <div class="diag-label mono">Clock Personality</div>
+      <div class="diag-label mono">Always-On Clock Face</div>
       <div class="diag-grid" id="diag-clock-style-grid">
-        <button class="diag-chip" data-clock-style="flip" type="button">Fliqlo Studio</button>
-        <button class="diag-chip" data-clock-style="standby" type="button">StandBy Bold</button>
-        <button class="diag-chip" data-clock-style="analog" type="button">Braun Analog</button>
-        <button class="diag-chip" data-clock-style="leica" type="button">Leica Frame</button>
-        <button class="diag-chip" data-clock-style="editorial" type="button">Editorial Stack</button>
-        <button class="diag-chip" data-clock-style="nightstand" type="button">Nightstand Ember</button>
+        <button class="diag-chip" data-clock-style="fliqlo" type="button">Fliqlo</button>
+        <button class="diag-chip" data-clock-style="clocksaver" type="button">ClockSaver</button>
+        <button class="diag-chip" data-clock-style="polarclock" type="button">PolarClock 3</button>
+        <button class="diag-chip" data-clock-style="wordclock" type="button">Word Clock</button>
+        <button class="diag-chip" data-clock-style="digital7" type="button">Digital-7</button>
+        <button class="diag-chip" data-clock-style="ember" type="button">Ember</button>
+      </div>
+    </div>
+
+    <div class="diag-section">
+      <div class="diag-label mono">Clock Size &amp; Format Controls</div>
+      <div class="diag-grid" id="diag-clock-size-grid">
+        <button class="diag-chip" data-clock-size="compact" type="button">Compact (82%)</button>
+        <button class="diag-chip" data-clock-size="balanced" type="button">Balanced (100%)</button>
+        <button class="diag-chip" data-clock-size="large" type="button">Large (115%)</button>
+      </div>
+      <div class="diag-grid" id="diag-clock-opts-grid" style="margin-top:8px;">
+        <button class="diag-chip" data-clock-format="12h" type="button">12H</button>
+        <button class="diag-chip" data-clock-format="24h" type="button">24H</button>
+        <button class="diag-chip" id="btn-ctrl-seconds" type="button">Seconds: Off</button>
+        <button class="diag-chip" id="btn-ctrl-flaps" type="button">Flaps: Tiles On</button>
+      </div>
+    </div>
+
+    <div class="diag-section">
+      <div class="diag-label mono">Display Dimmer &amp; Face Options</div>
+      <div class="diag-grid" id="diag-clock-dim-grid">
+        <button class="diag-chip" data-clock-dim="100" type="button">100%</button>
+        <button class="diag-chip" data-clock-dim="75" type="button">75%</button>
+        <button class="diag-chip" data-clock-dim="45" type="button">45%</button>
+        <button class="diag-chip" data-clock-dim="20" type="button">20%</button>
+        <button class="diag-chip" data-clock-dim="auto" type="button">Auto Night</button>
+      </div>
+      <div class="diag-grid" id="diag-clock-face-opts-grid" style="margin-top:8px;">
+        <button class="diag-chip" data-polar-color="harmony" type="button">Polar: Harmony</button>
+        <button class="diag-chip" data-polar-color="spectrum" type="button">Polar: Spectrum</button>
+        <button class="diag-chip" data-d7-color="theme" type="button">LCD: Theme</button>
+        <button class="diag-chip" data-d7-color="emerald" type="button">LCD: Emerald</button>
+        <button class="diag-chip" data-d7-color="amber" type="button">LCD: Amber</button>
+        <button class="diag-chip" data-d7-color="red" type="button">LCD: Red</button>
       </div>
     </div>
 
@@ -2183,6 +2635,12 @@
       APOLLO_SESSIONS: 'apollo_sessions_v1',
       AUTO_LEARN: 'apollo_auto_learn_v1',
       CLOCK_STYLE: 'apollo_clock_style_v1',
+      CLOCK_SIZE: 'apollo_clock_size_v1',
+      CLOCK_FORMAT: 'apollo_clock_format_v1',
+      CLOCK_DIMMER: 'apollo_clock_dimmer_v1',
+      CLOCK_FLAPS: 'apollo_clock_flaps_v1',
+      POLAR_COLOR: 'apollo_polar_color_v1',
+      DIGITAL7_COLOR: 'apollo_digital7_color_v1',
       THEME_PACK: 'apollo_theme_pack_v1',
       DAYLIGHT_PAPER_AUTO: 'apollo_daylight_paper_auto_v1',
       THINKING_STYLE: 'apollo_thinking_style_v1'
@@ -7431,33 +7889,45 @@
             recurrence: localRec.recurrence,
             details: localRec.location
           };
-          const res = useGw
-            ? await fetchWithTimeout(`${cfg.gatewayUrl}/api/calendar`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...(cfg.gatewayToken ? { 'X-Apollo-Token': cfg.gatewayToken } : {}) },
-                body: JSON.stringify(payload)
-              }, 11000)
-            : await fetchWithTimeout(url, {
+          const postViaGateway = async () => fetchWithTimeout(`${cfg.gatewayUrl}/api/calendar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(cfg.gatewayToken ? { 'X-Apollo-Token': cfg.gatewayToken } : {}) },
+            body: JSON.stringify(payload)
+          }, 11000);
+          let res = null;
+          if (useGw) {
+            res = await postViaGateway();
+          } else {
+            try {
+              res = await fetchWithTimeout(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 redirect: 'follow',
                 body: JSON.stringify(payload)
               }, 11000);
+            } catch (directErr) {
+              if (hasGatewayCal()) res = await postViaGateway();
+              else throw directErr;
+            }
+          }
           const txt = await res.text();
           let ok = false;
           let errMsg = '';
+          let createdId = '';
           try {
             const j = JSON.parse((txt || '').trim());
             ok = Boolean(j && (j.ok || j.success || j.created || j.id || j.status === 'ok'));
+            if (j && j.id) createdId = String(j.id);
             if (!ok && j && j.error) errMsg = String(j.error);
           } catch (_) {
             if (/<html/i.test(txt || '')) errMsg = 'Apps Script needs doPost() write handler deployed as Anyone';
           }
           if (ok) {
             localRec.synced = true;
+            if (createdId) localRec.id = createdId;
             saveLocalEvents();
             fetchFeed(true);
-            return { savedLocally: true, syncedToGoogle: true, queuedForSync: false, error: '' };
+            return { savedLocally: true, syncedToGoogle: true, queuedForSync: false, error: '', id: createdId };
           }
           if (/unauthorized|secret/i.test(errMsg)) {
             return { savedLocally: true, syncedToGoogle: false, queuedForSync: false, error: errMsg };
@@ -7559,21 +8029,139 @@
     })();
 
     /* =========================================================================
-       MODULE 5: 3D MECHANICAL SPLIT-FLAP CLOCK + ANTI-RETENTION DRIFT
+       MODULE 5: 5-FACE ALWAYS-ON CLOCK SUITE + CONTROLS + ANTI-RETENTION DRIFT
        ========================================================================= */
     const FlipClockRenderer = (() => {
       const ids = ['digit-h1', 'digit-h2', 'digit-m1', 'digit-m2', 'digit-s1', 'digit-s2'];
       const prevVals = ['', '', '', '', '', ''];
+      const csIds = ['cs-h1', 'cs-h2', 'cs-m1', 'cs-m2', 'cs-s1', 'cs-s2'];
+      const csPrevVals = ['', '', '', '', '', ''];
+      const SWIPE_FACES = ['fliqlo', 'clocksaver', 'polarclock', 'wordclock', 'digital7'];
+      const FACE_LABELS = {
+        fliqlo: 'Fliqlo',
+        clocksaver: 'ClockSaver',
+        polarclock: 'PolarClock 3',
+        wordclock: 'Word Clock',
+        digital7: 'Digital Clock-7',
+        ember: 'Nightstand Ember',
+        analog: 'Braun Analog',
+        leica: 'Leica Frame',
+        editorial: 'Editorial Stack'
+      };
+
+      function normalizeStyle(raw) {
+        const s = String(raw || '').trim().toLowerCase();
+        if (s === 'flip') return 'fliqlo';
+        if (s === 'standby' || s === 'minimal') return 'clocksaver';
+        if (s === 'solar') return 'polarclock';
+        if (s === 'nightstand') return 'ember';
+        if (['fliqlo', 'clocksaver', 'polarclock', 'wordclock', 'digital7', 'ember', 'analog', 'leica', 'editorial'].includes(s)) return s;
+        return 'fliqlo';
+      }
+
       let precisionMode = localStorage.getItem('apollo_clock_precision') || 'hm'; // 'hm' | 'hms' | 'hmsms'
-      let clockStyle = localStorage.getItem(LS.CLOCK_STYLE) || 'flip'; // 'flip' | 'minimal' | 'solar' | 'nightstand'
+      let clockStyle = normalizeStyle(localStorage.getItem(LS.CLOCK_STYLE) || 'fliqlo');
+      let clockSizePreset = localStorage.getItem(LS.CLOCK_SIZE) || 'balanced'; // 'compact' | 'balanced' | 'large'
+      let clockFormat = localStorage.getItem(LS.CLOCK_FORMAT) === '24h' ? '24h' : '12h';
+      let clockDimmer = localStorage.getItem(LS.CLOCK_DIMMER) || '100'; // '100' | '75' | '45' | '20' | 'auto'
+      let clockFlaps = localStorage.getItem(LS.CLOCK_FLAPS) === 'off' ? 'off' : 'on';
+      let polarColor = localStorage.getItem(LS.POLAR_COLOR) === 'spectrum' ? 'spectrum' : 'harmony';
+      let digital7Color = localStorage.getItem(LS.DIGITAL7_COLOR) || 'theme'; // 'theme' | 'emerald' | 'amber' | 'red'
+      let d7HideSec = false;
       let msRafId = null;
       let lastDateStr = '';
       let lastAmPm = '';
+      let facePillTimer = null;
       const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+      const SHORT_DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
       const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+      const SHORT_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+      const WC_ROWS = [
+        'ITLISASAMPM',
+        'ACQUARTERDC',
+        'TWENTYFIVEX',
+        'HALFSTENFTO',
+        'PASTERUNINE',
+        'ONESIXTHREE',
+        'FOURFIVETWO',
+        'EIGHTELEVEN',
+        'SEVENTWELVE',
+        'TENSEOCLOCK'
+      ];
+      let wcCells = [];
+      let lastWcKey = '';
+
+      const SEG_PATHS = {
+        a: '10,4 44,4 38,12 16,12',
+        b: '45,6 49,10 49,44 45,47 41,43 41,13',
+        c: '45,49 49,52 49,86 45,90 41,83 41,53',
+        d: '10,92 44,92 38,84 16,84',
+        e: '9,49 13,53 13,83 9,90 5,86 5,52',
+        f: '9,6 13,13 13,43 9,47 5,44 5,10',
+        g: '11,48 15,44 39,44 43,48 39,52 15,52'
+      };
+      const SEG_MAP = {
+        '0': ['a', 'b', 'c', 'd', 'e', 'f'],
+        '1': ['b', 'c'],
+        '2': ['a', 'b', 'd', 'e', 'g'],
+        '3': ['a', 'b', 'c', 'd', 'g'],
+        '4': ['b', 'c', 'f', 'g'],
+        '5': ['a', 'c', 'd', 'f', 'g'],
+        '6': ['a', 'c', 'd', 'e', 'f', 'g'],
+        '7': ['a', 'b', 'c'],
+        '8': ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+        '9': ['a', 'b', 'c', 'd', 'f', 'g']
+      };
+      const d7Prev = {};
+
+      function showFacePill(text) {
+        const pill = $('clock-face-pill');
+        if (!pill) return;
+        pill.textContent = String(text || '').toUpperCase();
+        pill.classList.add('show');
+        clearTimeout(facePillTimer);
+        facePillTimer = setTimeout(() => pill.classList.remove('show'), 1500);
+      }
+
+      function initWordClockDOM() {
+        const grid = $('wc-grid');
+        if (!grid || wcCells.length) return;
+        let html = '';
+        for (let r = 0; r < WC_ROWS.length; r++) {
+          for (let c = 0; c < WC_ROWS[r].length; c++) {
+            html += `<span class="wc-letter" data-wc-r="${r}" data-wc-c="${c}">${WC_ROWS[r][c]}</span>`;
+          }
+        }
+        grid.innerHTML = html;
+        wcCells = Array.from(grid.querySelectorAll('.wc-letter'));
+      }
+
+      function init7SegDOM() {
+        const segKeys = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+        const ghostMarkup = segKeys.map((k) => `<polygon class="d7-ghost" points="${SEG_PATHS[k]}"/>`).join('');
+        const activeMarkup = segKeys.map((k) => `<polygon class="d7-seg" data-seg="${k}" points="${SEG_PATHS[k]}"/>`).join('');
+        ['d7-h1', 'd7-h2', 'd7-m1', 'd7-m2', 'd7-s1', 'd7-s2'].forEach((id) => {
+          const svg = $(id);
+          if (!svg) return;
+          svg.innerHTML = `<g>${ghostMarkup}</g><g>${activeMarkup}</g>`;
+        });
+      }
+
+      function set7SegDigit(id, ch) {
+        if (d7Prev[id] === ch) return;
+        d7Prev[id] = ch;
+        const svg = $(id);
+        if (!svg) return;
+        const onSet = new Set(SEG_MAP[ch] || []);
+        svg.querySelectorAll('.d7-seg').forEach((poly) => {
+          poly.classList.toggle('on', onSet.has(poly.getAttribute('data-seg')));
+        });
+      }
 
       function buildCardDOM(id) {
         const el = $(id);
+        if (!el) return;
         const badge = el.querySelector('.ampm-badge');
         el.innerHTML = `
           <div class="flip-half flip-upper-static"><span>0</span></div>
@@ -7589,6 +8177,7 @@
       function setDigit(idx, nextChar, animate) {
         if (prevVals[idx] === nextChar) return;
         const card = $(ids[idx]);
+        if (!card) return;
         const oldChar = prevVals[idx] || nextChar;
         prevVals[idx] = nextChar;
 
@@ -7622,16 +8211,198 @@
         }, 590);
       }
 
+      function setClockSaverDigit(idx, nextChar, animate) {
+        if (csPrevVals[idx] === nextChar) return;
+        const slot = $(csIds[idx]);
+        if (!slot) return;
+        const oldChar = csPrevVals[idx] || nextChar;
+        csPrevVals[idx] = nextChar;
+        const curSpan = slot.querySelector('.cs-digit-char');
+        if (!curSpan) return;
+        if (!animate) {
+          curSpan.textContent = nextChar;
+          curSpan.classList.remove('rolling-in');
+          return;
+        }
+        const staleOld = slot.querySelector('.cs-digit-old');
+        if (staleOld) staleOld.remove();
+        const oldGhost = document.createElement('span');
+        oldGhost.className = 'cs-digit-old';
+        oldGhost.textContent = oldChar;
+        slot.appendChild(oldGhost);
+        curSpan.textContent = nextChar;
+        curSpan.classList.remove('rolling-in');
+        void curSpan.offsetWidth;
+        curSpan.classList.add('rolling-in');
+        setTimeout(() => { if (oldGhost.parentNode) oldGhost.remove(); }, 360);
+      }
+
+      function updateClockSaverSig() {
+        const sigEl = $('clocksaver-sig');
+        if (!sigEl) return;
+        if (typeof PrivacyEngine !== 'undefined' && PrivacyEngine.isEnabled()) {
+          sigEl.textContent = 'CALM DESK STANDBY';
+          return;
+        }
+        const now = Date.now();
+        if (typeof CalendarFeedService !== 'undefined') {
+          const nextEv = CalendarFeedService.getUpcoming(4).find((e) => (e.endTs || e.startTs) >= now);
+          if (nextEv) {
+            const dt = new Date(nextEv.startTs);
+            const tStr = nextEv.allDay ? 'TODAY' : dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: clockFormat === '12h' });
+            sigEl.textContent = `NEXT · ${tStr} · ${nextEv.title.slice(0, 34).toUpperCase()}`;
+            return;
+          }
+        }
+        const st = ApolloStore.get();
+        const openTask = (st.tasks || []).find((t) => !t.done && t.text);
+        sigEl.textContent = openTask ? `FOCUS · ${openTask.text.slice(0, 38).toUpperCase()}` : 'CALM DESK STANDBY';
+      }
+
+      function updatePolarClock(now, dispH, mm, ss, ampm) {
+        const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+        const s = now.getSeconds() / 60;
+        const m = (now.getMinutes() + s) / 60;
+        const h = (now.getHours() + m) / 24;
+        const dow = (((now.getDay() + 6) % 7) + h) / 7;
+        const dom = (now.getDate() - 1 + h) / daysInMonth;
+        const mon = (now.getMonth() + dom) / 12;
+
+        const rings = [
+          { id: 'polar-sec', frac: Math.max(0.015, s),   r: 168, grad: 'url(#polar-g-sec)' },
+          { id: 'polar-min', frac: Math.max(0.015, m),   r: 144, grad: 'url(#polar-g-min)' },
+          { id: 'polar-hr',  frac: Math.max(0.015, h),   r: 120, grad: 'url(#polar-g-hr)' },
+          { id: 'polar-dow', frac: Math.max(0.02,  dow), r: 96,  grad: 'url(#polar-g-dow)' },
+          { id: 'polar-dom', frac: Math.max(0.02,  dom), r: 72,  grad: 'url(#polar-g-dom)' },
+          { id: 'polar-mon', frac: Math.max(0.02,  mon), r: 48,  grad: 'url(#polar-g-mon)' }
+        ];
+        for (let i = 0; i < rings.length; i++) {
+          const el = $(rings[i].id);
+          if (!el) continue;
+          const circ = 2 * Math.PI * rings[i].r;
+          el.setAttribute('stroke-dasharray', circ.toFixed(1));
+          el.setAttribute('stroke-dashoffset', (circ * (1 - rings[i].frac)).toFixed(1));
+          if (polarColor === 'spectrum') {
+            const hue = Math.round((rings[i].frac * 360 + i * 28) % 360);
+            el.setAttribute('stroke', `hsl(${hue}, 78%, 62%)`);
+          } else {
+            el.setAttribute('stroke', rings[i].grad);
+          }
+        }
+        const tEl = $('polar-time-val');
+        const sEl = $('polar-sec-val');
+        const apEl = $('polar-ampm');
+        const dEl = $('polar-date-val');
+        if (tEl) tEl.textContent = `${dispH}:${mm}`;
+        if (sEl) sEl.textContent = `:${ss}`;
+        if (apEl) apEl.textContent = ampm;
+        if (dEl) dEl.textContent = `${SHORT_DAYS[now.getDay()]} ${now.getDate()} ${SHORT_MONTHS[now.getMonth()]}`;
+      }
+
+      function updateWordClock(now, dispH, mm, ampm) {
+        initWordClockDOM();
+        const mins = now.getMinutes();
+        const dots = mins % 5;
+        const bucket = Math.floor(mins / 5) * 5;
+        let hr12 = now.getHours() % 12;
+        if (bucket >= 35) hr12 = (hr12 + 1) % 12;
+        if (hr12 === 0) hr12 = 12;
+
+        const key = `${bucket}:${hr12}:${dots}:${clockFormat === '12h' ? ampm : '24'}`;
+        if (key !== lastWcKey) {
+          lastWcKey = key;
+          const ranges = [[0, 0, 1], [0, 3, 4]]; // IT IS
+          if (clockFormat === '12h') {
+            ranges.push(ampm === 'AM' ? [0, 7, 8] : [0, 9, 10]);
+          }
+          if (bucket === 5 || bucket === 55) ranges.push([2, 6, 9]);         // FIVE
+          else if (bucket === 10 || bucket === 50) ranges.push([3, 5, 7]);   // TEN
+          else if (bucket === 15 || bucket === 45) ranges.push([1, 2, 8]);   // QUARTER
+          else if (bucket === 20 || bucket === 40) ranges.push([2, 0, 5]);   // TWENTY
+          else if (bucket === 25 || bucket === 35) { ranges.push([2, 0, 5]); ranges.push([2, 6, 9]); } // TWENTY FIVE
+          else if (bucket === 30) ranges.push([3, 0, 3]);                    // HALF
+
+          if (bucket === 0) ranges.push([9, 5, 10]);       // OCLOCK
+          else if (bucket <= 30) ranges.push([4, 0, 3]);   // PAST
+          else ranges.push([3, 9, 10]);                    // TO
+
+          const hrMap = {
+            1: [5, 0, 2], 2: [6, 8, 10], 3: [5, 6, 10], 4: [6, 0, 3],
+            5: [6, 4, 7], 6: [5, 3, 5], 7: [8, 0, 4], 8: [7, 0, 4],
+            9: [4, 7, 10], 10: [9, 0, 2], 11: [7, 5, 10], 12: [8, 5, 10]
+          };
+          if (hrMap[hr12]) ranges.push(hrMap[hr12]);
+
+          const litSet = new Set();
+          for (const [r, c0, c1] of ranges) {
+            for (let c = c0; c <= c1; c++) litSet.add(`${r}:${c}`);
+          }
+          for (let i = 0; i < wcCells.length; i++) {
+            const cell = wcCells[i];
+            const k = `${cell.dataset.wcR}:${cell.dataset.wcC}`;
+            cell.classList.toggle('lit', litSet.has(k));
+          }
+          for (let d = 1; d <= 4; d++) {
+            const dotEl = $(`wc-dot-${d}`);
+            if (dotEl) dotEl.classList.toggle('lit', d <= dots);
+          }
+        }
+        const cap = $('wc-sub-caption');
+        if (cap) {
+          const apTxt = clockFormat === '12h' ? ` ${ampm}` : '';
+          cap.textContent = `${dispH}:${mm}${apTxt} · ${SHORT_DAYS[now.getDay()]} ${now.getDate()} ${SHORT_MONTHS[now.getMonth()]}`;
+        }
+      }
+
+      function updateDigital7(now, hh, mm, ss, ampm) {
+        if (!$('d7-h1')?.querySelector('.d7-seg')) init7SegDOM();
+        set7SegDigit('d7-h1', hh[0]);
+        set7SegDigit('d7-h2', hh[1]);
+        set7SegDigit('d7-m1', mm[0]);
+        set7SegDigit('d7-m2', mm[1]);
+        const showSec = precisionMode !== 'hm' || !d7HideSec;
+        const secRow = $('d7-sec-row');
+        if (secRow) secRow.classList.toggle('hidden-sec', !showSec);
+        if (showSec) {
+          set7SegDigit('d7-s1', ss[0]);
+          set7SegDigit('d7-s2', ss[1]);
+        }
+        const apEl = $('d7-ampm');
+        if (apEl) apEl.textContent = ampm;
+        const dtEl = $('d7-date-strip');
+        if (dtEl) {
+          dtEl.innerHTML = `<span>${DAYS[now.getDay()]}</span><span>${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}</span>`;
+        }
+      }
+
+      function resolveEffectiveDimOpacity(now = new Date()) {
+        if (clockDimmer === 'auto') {
+          const hr = now.getHours();
+          return (hr >= 22 || hr < 7) ? 0.45 : 1;
+        }
+        const n = Number(clockDimmer);
+        if (!Number.isFinite(n)) return 1;
+        return Math.max(0.20, Math.min(1, n / 100));
+      }
+
+      function applyDimmer(now = new Date()) {
+        const op = resolveEffectiveDimOpacity(now);
+        document.documentElement.style.setProperty('--clock-dim-opacity', String(op));
+      }
+
       function update(animate = true) {
         const now = new Date();
-        let h = now.getHours();
-        const ampm = h >= 12 ? 'PM' : 'AM';
-        h = h % 12;
-        if (h === 0) h = 12;
-        const hh = String(h).padStart(2, '0');
+        const rawH = now.getHours();
+        const ampm = rawH >= 12 ? 'PM' : 'AM';
+        let dispHNum = rawH;
+        if (clockFormat === '12h') {
+          dispHNum = rawH % 12;
+          if (dispHNum === 0) dispHNum = 12;
+        }
+        const hh = String(dispHNum).padStart(2, '0');
         const mm = String(now.getMinutes()).padStart(2, '0');
-
         const ss = String(now.getSeconds()).padStart(2, '0');
+
         setDigit(0, hh[0], animate);
         setDigit(1, hh[1], animate);
         setDigit(2, mm[0], animate);
@@ -7647,7 +8418,7 @@
           if (ampmEl) ampmEl.textContent = ampm;
         }
         const miniClk = $('active-mini-clock');
-        if (miniClk) miniClk.textContent = `${h}:${mm} ${ampm}`;
+        if (miniClk) miniClk.textContent = clockFormat === '24h' ? `${hh}:${mm}` : `${dispHNum}:${mm} ${ampm}`;
 
         const dateStr = `${DAYS[now.getDay()]}<span class="date-sep">·</span>${MONTHS[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
         if (dateStr !== lastDateStr) {
@@ -7655,9 +8426,25 @@
           $('clock-date-strip').innerHTML = dateStr;
         }
 
-        TimeThemeEngine.apply();
-        SolarHorizonSVG.render();
-        if (clockStyle === 'analog' || clockStyle === 'solar') {
+        if (clockStyle === 'clocksaver') {
+          setClockSaverDigit(0, hh[0], animate);
+          setClockSaverDigit(1, hh[1], animate);
+          setClockSaverDigit(2, mm[0], animate);
+          setClockSaverDigit(3, mm[1], animate);
+          if (precisionMode !== 'hm') {
+            setClockSaverDigit(4, ss[0], animate);
+            setClockSaverDigit(5, ss[1], animate);
+          }
+          const csAp = $('cs-ampm');
+          if (csAp) csAp.textContent = ampm;
+          updateClockSaverSig();
+        } else if (clockStyle === 'polarclock') {
+          updatePolarClock(now, hh, mm, ss, ampm);
+        } else if (clockStyle === 'wordclock') {
+          updateWordClock(now, hh, mm, ampm);
+        } else if (clockStyle === 'digital7') {
+          updateDigital7(now, hh, mm, ss, ampm);
+        } else if (clockStyle === 'analog') {
           const arc = $('solar-chrono-arc');
           const secs = now.getSeconds() + (now.getMilliseconds() / 1000);
           if (arc) {
@@ -7670,34 +8457,45 @@
           if ($('braun-min-hand')) $('braun-min-hand').setAttribute('transform', `rotate(${mDeg.toFixed(1)} 110 110)`);
           if ($('braun-sec-hand')) $('braun-sec-hand').setAttribute('transform', `rotate(${sDeg.toFixed(1)} 110 110)`);
         }
+
+        applyDimmer(now);
+        TimeThemeEngine.apply();
+        SolarHorizonSVG.render();
         checkReminders(now);
       }
 
       function fitStandbyClock() {
         const W = window.innerWidth || document.documentElement.clientWidth || 1280;
         const H = window.innerHeight || document.documentElement.clientHeight || 800;
+        const scaleMap = { compact: 0.82, balanced: 1.0, large: 1.15 };
+        const scale = scaleMap[clockSizePreset] || 1.0;
+
         const padX = Math.max(24, Math.round(W * 0.028));
         const usableW = W - padX * 2;
         const pairGap = 4;
         const isPrecise = precisionMode !== 'hm';
-        const baseCardH = Math.max(180, Math.min(Math.round(H * 0.52), 340));
-        const maxTileW = isPrecise ? Math.floor(usableW * 0.29) : Math.floor((usableW - 64) * 0.44);
-        const cardH = Math.max(170, Math.min(baseCardH, Math.round(maxTileW / 1.06)));
-        const tileW = Math.round(cardH * 1.06);
+        const targetH = Math.max(165, Math.min(Math.round(H * 0.50 * scale), 360));
+        const maxTileW = isPrecise ? Math.floor(usableW * 0.30) : Math.floor((usableW - 64) * 0.44);
+        const cardH = Math.max(165, Math.min(targetH, Math.round(maxTileW / 1.04)));
+        const tileW = Math.round(cardH * 1.04);
         const cardW = Math.round(cardH * 0.42);
         const fontSize = Math.round(cardH * 0.78);
-        const colonDot = Math.max(12, Math.round(fontSize * 0.082));
-        const colonSep = Math.max(26, Math.round(fontSize * 0.24));
+        const colonDot = Math.max(13, Math.round(fontSize * 0.082));
+        const colonSep = Math.max(28, Math.round(fontSize * 0.24));
         const colonGap = Math.max(14, Math.round(cardH * 0.075));
 
-        const subH = Math.round(cardH * 0.56);
-        const subW = Math.round(cardW * 0.62);
+        // Compact 42% Fliqlo seconds mini-tile
+        const isFliqloLike = clockStyle === 'fliqlo' || clockStyle === 'ember';
+        const subH = Math.round(cardH * (isFliqloLike ? 0.42 : 0.54));
+        const subTileW = Math.round(cardH * 0.44);
+        const subW = Math.round(subTileW * 0.46);
         const subFont = Math.round(subH * 0.78);
-        const msW = Math.round(subW * 1.48);
+        const msW = Math.round(subW * 1.56);
         const msFont = Math.round(subH * 0.58);
 
         const r = document.documentElement.style;
         r.setProperty('--clock-tile-w', tileW + 'px');
+        r.setProperty('--clock-sub-tile-w', subTileW + 'px');
         r.setProperty('--clock-card-w', cardW + 'px');
         r.setProperty('--clock-card-h', cardH + 'px');
         r.setProperty('--clock-font-size', fontSize + 'px');
@@ -7709,16 +8507,46 @@
         r.setProperty('--clock-sub-h', subH + 'px');
         r.setProperty('--clock-sub-font', subFont + 'px');
 
+        // ClockSaver, PolarClock 3, Word Clock, Digital-7 responsive sizing
+        const csH = Math.round(cardH * 0.76);
+        const csFont = Math.round(csH * 0.96);
+        r.setProperty('--cs-digit-h', csH + 'px');
+        r.setProperty('--cs-digit-w', Math.round(csH * 0.58) + 'px');
+        r.setProperty('--cs-font-size', csFont + 'px');
+        r.setProperty('--cs-sec-h', Math.round(csH * 0.45) + 'px');
+        r.setProperty('--cs-sec-w', Math.round(csH * 0.26) + 'px');
+        r.setProperty('--cs-sec-font', Math.round(csFont * 0.43) + 'px');
+
+        const polarSize = Math.max(240, Math.min(Math.round(H * 0.46 * scale), 410));
+        r.setProperty('--polar-size', polarSize + 'px');
+        r.setProperty('--polar-time-font', Math.round(polarSize * 0.22) + 'px');
+
+        const wordH = Math.max(250, Math.min(Math.round(H * 0.46 * scale), 400));
+        const wordW = Math.round(wordH * 1.22);
+        r.setProperty('--word-w', wordW + 'px');
+        r.setProperty('--word-h', wordH + 'px');
+        r.setProperty('--word-font', Math.max(14, Math.round(wordH * 0.056)) + 'px');
+
+        const d7H = Math.max(106, Math.min(Math.round(cardH * 0.56), 204));
+        const d7W = Math.round(d7H * (54 / 96));
+        const d7SecH = Math.round(d7H * 0.48);
+        const d7SecW = Math.round(d7SecH * (54 / 96));
+        r.setProperty('--d7-digit-h', d7H + 'px');
+        r.setProperty('--d7-digit-w', d7W + 'px');
+        r.setProperty('--d7-sec-h', d7SecH + 'px');
+        r.setProperty('--d7-sec-w', d7SecW + 'px');
+
         const subGap = Math.max(10, Math.round(colonGap * 0.85));
         const subPairGap = 4;
         const msWrapW = msW + 15 + 10;
-        const hmsW = subGap + 8 + subW * 2 + subPairGap;
+        const hmsW = isFliqloLike ? (subGap + subTileW) : (subGap + 8 + subW * 2 + subPairGap);
         const precW = precisionMode === 'hmsms' ? (hmsW + msWrapW + 12) : (hmsW + 8);
         const rail = $('whisper-rail');
         const whisperEmpty = !rail || rail.classList.contains('empty');
         const topBound = 114;
         const botBound = whisperEmpty ? (H - 46) : (H - 102);
-        const centerY = Math.max(topBound + Math.round(cardH / 2), Math.round((topBound + botBound) / 2));
+        const effectiveH = clockStyle === 'polarclock' ? polarSize : (clockStyle === 'wordclock' ? wordH : cardH);
+        const centerY = Math.max(topBound + Math.round(effectiveH / 2), Math.round((topBound + botBound) / 2));
 
         r.setProperty('--clock-sub-gap', subGap + 'px');
         r.setProperty('--clock-sub-pair-gap', subPairGap + 'px');
@@ -7727,6 +8555,7 @@
         r.setProperty('--clock-prec-w', precW + 'px');
         r.setProperty('--clock-ms-wrap-w', msWrapW + 'px');
         r.setProperty('--clock-center-y', centerY + 'px');
+        applyDimmer();
       }
 
       function startMsLoop() {
@@ -7749,6 +8578,7 @@
       function setPrecision(mode) {
         if (!['hm', 'hms', 'hmsms'].includes(mode)) mode = 'hm';
         precisionMode = mode;
+        d7HideSec = mode === 'hm';
         try { localStorage.setItem('apollo_clock_precision', mode); } catch (_) {}
         document.body.setAttribute('data-clock-precision', mode);
         fitStandbyClock();
@@ -7758,44 +8588,134 @@
         if (btn) btn.textContent = mode === 'hmsms' ? 'Clock: +Sec & ms' : (mode === 'hms' ? 'Clock: +Seconds' : 'Clock: HH:MM');
       }
 
-      function setClockStyle(style) {
-        const valid = ['flip', 'standby', 'analog', 'leica', 'editorial', 'nightstand', 'minimal', 'solar'];
-        if (!valid.includes(style)) style = 'flip';
-        if (style === 'solar') style = 'analog';
-        if (style === 'minimal') style = 'standby';
-        clockStyle = style;
-        try { localStorage.setItem(LS.CLOCK_STYLE, style); } catch (_) {}
-        document.body.setAttribute('data-clock-style', style);
+      function toggleSecondsQuick() {
+        if (clockStyle === 'digital7') {
+          const currentlyShowing = precisionMode !== 'hm' || !d7HideSec;
+          if (currentlyShowing) {
+            d7HideSec = true;
+            if (precisionMode !== 'hm') setPrecision('hm');
+            else update(false);
+            showFacePill('Seconds: Off');
+          } else {
+            d7HideSec = false;
+            setPrecision('hms');
+            showFacePill('Seconds: On');
+          }
+          return precisionMode !== 'hm' || !d7HideSec;
+        }
+        const next = precisionMode === 'hm' ? 'hms' : 'hm';
+        setPrecision(next);
+        showFacePill(next === 'hm' ? 'Seconds: Off' : 'Seconds: On');
+        return next !== 'hm';
+      }
+
+      function setClockStyle(style, showPill = false) {
+        clockStyle = normalizeStyle(style);
+        try { localStorage.setItem(LS.CLOCK_STYLE, clockStyle); } catch (_) {}
+        document.body.setAttribute('data-clock-style', clockStyle);
         fitStandbyClock();
         update(false);
         if (typeof LivingSkyRenderer !== 'undefined' && LivingSkyRenderer.renderOnce) LivingSkyRenderer.renderOnce();
+        if (showPill) showFacePill(FACE_LABELS[clockStyle] || clockStyle);
+        return clockStyle;
+      }
+
+      function cycleClockFace(dir = 1) {
+        const curIdx = SWIPE_FACES.indexOf(clockStyle);
+        const nextIdx = curIdx === -1 ? 0 : (curIdx + (dir >= 0 ? 1 : -1) + SWIPE_FACES.length) % SWIPE_FACES.length;
+        return setClockStyle(SWIPE_FACES[nextIdx], true);
+      }
+
+      function setClockSize(preset) {
+        clockSizePreset = ['compact', 'balanced', 'large'].includes(preset) ? preset : 'balanced';
+        try { localStorage.setItem(LS.CLOCK_SIZE, clockSizePreset); } catch (_) {}
+        document.body.setAttribute('data-clock-size', clockSizePreset);
+        fitStandbyClock();
+        return clockSizePreset;
+      }
+
+      function setClockFormat(fmt) {
+        clockFormat = fmt === '24h' ? '24h' : '12h';
+        try { localStorage.setItem(LS.CLOCK_FORMAT, clockFormat); } catch (_) {}
+        document.body.setAttribute('data-clock-format', clockFormat);
+        lastWcKey = '';
+        update(false);
+        if (typeof BedsideSleepEngine !== 'undefined' && BedsideSleepEngine.tick) BedsideSleepEngine.tick(new Date());
+        return clockFormat;
+      }
+
+      function setClockDimmer(val) {
+        const s = String(val || '100').toLowerCase();
+        clockDimmer = ['100', '75', '45', '20', 'auto'].includes(s) ? s : '100';
+        try { localStorage.setItem(LS.CLOCK_DIMMER, clockDimmer); } catch (_) {}
+        applyDimmer();
+        return clockDimmer;
+      }
+
+      function setClockFlaps(mode) {
+        clockFlaps = mode === 'off' ? 'off' : 'on';
+        try { localStorage.setItem(LS.CLOCK_FLAPS, clockFlaps); } catch (_) {}
+        document.body.setAttribute('data-flaps', clockFlaps);
+        return clockFlaps;
+      }
+
+      function setPolarColor(mode) {
+        polarColor = mode === 'spectrum' ? 'spectrum' : 'harmony';
+        try { localStorage.setItem(LS.POLAR_COLOR, polarColor); } catch (_) {}
+        document.body.setAttribute('data-polar-color', polarColor);
+        update(false);
+        return polarColor;
+      }
+
+      function setDigital7Color(mode) {
+        digital7Color = ['theme', 'emerald', 'amber', 'red'].includes(mode) ? mode : 'theme';
+        try { localStorage.setItem(LS.DIGITAL7_COLOR, digital7Color); } catch (_) {}
+        document.body.setAttribute('data-d7-color', digital7Color);
+        return digital7Color;
       }
 
       function init() {
         document.body.setAttribute('data-clock-precision', precisionMode);
         document.body.setAttribute('data-clock-style', clockStyle);
+        document.body.setAttribute('data-clock-size', clockSizePreset);
+        document.body.setAttribute('data-clock-format', clockFormat);
+        document.body.setAttribute('data-flaps', clockFlaps);
+        document.body.setAttribute('data-polar-color', polarColor);
+        document.body.setAttribute('data-d7-color', digital7Color);
+        ids.forEach(buildCardDOM);
+        initWordClockDOM();
+        init7SegDOM();
         fitStandbyClock();
         window.addEventListener('resize', fitStandbyClock);
         window.addEventListener('orientationchange', () => setTimeout(fitStandbyClock, 250));
-        ids.forEach(buildCardDOM);
         update(false);
         startMsLoop();
         setInterval(() => update(true), 1000);
 
-        // Subtle LCD anti-retention micro-drift (every 2 min in Nightstand Red, else every 5 min)
-        const driftOffsets = [[0, 0], [1, 0], [1, 1], [-1, 1], [-1, 0], [0, -1]];
+        // Screen Care Drift: subtle +/-4px pixel shift every 5 minutes in Always-On Standby
+        const driftOffsets = [[0, 0], [4, 0], [4, 3], [-4, 3], [-4, 0], [0, -4], [3, -3], [-3, 4]];
         let dIdx = 0;
-        let driftTicks = 0;
         setInterval(() => {
-          driftTicks++;
-          if (clockStyle !== 'nightstand' && driftTicks % 2 !== 0) return;
+          if (ApolloStore.get().mode !== 'AMBIENT_IDLE') return;
           dIdx = (dIdx + 1) % driftOffsets.length;
           const [dx, dy] = driftOffsets[dIdx];
-          $('ambient-drift').style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-        }, 120000);
+          const el = $('ambient-drift');
+          if (el) el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        }, 300000);
       }
 
-      return { init, update, setPrecision, fitStandbyClock, getPrecision: () => precisionMode, setClockStyle, getClockStyle: () => clockStyle };
+      return {
+        init, update, setPrecision, toggleSecondsQuick, fitStandbyClock,
+        getPrecision: () => precisionMode,
+        setClockStyle, getClockStyle: () => clockStyle, cycleClockFace,
+        setClockSize, getClockSize: () => clockSizePreset,
+        setClockFormat, getClockFormat: () => clockFormat,
+        setClockDimmer, getClockDimmer: () => clockDimmer,
+        setClockFlaps, getClockFlaps: () => clockFlaps,
+        setPolarColor, getPolarColor: () => polarColor,
+        setDigital7Color, getDigital7Color: () => digital7Color,
+        showFacePill
+      };
     })();
 
     /* =========================================================================
@@ -11140,7 +12060,7 @@
         const hasLiveTrack = micStream && micStream.getAudioTracks && micStream.getAudioTracks().some((t) => t.readyState === 'live');
         if (hasLiveTrack) {
           try { const ctx = getAudioContext(); if (ctx.state === 'suspended') await ctx.resume(); } catch (_) {}
-          if (useRecorderFallback) setPresenceVisual('live', 'MIC LIVE · SAY "APOLLO"');
+          if (useRecorderFallback) setPresenceVisual('live', 'MIC LIVE · ONLINE');
           return;
         }
         if (micRequestInFlight) return micRequestInFlight;
@@ -11161,7 +12081,7 @@
           micStream = await Promise.race([gumPromise, timeoutPromise]);
           const ctx = getAudioContext();
           if (ctx.state === 'suspended') await ctx.resume();
-          if (useRecorderFallback) setPresenceVisual('live', 'MIC LIVE · SAY "APOLLO"');
+          if (useRecorderFallback) setPresenceVisual('live', 'MIC LIVE · ONLINE');
           micSourceNode = ctx.createMediaStreamSource(micStream);
           micAnalyser = ctx.createAnalyser();
           micAnalyser.fftSize = 256;
@@ -11603,7 +12523,7 @@
             const dot = $('presence-dot');
             const lbl = $('presence-label');
             if (dot) { dot.classList.remove('muted', 'needs-tap'); dot.classList.add('live'); const ps = $('presence-status'); if (ps) { ps.classList.add('is-live'); ps.classList.remove('is-needs-tap'); } }
-            if (lbl && !ApolloStore.get().isMuted) lbl.textContent = 'MIC LIVE · SAY "APOLLO"';
+            if (lbl && !ApolloStore.get().isMuted) lbl.textContent = 'MIC LIVE · ONLINE';
             ApolloStore.setMicDiag('Web Speech API', 'Mic: Active (Continuous "Apollo" wake-word listening)');
           };
           curRec.onend = () => {
@@ -11858,7 +12778,7 @@
       const TERMINAL_ACTIONS = new Set([
         'set_alarm', 'set_timer', 'timer_control', 'start_pomodoro', 'stop_pomodoro', 'stopwatch',
         'play_youtube', 'pause_youtube', 'resume_youtube', 'close_youtube', 'play_ytmusic', 'open_ytmusic',
-        'pc_media', 'pc_control', 'set_brightness', 'set_theme', 'set_theme_pack', 'set_clock_precision', 'set_clock_style', 'set_thinking_style', 'deep_sleep',
+        'pc_media', 'pc_control', 'set_brightness', 'set_theme', 'set_theme_pack', 'set_clock_precision', 'set_clock_style', 'set_clock_size', 'set_clock_format', 'set_clock_dimmer', 'set_clock_flaps', 'set_polar_color', 'set_thinking_style', 'deep_sleep',
         'standby', 'add_task', 'complete_task', 'delete_task', 'clear_completed_tasks', 'set_reminder',
         'delete_reminder', 'add_calendar_event', 'set_city', 'save_memory', 'forget_memory', 'compact_memory', 'teach_rule',
         'learn_skill', 'update_skill', 'delete_skill', 'list_skills',
@@ -12918,9 +13838,45 @@
           return true;
         }
         if (type === 'set_clock_style' && action.style) {
-          const applied = FlipClockRenderer.setClockStyle(action.style);
+          const applied = FlipClockRenderer.setClockStyle(action.style, true);
           playActionTick();
-          const completed = await speak(spokenReply || `Switched to ${applied} clock personality, ${MasterMemoryEngine.getAddressName()}.`, { enterFollowUp: false });
+          const styleNames = { fliqlo: 'Fliqlo', clocksaver: 'ClockSaver', polarclock: 'PolarClock 3', wordclock: 'Word Clock', digital7: 'Digital Clock-7', ember: 'Nightstand Ember' };
+          const completed = await speak(spokenReply || `Switched to ${styleNames[applied] || applied} clock face, ${MasterMemoryEngine.getAddressName()}.`, { enterFollowUp: false });
+          if (completed && !isStale()) returnToIdle();
+          return true;
+        }
+        if (type === 'set_clock_size' && action.size) {
+          const applied = FlipClockRenderer.setClockSize(action.size);
+          playActionTick();
+          const completed = await speak(spokenReply || `Clock size set to ${applied}, ${MasterMemoryEngine.getAddressName()}.`, { enterFollowUp: false });
+          if (completed && !isStale()) returnToIdle();
+          return true;
+        }
+        if (type === 'set_clock_format' && action.format) {
+          const applied = FlipClockRenderer.setClockFormat(action.format);
+          playActionTick();
+          const completed = await speak(spokenReply || `Switched to ${applied === '24h' ? '24-hour' : '12-hour'} clock format, ${MasterMemoryEngine.getAddressName()}.`, { enterFollowUp: false });
+          if (completed && !isStale()) returnToIdle();
+          return true;
+        }
+        if (type === 'set_clock_dimmer' && action.dim) {
+          const applied = FlipClockRenderer.setClockDimmer(action.dim);
+          playActionTick();
+          const completed = await speak(spokenReply || `Clock dimmer set to ${applied === 'auto' ? 'auto night' : applied + ' percent'}, ${MasterMemoryEngine.getAddressName()}.`, { enterFollowUp: false });
+          if (completed && !isStale()) returnToIdle();
+          return true;
+        }
+        if (type === 'set_clock_flaps' && action.flaps) {
+          const applied = FlipClockRenderer.setClockFlaps(action.flaps);
+          playActionTick();
+          const completed = await speak(spokenReply || `Clock flaps ${applied === 'off' ? 'hidden' : 'enabled'}, ${MasterMemoryEngine.getAddressName()}.`, { enterFollowUp: false });
+          if (completed && !isStale()) returnToIdle();
+          return true;
+        }
+        if (type === 'set_polar_color' && action.mode) {
+          const applied = FlipClockRenderer.setPolarColor(action.mode);
+          playActionTick();
+          const completed = await speak(spokenReply || `PolarClock colors set to ${applied}, ${MasterMemoryEngine.getAddressName()}.`, { enterFollowUp: false });
           if (completed && !isStale()) returnToIdle();
           return true;
         }
@@ -13869,16 +14825,66 @@
           await executeAction({ type: 'set_theme', tod: todMatch[1] }, null, myTurn);
           return;
         }
-        const clkStyleM = lower.match(/\b(?:switch\s+to|use|set|try)\s+(?:the\s+)?(?:(split[- ]?flap|fliqlo|standby|braun\s+analog|analog|leica(?:\s+mono)?|editorial|minimal|horizon|solar|chronograph|nightstand(?:\s+red)?)\s+(?:clock|personality|style|dial)?|(nightstand\s+red))\b/);
-        if (clkStyleM) {
-          const rawS = clkStyleM[1] || clkStyleM[2] || '';
-          const sKey = /analog/.test(rawS) ? 'analog'
-            : (/standby/.test(rawS) ? 'standby'
+        const clkStyleM = lower.match(/\b(?:switch|change|set|use|try)\s+(?:the\s+)?(?:clock(?:\s+(?:face|style|personality))?\s+(?:to\s+)?|(?:to\s+)?)?(fliqlo|split[- ]?flap|clock\s*saver|polar\s*clock(?:\s*3)?|word\s*clock|qlocktwo|digital[- ]?(?:clock[- ]?)?7|seven[- ]?segment|ember|nightstand(?:\s+ember|\s+red)?|standby|braun\s+analog|analog|leica(?:\s+mono)?|editorial)\b/);
+        if (clkStyleM && /\b(clock|fliqlo|clocksaver|clock\s*saver|polar|word\s*clock|qlocktwo|digital|7-segment|seven|ember|nightstand|standby|analog|leica|editorial|split[- ]?flap)\b/.test(lower)) {
+          const rawS = clkStyleM[1] || '';
+          const sKey = /polar/.test(rawS) ? 'polarclock'
+            : (/word|qlock/.test(rawS) ? 'wordclock'
+            : (/digital|seven/.test(rawS) ? 'digital7'
+            : (/saver|standby/.test(rawS) ? 'clocksaver'
+            : (/ember|nightstand/.test(rawS) ? 'ember'
+            : (/analog/.test(rawS) ? 'analog'
             : (/leica|mono/.test(rawS) ? 'leica'
-            : (/editorial/.test(rawS) ? 'editorial'
-            : (/minimal|horizon|solar|chrono/.test(rawS) ? 'standby'
-            : (/nightstand/.test(rawS) ? 'nightstand' : 'flip')))));
+            : (/editorial/.test(rawS) ? 'editorial' : 'fliqlo')))))));
           await executeAction({ type: 'set_clock_style', style: sKey }, null, myTurn);
+          return;
+        }
+        if (/\b(?:make(?: the)? clock smaller|smaller clock|compact clock)\b/.test(lower)) {
+          await executeAction({ type: 'set_clock_size', size: 'compact' }, null, myTurn);
+          return;
+        }
+        if (/\b(?:make(?: the)? clock larger|bigger clock|larger clock|large clock)\b/.test(lower)) {
+          await executeAction({ type: 'set_clock_size', size: 'large' }, null, myTurn);
+          return;
+        }
+        if (/\b(?:reset clock size|balanced clock|normal clock size|default clock size)\b/.test(lower)) {
+          await executeAction({ type: 'set_clock_size', size: 'balanced' }, null, myTurn);
+          return;
+        }
+        if (/\b(?:24\s*hour|24h|military time)\b/.test(lower) && /\b(clock|time|format|use|switch|set)\b/.test(lower)) {
+          await executeAction({ type: 'set_clock_format', format: '24h' }, null, myTurn);
+          return;
+        }
+        if (/\b(?:12\s*hour|12h)\b/.test(lower) && /\b(clock|time|format|use|switch|set)\b/.test(lower)) {
+          await executeAction({ type: 'set_clock_format', format: '12h' }, null, myTurn);
+          return;
+        }
+        if (/\b(?:hide|remove|no|off)\b.*\b(?:clock\s+)?flaps?\b|\bminimal fliqlo\b/.test(lower)) {
+          await executeAction({ type: 'set_clock_flaps', flaps: 'off' }, null, myTurn);
+          return;
+        }
+        if (/\b(?:show|enable|on)\b.*\b(?:clock\s+)?flaps?\b/.test(lower)) {
+          await executeAction({ type: 'set_clock_flaps', flaps: 'on' }, null, myTurn);
+          return;
+        }
+        if (/\b(?:dim(?: the)? clock|clock dimmer(?:\s+to)?\s+45|lower clock brightness)\b/.test(lower)) {
+          await executeAction({ type: 'set_clock_dimmer', dim: '45' }, null, myTurn);
+          return;
+        }
+        if (/\b(?:auto\s+dim(?: the)? clock|auto night dimmer)\b/.test(lower)) {
+          await executeAction({ type: 'set_clock_dimmer', dim: 'auto' }, null, myTurn);
+          return;
+        }
+        if (/\b(?:brighten(?: the)? clock|full clock brightness|clock dimmer(?:\s+to)?\s+100)\b/.test(lower)) {
+          await executeAction({ type: 'set_clock_dimmer', dim: '100' }, null, myTurn);
+          return;
+        }
+        if (/\b(?:polar\s+spectrum|classic\s+polar)\b/.test(lower)) {
+          await executeAction({ type: 'set_polar_color', mode: 'spectrum' }, null, myTurn);
+          return;
+        }
+        if (/\b(?:polar\s+harmony|theme\s+polar)\b/.test(lower)) {
+          await executeAction({ type: 'set_polar_color', mode: 'harmony' }, null, myTurn);
           return;
         }
         const thinkStyleM = lower.match(/\b(?:switch\s+to|use|set|try)\s+(?:the\s+)?(?:(split[- ]?flap(?:\s+board)?|scramble|escapement|pendulum|vu\s*strip|meter\s*strip|level\s*bars)\s+(?:thinking\s*(?:animation|style)?|animation|loader)|(split[- ]?flap\s+thinking|escapement\s+thinking|vu\s*strip\s+thinking))\b/);
@@ -14552,7 +15558,11 @@
         { lane: ['fast'], schema: '{"type":"set_city","city":"City Name"}' },
         { lane: ['fast'], schema: '{"type":"set_theme","tod":"auto|dawn|morning|afternoon|evening|night"}' },
         { lane: ['fast'], schema: '{"type":"set_theme_pack","pack":"braun|flexoki-dark|leica|espresso|daylight-paper"}' },
-        { lane: ['fast'], schema: '{"type":"set_clock_style","style":"flip|standby|analog|leica|editorial|nightstand"}' },
+        { lane: ['fast'], schema: '{"type":"set_clock_style","style":"fliqlo|clocksaver|polarclock|wordclock|digital7|ember"}' },
+        { lane: ['fast'], schema: '{"type":"set_clock_size","size":"compact|balanced|large"}' },
+        { lane: ['fast'], schema: '{"type":"set_clock_format","format":"12h|24h"}' },
+        { lane: ['fast'], schema: '{"type":"set_clock_dimmer","dim":"100|75|45|20|auto"}' },
+        { lane: ['fast'], schema: '{"type":"set_clock_flaps","flaps":"on|off"}' },
         { lane: ['fast'], schema: '{"type":"set_thinking_style","style":"scramble|escapement|vustrip"}' },
         { lane: ['fast'], schema: '{"type":"set_brightness","level":60}' },
         { lane: ['fast'], schema: '{"type":"teach_rule","trigger":"phrase","value":"reply or command","is_action":false}' },
@@ -16395,15 +17405,16 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         }
 
         if (isVisualSleep) {
-          let h = now.getHours();
-          const ap = h >= 12 ? 'PM' : 'AM';
-          h = (h % 12) || 12;
+          const is24 = typeof FlipClockRenderer !== 'undefined' && FlipClockRenderer.getClockFormat && FlipClockRenderer.getClockFormat() === '24h';
+          const rawH = now.getHours();
+          const ap = rawH >= 12 ? 'PM' : 'AM';
+          const h = is24 ? String(rawH).padStart(2, '0') : String((rawH % 12) || 12);
           const mm = String(now.getMinutes()).padStart(2, '0');
           const timeEl = $('bedside-time');
           const apEl = $('bedside-ampm-line');
           const dtEl = $('bedside-date-line');
           if (timeEl) timeEl.textContent = `${h}:${mm}`;
-          if (apEl) apEl.textContent = ap;
+          if (apEl) apEl.textContent = is24 ? '24H' : ap;
           if (dtEl) {
             const dStr = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase();
             if (dtEl.textContent !== dStr) dtEl.textContent = dStr;
@@ -18437,11 +19448,49 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           b.classList.toggle('selected', b.dataset.tod === (st.config.todOverride || 'auto'));
         });
 
-        // Clock Style chips
+        // Clock Suite & Always-On Display Control Pills
         if ($('diag-clock-style-grid')) {
-          const curCs = FlipClockRenderer.getClockStyle ? FlipClockRenderer.getClockStyle() : 'flip';
+          const curCs = FlipClockRenderer.getClockStyle ? FlipClockRenderer.getClockStyle() : 'fliqlo';
           $('diag-clock-style-grid').querySelectorAll('.diag-chip').forEach((b) => {
             b.classList.toggle('selected', b.dataset.clockStyle === curCs);
+          });
+        }
+        if ($('diag-clock-size-grid') && FlipClockRenderer.getClockSize) {
+          const curSz = FlipClockRenderer.getClockSize();
+          $('diag-clock-size-grid').querySelectorAll('.diag-chip').forEach((b) => {
+            b.classList.toggle('selected', b.dataset.clockSize === curSz);
+          });
+        }
+        if ($('diag-clock-opts-grid')) {
+          const curFmt = FlipClockRenderer.getClockFormat ? FlipClockRenderer.getClockFormat() : '12h';
+          $('diag-clock-opts-grid').querySelectorAll('[data-clock-format]').forEach((b) => {
+            b.classList.toggle('selected', b.dataset.clockFormat === curFmt);
+          });
+          const secOn = FlipClockRenderer.getPrecision && FlipClockRenderer.getPrecision() !== 'hm';
+          if ($('btn-ctrl-seconds')) {
+            $('btn-ctrl-seconds').textContent = `Seconds: ${secOn ? 'On' : 'Off'}`;
+            $('btn-ctrl-seconds').classList.toggle('selected', Boolean(secOn));
+          }
+          const flapsOn = !FlipClockRenderer.getClockFlaps || FlipClockRenderer.getClockFlaps() !== 'off';
+          if ($('btn-ctrl-flaps')) {
+            $('btn-ctrl-flaps').textContent = `Flaps: ${flapsOn ? 'Tiles On' : 'Minimal'}`;
+            $('btn-ctrl-flaps').classList.toggle('selected', flapsOn);
+          }
+        }
+        if ($('diag-clock-dim-grid') && FlipClockRenderer.getClockDimmer) {
+          const curDim = FlipClockRenderer.getClockDimmer();
+          $('diag-clock-dim-grid').querySelectorAll('[data-clock-dim]').forEach((b) => {
+            b.classList.toggle('selected', b.dataset.clockDim === curDim);
+          });
+        }
+        if ($('diag-clock-face-opts-grid')) {
+          const curPol = FlipClockRenderer.getPolarColor ? FlipClockRenderer.getPolarColor() : 'harmony';
+          $('diag-clock-face-opts-grid').querySelectorAll('[data-polar-color]').forEach((b) => {
+            b.classList.toggle('selected', b.dataset.polarColor === curPol);
+          });
+          const curD7 = FlipClockRenderer.getDigital7Color ? FlipClockRenderer.getDigital7Color() : 'theme';
+          $('diag-clock-face-opts-grid').querySelectorAll('[data-d7-color]').forEach((b) => {
+            b.classList.toggle('selected', b.dataset.d7Color === curD7);
           });
         }
 
@@ -18844,9 +19893,66 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           $('diag-clock-style-grid').addEventListener('click', (e) => {
             const btn = e.target.closest('[data-clock-style]');
             if (!btn) return;
-            FlipClockRenderer.setClockStyle(btn.dataset.clockStyle);
+            FlipClockRenderer.setClockStyle(btn.dataset.clockStyle, true);
             syncUI();
-            showToast(`Clock personality: ${btn.textContent}`);
+            showToast(`Clock face: ${btn.textContent}`);
+          });
+        }
+        if ($('diag-clock-size-grid')) {
+          $('diag-clock-size-grid').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-clock-size]');
+            if (!btn) return;
+            FlipClockRenderer.setClockSize(btn.dataset.clockSize);
+            syncUI();
+            showToast(`Clock size: ${btn.textContent}`);
+          });
+        }
+        if ($('diag-clock-opts-grid')) {
+          $('diag-clock-opts-grid').addEventListener('click', (e) => {
+            const fmtBtn = e.target.closest('[data-clock-format]');
+            if (fmtBtn) {
+              FlipClockRenderer.setClockFormat(fmtBtn.dataset.clockFormat);
+              syncUI();
+              showToast(`Time format: ${fmtBtn.textContent}`);
+              return;
+            }
+            if (e.target.closest('#btn-ctrl-seconds')) {
+              FlipClockRenderer.toggleSecondsQuick();
+              syncUI();
+              return;
+            }
+            if (e.target.closest('#btn-ctrl-flaps')) {
+              const nextFlaps = FlipClockRenderer.getClockFlaps() === 'off' ? 'on' : 'off';
+              FlipClockRenderer.setClockFlaps(nextFlaps);
+              syncUI();
+              showToast(`Fliqlo flaps: ${nextFlaps === 'on' ? 'Tiles On' : 'Minimal'}`);
+            }
+          });
+        }
+        if ($('diag-clock-dim-grid')) {
+          $('diag-clock-dim-grid').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-clock-dim]');
+            if (!btn) return;
+            FlipClockRenderer.setClockDimmer(btn.dataset.clockDim);
+            syncUI();
+            showToast(`Clock dimmer: ${btn.textContent}`);
+          });
+        }
+        if ($('diag-clock-face-opts-grid')) {
+          $('diag-clock-face-opts-grid').addEventListener('click', (e) => {
+            const polBtn = e.target.closest('[data-polar-color]');
+            if (polBtn) {
+              FlipClockRenderer.setPolarColor(polBtn.dataset.polarColor);
+              syncUI();
+              showToast(`PolarClock: ${polBtn.textContent}`);
+              return;
+            }
+            const d7Btn = e.target.closest('[data-d7-color]');
+            if (d7Btn) {
+              FlipClockRenderer.setDigital7Color(d7Btn.dataset.d7Color);
+              syncUI();
+              showToast(`Digital-7: ${d7Btn.textContent}`);
+            }
           });
         }
         if ($('diag-thinking-style-grid') && typeof ThinkingAnimEngine !== 'undefined') {
@@ -18949,7 +20055,7 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         });
       }
 
-      return { init, syncUI };
+      return { init, syncUI, setOpen };
     })();
 
     /* =========================================================================
@@ -18996,7 +20102,7 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
       });
       setInterval(() => GlanceRail.refresh(), 60000);
 
-      // Primary touch triggers (forgiving full-clock + ambient tap targets for Android WebView)
+      // Primary touch triggers (Standby clock gestures + forgiving ambient wake for Android WebView)
       let lastWakeTapAt = 0;
       const triggerManualWake = (e) => {
         const now = Date.now();
@@ -19006,11 +20112,46 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         VoiceEngine.unlockAudio();
         VoiceEngine.summonApollo(true);
       };
-      $('clock-stage').addEventListener('click', triggerManualWake);
-      $('clock-stage').addEventListener('touchend', triggerManualWake, { passive: true });
+      const clockStageEl = $('clock-stage');
+      if (clockStageEl) {
+        let ptrStart = null;
+        let longPressTimer = null;
+        let longPressed = false;
+        clockStageEl.addEventListener('pointerdown', (e) => {
+          VoiceEngine.unlockAudio();
+          ptrStart = { x: e.clientX, y: e.clientY, t: Date.now() };
+          longPressed = false;
+          clearTimeout(longPressTimer);
+          longPressTimer = setTimeout(() => {
+            longPressed = true;
+            if (DiagnosticDrawer && DiagnosticDrawer.setOpen) DiagnosticDrawer.setOpen(true);
+          }, 600);
+        });
+        clockStageEl.addEventListener('pointerup', (e) => {
+          clearTimeout(longPressTimer);
+          if (!ptrStart) return;
+          const dx = e.clientX - ptrStart.x;
+          const dy = e.clientY - ptrStart.y;
+          const dt = Date.now() - ptrStart.t;
+          ptrStart = null;
+          e.stopPropagation();
+          if (longPressed) return;
+          if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            FlipClockRenderer.cycleClockFace(dx < 0 ? 1 : -1);
+            return;
+          }
+          if (Math.abs(dx) < 16 && Math.abs(dy) < 16 && dt < 550) {
+            FlipClockRenderer.toggleSecondsQuick();
+          }
+        });
+        ['pointercancel', 'pointerleave'].forEach((ev) => {
+          clockStageEl.addEventListener(ev, () => { clearTimeout(longPressTimer); ptrStart = null; });
+        });
+        clockStageEl.addEventListener('click', (e) => e.stopPropagation());
+      }
       $('btn-wake-top').addEventListener('click', triggerManualWake);
       $('ambient-layer').addEventListener('click', (e) => {
-        if (e.target.closest('button, a, #weather-widget, #whisper-alarm-slot, #whisper-tasks-slot, #corner-secret-zone, #mini-pomo-chip, #mini-timer-chip, #mini-sw-chip, #glance-pill, #workflow-pill')) return;
+        if (e.target.closest('button, a, #clock-stage, #weather-widget, #whisper-alarm-slot, #whisper-tasks-slot, #corner-secret-zone, #mini-pomo-chip, #mini-timer-chip, #mini-sw-chip, #glance-pill, #workflow-pill')) return;
         triggerManualWake(e);
       });
       $('weather-widget').onclick = (e) => {
