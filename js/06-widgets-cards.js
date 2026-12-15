@@ -1305,31 +1305,39 @@ function updateTimerRingUI() {
 }
 
 const TimerEngine = (() => {
-  function start(totalSec, label) {
+  function runInterval() {
     const t = ApolloStore.get().timer;
-    t.active = true; t.totalSec = Math.max(1, Math.round(totalSec)); t.remainSec = t.totalSec;
-    t.paused = false; t.label = label || 'Focus Timer';
-    syncMiniChip();
-    updateTimerRingUI();
     clearInterval(timerInterval);
     timerInterval = setInterval(() => {
       if (!t.active || t.paused) return;
       t.remainSec--;
+      if (ApolloStore.saveTimerState) ApolloStore.saveTimerState();
       syncMiniChip();
       updateTimerRingUI();
       if (t.remainSec <= 0) {
         t.active = false;
         clearInterval(timerInterval);
+        if (ApolloStore.saveTimerState) ApolloStore.saveTimerState();
         syncMiniChip();
         VoiceEngine.playHarmonicChime([392.0, 493.88, 587.33]);
         VoiceEngine.speak(`${t.label} is complete, master.`);
       }
     }, 1000);
   }
+  function start(totalSec, label) {
+    const t = ApolloStore.get().timer;
+    t.active = true; t.totalSec = Math.max(1, Math.round(totalSec)); t.remainSec = t.totalSec;
+    t.paused = false; t.label = label || 'Focus Timer';
+    if (ApolloStore.saveTimerState) ApolloStore.saveTimerState();
+    syncMiniChip();
+    updateTimerRingUI();
+    runInterval();
+  }
   function pause() {
     const t = ApolloStore.get().timer;
     if (!t.active) return false;
     t.paused = true;
+    if (ApolloStore.saveTimerState) ApolloStore.saveTimerState();
     syncMiniChip();
     if (ApolloStore.get().activeCard?.type === 'timer') CardRenderer.render({ type: 'timer' });
     return true;
@@ -1338,6 +1346,8 @@ const TimerEngine = (() => {
     const t = ApolloStore.get().timer;
     if (!t.active) return false;
     t.paused = false;
+    if (ApolloStore.saveTimerState) ApolloStore.saveTimerState();
+    runInterval();
     syncMiniChip();
     if (ApolloStore.get().activeCard?.type === 'timer') CardRenderer.render({ type: 'timer' });
     return true;
@@ -1347,6 +1357,7 @@ const TimerEngine = (() => {
     if (!t.active) return false;
     t.remainSec += sec;
     t.totalSec += sec;
+    if (ApolloStore.saveTimerState) ApolloStore.saveTimerState();
     syncMiniChip();
     updateTimerRingUI();
     return true;
@@ -1356,8 +1367,14 @@ const TimerEngine = (() => {
     const wasActive = Boolean(t.active);
     t.active = false; t.paused = false; t.remainSec = 0;
     clearInterval(timerInterval);
+    if (ApolloStore.saveTimerState) ApolloStore.saveTimerState();
     syncMiniChip();
     return wasActive;
+  }
+  // Re-arm hydrated active timer on boot
+  if (ApolloStore.get().timer.active) {
+    syncMiniChip();
+    if (!ApolloStore.get().timer.paused && ApolloStore.get().timer.remainSec > 0) runInterval();
   }
   function statusText() {
     const t = ApolloStore.get().timer;

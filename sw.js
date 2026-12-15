@@ -1,7 +1,7 @@
 /* Apollo v4.0 — Cache-First Service Worker (Instant Offline Desk Boot) */
 'use strict';
 
-var CACHE_NAME = 'apollo-shell-v4.2';
+var CACHE_NAME = 'apollo-shell-v4.3';
 var SHELL_ASSETS = [
   './',
   './index.html',
@@ -62,7 +62,27 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  // Only cache same-origin app-shell requests; never intercept Worker/Open-Meteo/Gemini APIs
+  // Cache same-origin app-shell requests and Google Fonts; never intercept Worker/Open-Meteo/Gemini APIs
+  var isGoogleFonts = url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com';
+  if (isGoogleFonts) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(function (cache) {
+        return cache.match(req).then(function (cached) {
+          if (cached) return cached;
+          return fetch(req).then(function (networkRes) {
+            if (networkRes && (networkRes.ok || networkRes.type === 'opaque')) {
+              try { cache.put(req, networkRes.clone()); } catch (e) {}
+            }
+            return networkRes;
+          }).catch(function () {
+            return Response.error();
+          });
+        });
+      })
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf('/api/') !== -1) return;
 
@@ -70,18 +90,25 @@ self.addEventListener('fetch', function (event) {
   var isShellCode = /\/(js|css)\//.test(url.pathname);
   if (isNavigation || isShellCode) {
     event.respondWith(
-      fetch(req).then(function (networkRes) {
-        if (networkRes && networkRes.ok && networkRes.type === 'basic') {
-          var copy = networkRes.clone();
-          caches.open(CACHE_NAME).then(function (cache) { try { cache.put(req, copy); } catch (e) {} });
-        }
-        return networkRes;
-      }).catch(function () {
-        return caches.open(CACHE_NAME).then(function (cache) {
-          return cache.match(req).then(function (c) {
-            if (c) return c;
-            if (isNavigation) return cache.match('./index.html') || cache.match('./');
-            return cache.match(url.pathname).then(function (p) { return p || Response.error(); });
+      caches.open(CACHE_NAME).then(function (cache) {
+        return cache.match(req).then(function (cached) {
+          var bgUpdate = fetch(req).then(function (networkRes) {
+            if (networkRes && networkRes.ok && networkRes.type === 'basic') {
+              try { cache.put(req, networkRes.clone()); } catch (e) {}
+            }
+            return networkRes;
+          }).catch(function () { return null; });
+
+          if (cached) {
+            return cached;
+          }
+          return cache.match(url.pathname).then(function (pathCached) {
+            if (pathCached) return pathCached;
+            return bgUpdate.then(function (networkRes) {
+              if (networkRes) return networkRes;
+              if (isNavigation) return cache.match('./index.html') || cache.match('./');
+              return Response.error();
+            });
           });
         });
       })

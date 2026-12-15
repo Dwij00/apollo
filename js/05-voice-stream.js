@@ -348,6 +348,18 @@ const VoiceEngine = (() => {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recognition = null;
   let recognitionRunning = false;
+  let offlinePaused = false;
+  window.addEventListener('online', () => {
+    offlinePaused = false;
+    recConsecErrors = 0;
+    recBackoffMs = isAndroidDevice ? 480 : 400;
+    const lbl = $('presence-label');
+    if (lbl && lbl.textContent === 'Offline · Tap controls ready') lbl.textContent = '';
+    if (!ApolloStore.get().isMuted && !recognitionBlocked && !useRecorderFallback && !speechMutedForTTS) {
+      clearTimeout(restartRecTimer);
+      restartRecTimer = setTimeout(() => safeStartRecognition(), 300);
+    }
+  });
   let recognitionBlocked = false;
   let restartRecTimer = null;
   let wakeCommitTimer = null;
@@ -2291,7 +2303,7 @@ const VoiceEngine = (() => {
     const hasLiveTrack = micStream && micStream.getAudioTracks && micStream.getAudioTracks().some((t) => t.readyState === 'live');
     if (hasLiveTrack) {
       try { const ctx = getAudioContext(); if (ctx.state === 'suspended') await ctx.resume(); } catch (_) {}
-      if (useRecorderFallback) setPresenceVisual('live', 'MIC LIVE · ONLINE');
+      if (useRecorderFallback) setPresenceVisual('', '');
       return;
     }
     if (micRequestInFlight) return micRequestInFlight;
@@ -2312,7 +2324,7 @@ const VoiceEngine = (() => {
       micStream = await Promise.race([gumPromise, timeoutPromise]);
       const ctx = getAudioContext();
       if (ctx.state === 'suspended') await ctx.resume();
-      if (useRecorderFallback) setPresenceVisual('live', 'MIC LIVE · ONLINE');
+      if (useRecorderFallback) setPresenceVisual('', '');
       micSourceNode = ctx.createMediaStreamSource(micStream);
       micAnalyser = ctx.createAnalyser();
       micAnalyser.fftSize = 256;
@@ -2691,7 +2703,7 @@ const VoiceEngine = (() => {
             recognitionRunning = true;
             speechEverStarted = true;
             lastRecEventAt = Date.now();
-            setPresenceVisual('live', 'APK MIC LIVE · SAY "APOLLO"');
+            setPresenceVisual('', '');
             ApolloStore.setMicDiag('Android SpeechRecognizer', 'Mic: Native APK SpeechRecognizer active');
           } else if (stName === 'stopped' || stName === 'error') {
             recognitionRunning = false;
@@ -2707,7 +2719,7 @@ const VoiceEngine = (() => {
       if (NativeBridge.startListening(lang)) {
         recognitionRunning = true;
         lastRecEventAt = Date.now();
-        setPresenceVisual('live', 'APK MIC LIVE · SAY "APOLLO"');
+        setPresenceVisual('', '');
         ApolloStore.setMicDiag('Android SpeechRecognizer', 'Mic: Native APK SpeechRecognizer active');
         return;
       }
@@ -2753,15 +2765,17 @@ const VoiceEngine = (() => {
         audioCaptureRetries = 0;
         const dot = $('presence-dot');
         const lbl = $('presence-label');
-        if (dot) { dot.classList.remove('muted', 'needs-tap'); dot.classList.add('live'); const ps = $('presence-status'); if (ps) { ps.classList.add('is-live'); ps.classList.remove('is-needs-tap'); } }
-        if (lbl && !ApolloStore.get().isMuted) lbl.textContent = 'MIC LIVE · ONLINE';
+        const ps = $('presence-status');
+        if (dot) dot.classList.remove('muted', 'needs-tap', 'live');
+        if (ps) ps.classList.remove('is-live', 'is-needs-tap');
+        if (lbl) lbl.textContent = '';
         ApolloStore.setMicDiag('Web Speech API', 'Mic: Active (Continuous "Apollo" wake-word listening)');
       };
       curRec.onend = () => {
         if (recognition !== curRec) return;
         recognitionRunning = false;
         lastRecEventAt = Date.now();
-        if (!ApolloStore.get().isMuted && !recognitionBlocked && !useRecorderFallback && !speechMutedForTTS) {
+        if (!ApolloStore.get().isMuted && !recognitionBlocked && !useRecorderFallback && !speechMutedForTTS && navigator.onLine && !offlinePaused) {
           clearTimeout(restartRecTimer);
           restartRecTimer = setTimeout(() => safeStartRecognition(), recBackoffMs);
         }
@@ -2778,16 +2792,23 @@ const VoiceEngine = (() => {
           showToast('Switched to Tablet Recorder Mic (Whisper)');
           if (stMode === 'LISTENING' || stMode === 'FOLLOW_UP') startFallbackVoiceCapture({ isFollowUp: stMode === 'FOLLOW_UP' });
           else ensureMicAmplitude(true);
-        } else if (ev.error === 'network' || ev.error === 'aborted') {
+        } else if (ev.error === 'network' || !navigator.onLine) {
+          offlinePaused = true;
+          clearTimeout(restartRecTimer);
+          clearTimeout(speechStartWatchdog);
+          ApolloStore.setMode('AMBIENT_IDLE');
+          setPresenceVisual('muted', 'Offline · Tap controls ready');
+          ApolloStore.setMicDiag('Offline', 'Offline · Tap controls ready');
+          const qab = $('quick-action-bar');
+          if (qab) {
+            qab.classList.remove('hidden', 'is-hidden');
+            qab.style.display = '';
+          }
+        } else if (ev.error === 'aborted') {
           recConsecErrors++;
           if (recConsecErrors >= 3) {
             recConsecErrors = 0;
             resetRecognitionInstance();
-          }
-          if (ev.error === 'network') {
-            recBackoffMs = Math.min(8000, Math.round(recBackoffMs * 1.6));
-            ApolloStore.setMicDiag('Reconnecting', `Mic: WebSpeech network blip — retrying in ${Math.round(recBackoffMs / 1000)}s`);
-            if (stMode === 'LISTENING' || stMode === 'FOLLOW_UP') startFallbackVoiceCapture({ isFollowUp: stMode === 'FOLLOW_UP' });
           }
         } else if (ev.error === 'audio-capture') {
           stopMicStream();

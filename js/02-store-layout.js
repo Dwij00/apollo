@@ -365,9 +365,62 @@ const ApolloStore = (() => {
   let tasksV2 = [];
   let offlineQueue = [];
   let syncOutbox = [];
+  let masterMemory = [];
+  let studyStats = {};
+  let calendarCache = { events: [], ts: 0 };
+  let localCalendarEvents = [];
+  let savedTimer = null;
+  let savedPomodoro = null;
+  let savedStopwatch = null;
   try { tasks = JSON.parse(localStorage.getItem(LS.TASKS) || '[]'); } catch (_) {}
   try { reminders = JSON.parse(localStorage.getItem(LS.REMINDERS) || '[]'); } catch (_) {}
   try { alarms = JSON.parse(localStorage.getItem(LS.ALARMS) || '[]'); } catch (_) {}
+  try {
+    const rawMem = JSON.parse(localStorage.getItem('apollo_master_memory_v1') || 'null');
+    if (rawMem !== null && typeof rawMem === 'object') masterMemory = rawMem;
+  } catch (_) {}
+  try {
+    const rawStats = JSON.parse(localStorage.getItem('apollo_study_stats_v1') || 'null');
+    if (rawStats && typeof rawStats === 'object') studyStats = rawStats;
+  } catch (_) {}
+  try {
+    const rawCal = JSON.parse(localStorage.getItem('apollo_calendar_cache_v1') || 'null');
+    if (rawCal && typeof rawCal === 'object') calendarCache = rawCal;
+  } catch (_) {}
+  try {
+    const rawLocCal = JSON.parse(localStorage.getItem('apollo_local_calendar_events_v1') || '[]');
+    if (Array.isArray(rawLocCal)) localCalendarEvents = rawLocCal;
+  } catch (_) {}
+  try {
+    const t = JSON.parse(localStorage.getItem('apollo_timer_state_v1') || 'null');
+    if (t && typeof t === 'object') {
+      if (t.active && !t.paused && t.savedAt) {
+        const elapsed = Math.max(0, Math.floor((Date.now() - Number(t.savedAt)) / 1000));
+        t.remainSec = Math.max(0, Number(t.remainSec || 0) - elapsed);
+      }
+      savedTimer = t;
+    }
+  } catch (_) {}
+  try {
+    const p = JSON.parse(localStorage.getItem('apollo_pomodoro_state_v1') || 'null');
+    if (p && typeof p === 'object') {
+      if (p.active && !p.paused && p.savedAt) {
+        const elapsed = Math.max(0, Math.floor((Date.now() - Number(p.savedAt)) / 1000));
+        p.remainSec = Math.max(0, Number(p.remainSec || 0) - elapsed);
+      }
+      savedPomodoro = p;
+    }
+  } catch (_) {}
+  try {
+    const sw = JSON.parse(localStorage.getItem('apollo_stopwatch_state_v1') || 'null');
+    if (sw && typeof sw === 'object') {
+      if (sw.running && sw.savedAt) {
+        sw.elapsedMs = Number(sw.elapsedMs || 0) + Math.max(0, Date.now() - Number(sw.savedAt));
+        sw.startPerf = performance.now();
+      }
+      savedStopwatch = sw;
+    }
+  } catch (_) {}
   try {
     const rawInb = JSON.parse(localStorage.getItem(LS.MORNING_INBOX) || '[]');
     if (Array.isArray(rawInb)) morningInbox = rawInb;
@@ -405,6 +458,10 @@ const ApolloStore = (() => {
     syncOutbox,
     reminders,
     alarms,
+    masterMemory,
+    studyStats,
+    calendarCache,
+    localCalendarEvents,
     ringingAlarm: null,
     connectivity: { state: 'ONLINE_CLOUD', cloudOk: true, lanOk: false, lastProbeAt: 0 },
     sleep: {
@@ -421,10 +478,10 @@ const ApolloStore = (() => {
     },
     remDiffLog: null,
     morningInbox,
-    stopwatch: { running: false, elapsedMs: 0, startPerf: 0, laps: [] },
-    timer: { active: false, totalSec: 0, remainSec: 0, paused: false, label: 'Focus Timer' },
+    stopwatch: savedStopwatch || { running: false, elapsedMs: 0, startPerf: 0, laps: [] },
+    timer: savedTimer || { active: false, totalSec: 0, remainSec: 0, paused: false, label: 'Focus Timer' },
     micDiag: { engine: 'Initializing…', statusLine: 'Mic: Tap Clock or press Spacebar to speak' },
-    pomodoro: {
+    pomodoro: savedPomodoro || {
       active: false, phase: 'focus', cycle: 1, totalCycles: 4,
       focusSec: 25 * 60, breakSec: 5 * 60, longBreakSec: 15 * 60,
       remainSec: 25 * 60, paused: false, label: 'Pomodoro'
@@ -452,6 +509,8 @@ const ApolloStore = (() => {
     syncPushTimer = setTimeout(() => {
       if (typeof CloudGateway !== 'undefined' && state.gateway.online) {
         CloudGateway.syncMemory('push').catch(() => {});
+      } else if (typeof SyncOutboxEngine !== 'undefined' && SyncOutboxEngine.enqueue) {
+        SyncOutboxEngine.enqueue('memory_push', { source: 'store', ts: Date.now() });
       }
       if (typeof LaptopBridge !== 'undefined' && state.bridge.online) {
         LaptopBridge.syncMemory('push').catch(() => {});
@@ -508,6 +567,31 @@ const ApolloStore = (() => {
       try { localStorage.setItem(LS.ALARMS, JSON.stringify(state.alarms)); } catch (_) {}
       this.emit('alarms');
       scheduleSyncPush();
+    },
+    saveMasterMemory() {
+      try { localStorage.setItem('apollo_master_memory_v1', JSON.stringify(state.masterMemory)); } catch (_) {}
+      this.emit('masterMemory');
+      scheduleSyncPush();
+    },
+    saveStudyStats() {
+      try { localStorage.setItem('apollo_study_stats_v1', JSON.stringify(state.studyStats)); } catch (_) {}
+      this.emit('studyStats');
+      scheduleSyncPush();
+    },
+    saveTimerState() {
+      try {
+        localStorage.setItem('apollo_timer_state_v1', JSON.stringify({ ...state.timer, savedAt: Date.now() }));
+      } catch (_) {}
+    },
+    savePomodoroState() {
+      try {
+        localStorage.setItem('apollo_pomodoro_state_v1', JSON.stringify({ ...state.pomodoro, savedAt: Date.now() }));
+      } catch (_) {}
+    },
+    saveStopwatchState() {
+      try {
+        localStorage.setItem('apollo_stopwatch_state_v1', JSON.stringify({ ...state.stopwatch, savedAt: Date.now() }));
+      } catch (_) {}
     },
     saveMorningInbox() {
       try { localStorage.setItem(LS.MORNING_INBOX, JSON.stringify(state.morningInbox.slice(0, 20))); } catch (_) {}
