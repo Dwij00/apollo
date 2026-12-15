@@ -22,7 +22,7 @@ const DiagnosticDrawer = (() => {
     { path: 'clock.colonDot',  label: 'Colon Size',           min: 10,  max: 32,  step: 2,  unit: ' px' },
     { path: 'clock.radius',    label: 'Corner Radius',        min: 0,   max: 28,  step: 2,  unit: ' px' },
     { path: 'clock.offsetY',   label: 'Vertical Position (Y)',min: -80, max: 80,  step: 8,  unit: ' px' },
-    { path: 'clock.dimOpacity',label: 'Display Dimmer',       min: 20,  max: 100, step: 5,  unit: '%', scale: 100 }
+    { path: 'clock.dimOpacity',label: 'Display Dimmer',       min: 5,   max: 100, step: 5,  unit: '%', scale: 100 }
   ];
 
   const WIDGET_SPECS = [

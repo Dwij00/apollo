@@ -4569,16 +4569,16 @@ const VoiceEngine = (() => {
     }
 
     // 0D-Routines. Voice Routines & Three-Tier Sleep Triggers (deterministic fast-paths)
-    if (/^(?:total blackout|blackout sleep|blackout mode|lights out|turn off(?: the)? screen)[!.?]*$/.test(lower)) {
+    if (/^(?:(?:enter\s+)?(?:total\s+)?blackout(?:\s+(?:sleep|mode))?|lights out|turn off(?: the)? screen)[!.?]*$/.test(lower)) {
       await enterSleep('blackout', false);
       return;
     }
-    if (/^(?:bedside mode|bedside sleep|bedtime)[!.?]*$/.test(lower)) {
-      await enterSleep('bedside', false);
+    if (/^(?:(?:enter\s+)?(?:deep\s+sleep|full\s+sleep|(?:deep\s+)?ember(?:\s+mode)?))[!.?]*$/.test(lower)) {
+      await enterSleep('deep', false);
       return;
     }
-    if (/^(?:deep sleep|full sleep|good ?night|i'?m going to sleep|going to sleep|sleep mode|enter sleep(?: mode)?)[!.?]*$/.test(lower)) {
-      await enterSleep('deep', false);
+    if (/^(?:bedside mode|bedside sleep|bedtime|good ?night(?:\s+apollo)?|i'?m going to sleep|going to sleep|go to sleep|sleep mode|enter sleep(?: mode)?|sleep now|time for bed)[!.?]*$/.test(lower)) {
+      await enterSleep('bedside', false);
       return;
     }
     if (/^(?:evening review|end of day|shutdown review|evening shutdown)[!.?]*$/.test(lower)) {

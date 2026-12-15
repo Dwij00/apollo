@@ -1840,6 +1840,17 @@ const BedsideSleepEngine = (() => {
   let lastLcdBoostPct = -1;
   let lastLcdBoostAt = 0;
   let lastDriftMin = -1;
+  let lastSleepMode = null;
+
+  function setHardwareBrightness(pct) {
+    if (typeof ApolloNative !== 'undefined' && typeof ApolloNative.setBrightness === 'function') {
+      ApolloNative.setBrightness(pct);
+    } else if (typeof DeviceControlEngine !== 'undefined' && typeof DeviceControlEngine.setBrightness === 'function') {
+      DeviceControlEngine.setBrightness(pct);
+    } else if (typeof NativeBridge !== 'undefined' && NativeBridge.isAvailable && NativeBridge.isAvailable()) {
+      NativeBridge.setBrightness(pct);
+    }
+  }
 
   function syncAgentIndicator() {
     const el = $('bedside-agent-dot');
@@ -1896,6 +1907,17 @@ const BedsideSleepEngine = (() => {
     const st = ApolloStore.get();
     const isVisualSleep = st.mode === 'BEDSIDE_SLEEP' || st.mode === 'DEEP_SLEEP';
     if (!isVisualSleep && st.mode !== 'BLACKOUT_SLEEP') {
+      if (lastSleepMode !== null) {
+        lastSleepMode = null;
+        if (typeof syncScreenDimmer === 'function') {
+          syncScreenDimmer();
+        } else {
+          const dimEl = $('screen-dim-overlay');
+          if (dimEl) dimEl.style.opacity = '';
+        }
+        const dayBri = (typeof CustomLayoutEngine !== 'undefined' && CustomLayoutEngine.get && CustomLayoutEngine.get().clock?.dayBrightness) || 85;
+        setHardwareBrightness(dayBri);
+      }
       if (lastPreGlowAlpha !== 0) {
         lastPreGlowAlpha = 0;
         const g = $('sunrise-preglow');
@@ -1904,6 +1926,16 @@ const BedsideSleepEngine = (() => {
       const awakeEarlyBtn = $('btn-awake-early');
       if (awakeEarlyBtn) awakeEarlyBtn.classList.remove('visible');
       return;
+    }
+
+    if (st.mode !== lastSleepMode) {
+      lastSleepMode = st.mode;
+      const dimEl = $('screen-dim-overlay');
+      if (dimEl) {
+        const targetOpacity = st.mode === 'BLACKOUT_SLEEP' ? '1.0' : (st.mode === 'DEEP_SLEEP' ? '0.96' : '0.94');
+        dimEl.style.opacity = targetOpacity;
+      }
+      setHardwareBrightness(1);
     }
 
     if (isVisualSleep) {
