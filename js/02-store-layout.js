@@ -303,7 +303,8 @@ const CustomLayoutEngine = (() => {
     } catch (_) {}
     apply(cfg, { immediate: true });
     if (typeof TimeThemeEngine !== 'undefined') {
-      TimeThemeEngine.setThemePack('braun');
+      TimeThemeEngine.setThemePack('daylight-paper');
+      TimeThemeEngine.setDaylightPaperAuto(false);
       TimeThemeEngine.setOverride('auto');
     }
     syncSideEffects(prevStyle);
@@ -3986,7 +3987,7 @@ const TimeThemeEngine = (() => {
     const nowMs = nowDt.getTime();
     const minuteBucket = Math.floor(nowMs / 60000);
     const override = st.config.todOverride || 'auto';
-    const pack = VALID_PACKS.includes(st.config.themePack) ? st.config.themePack : 'braun';
+    const pack = VALID_PACKS.includes(st.config.themePack) ? st.config.themePack : 'daylight-paper';
     const autoPaper = Boolean(st.config.daylightPaperAuto);
     const code = Number(st.weather?.code || 0);
     const aqiBucket = Math.floor(Number(st.air?.naqi?.value || 0) / 50);
@@ -4077,7 +4078,7 @@ const TimeThemeEngine = (() => {
     apply,
     setOverride,
     setThemePack,
-    getThemePack: () => ApolloStore.get().config.themePack || 'braun',
+    getThemePack: () => ApolloStore.get().config.themePack || 'daylight-paper',
     setDaylightPaperAuto,
     getDaylightPaperAuto: () => Boolean(ApolloStore.get().config.daylightPaperAuto),
     resolveAtmosphere,

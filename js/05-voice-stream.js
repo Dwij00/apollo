@@ -1071,7 +1071,7 @@ const VoiceEngine = (() => {
         parser: extractGenerateContentAudio,
         body: {
           contents: [{
-            parts: [{ text: `Speak in a ${APOLLO_STYLE} tone: ${cleanText}` }]
+            parts: [{ text: cleanText }]
           }],
           generationConfig: {
             responseModalities: ['AUDIO'],
@@ -1087,7 +1087,7 @@ const VoiceEngine = (() => {
         parser: extractGenerateContentAudio,
         body: {
           contents: [{
-            parts: [{ text: `Speak in a ${APOLLO_STYLE} tone: ${cleanText}` }]
+            parts: [{ text: cleanText }]
           }],
           generationConfig: {
             responseModalities: ['AUDIO'],
@@ -4915,7 +4915,7 @@ const VoiceEngine = (() => {
     }
 
     // 9. Stopwatch Voice Commands
-    if (/\b(start|open|show|resume)\s+(?:the\s+)?stopwatch\b/.test(lower)) {
+    if (/\b(start|open|show|resume)\s+(?:(?:the|a|an)\s+)?stopwatch\b/.test(lower) || /^(?:please\s+)?stopwatch[!.?]*$/.test(lower)) {
       await executeAction({ type: 'stopwatch', cmd: 'start' }, 'Stopwatch started, master.', myTurn);
       return;
     }

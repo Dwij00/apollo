@@ -183,7 +183,7 @@ const ConfigLoader = {
       calendarUrl: (localStorage.getItem(LS.CALENDAR_URL) || '').trim(),
       calendarSecret: (localStorage.getItem(LS.CALENDAR_SECRET) || '').trim(),
       voiceId: (localStorage.getItem(LS.VOICE_ID) || '').trim(),
-      voicePreset: localStorage.getItem(LS.VOICE_PRESET) || 'Zubenelgenubi',
+      voicePreset: localStorage.getItem(LS.VOICE_PRESET) || 'Charon',
       city: localStorage.getItem(LS.CITY) || 'Ahmedabad',
       lat: parseFloat(localStorage.getItem(LS.LAT)) || 23.0225,
       lon: parseFloat(localStorage.getItem(LS.LON)) || 72.5714,
@@ -194,7 +194,7 @@ const ConfigLoader = {
       bridgeUrl: (localStorage.getItem(LS.BRIDGE_URL) || '').trim().replace(/\/+$/, ''),
       bridgeToken: (localStorage.getItem(LS.BRIDGE_TOKEN) || '').trim(),
       brainMode: localStorage.getItem(LS.BRAIN_MODE) || 'auto', // 'auto' (Cloud -> Ollama backup) | 'ollama' (Ollama -> Cloud)
-      themePack: localStorage.getItem(LS.THEME_PACK) || 'braun',
+      themePack: localStorage.getItem(LS.THEME_PACK) || 'daylight-paper',
       daylightPaperAuto: localStorage.getItem(LS.DAYLIGHT_PAPER_AUTO) === '1',
       thinkingStyle: localStorage.getItem(LS.THINKING_STYLE) || 'scramble'
     };
@@ -339,7 +339,7 @@ const ConfigLoader = {
   },
 
   activeVoiceName(cfg) {
-    return cfg.voiceId || cfg.voicePreset || 'Zubenelgenubi';
+    return cfg.voiceId || cfg.voicePreset || 'Charon';
   },
 
   init(existingCfg = null) {
