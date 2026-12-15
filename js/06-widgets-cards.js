@@ -320,6 +320,13 @@ const CalendarFeedService = (() => {
     try { localStorage.setItem(LS.LOCAL_CALENDAR_EVENTS, JSON.stringify(localEvents.slice(-80))); } catch (_) {}
   }
 
+  function saveCache(nextEvents) {
+    const list = Array.isArray(nextEvents) ? nextEvents : events;
+    try {
+      localStorage.setItem(LS.CALENDAR_CACHE, JSON.stringify({ events: list, ts: lastSyncAt || Date.now() }));
+    } catch (_) {}
+  }
+
   function toLocalIsoDate(ts) {
     const d = new Date(ts);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
