@@ -1,10 +1,11 @@
 /* Apollo v4.0 — Cache-First Service Worker (Instant Offline Desk Boot) */
 'use strict';
 
-var CACHE_NAME = 'apollo-shell-v4.3';
+var CACHE_NAME = 'apollo-shell-v4.4';
 var SHELL_ASSETS = [
   './',
   './index.html',
+  './manifest.json',
   './css/tokens.css?v=4.0',
   './css/clocks.css?v=4.0',
   './css/studio.css?v=4.0',

@@ -471,7 +471,9 @@ body[data-focus-active="true"] #solar-horizon-svg {
 body[data-focus-active="true"] #ambient-weather,
 body[data-focus-active="true"] #today-focus-card,
 body[data-focus-active="true"] .ambient-weather,
-body[data-focus-active="true"] .today-focus {
+body[data-focus-active="true"] .today-focus,
+body[data-focus-active="true"] #weather-widget,
+body[data-focus-active="true"] #whisper-tasks-slot {
   opacity: 0.25;
   transition: opacity 0.4s ease;
 }

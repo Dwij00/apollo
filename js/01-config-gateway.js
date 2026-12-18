@@ -52,7 +52,6 @@ async function fetchWithTimeout(url, opts = {}, timeoutMs = 8000, externalSignal
 
 const LS = {
   GEMINI_KEY: 'apollo_gemini_key',
-  GROQ_KEY: 'apollo_groq_key',
   OPENROUTER_KEY: 'apollo_openrouter_key',
   NIM_KEY: 'apollo_nim_key',
   CF_ACCOUNT: 'apollo_cf_account',
@@ -64,11 +63,6 @@ const LS = {
   FIRECRAWL_KEY: 'apollo_firecrawl_key',
   GATEWAY_URL: 'apollo_gateway_url',
   GATEWAY_TOKEN: 'apollo_gateway_token',
-  OLLAMA_URL: 'apollo_ollama_url',
-  CALENDAR_URL: 'apollo_calendar_url',
-  CALENDAR_SECRET: 'apollo_calendar_secret',
-  CALENDAR_CACHE: 'apollo_calendar_cache_v1',
-  LOCAL_CALENDAR_EVENTS: 'apollo_local_calendar_events_v1',
   VOICE_ID: 'apollo_voice_id',
   VOICE_PRESET: 'apollo_voice_preset',
   CITY: 'apollo_city',
@@ -94,8 +88,6 @@ const LS = {
   FK_BRIDGE: 'apollo_fk_bridge',
   FK_PORT: 'apollo_fk_port',
   FK_KEY: 'apollo_fk_key',
-  BRIDGE_URL: 'apollo_bridge_url',
-  BRIDGE_TOKEN: 'apollo_bridge_token',
   BRAIN_MODE: 'apollo_brain_mode',
   MASTER_MEMORY: 'apollo_master_memory_v1',
   MACRO_WEBHOOK: 'apollo_macro_webhook',
@@ -167,7 +159,6 @@ const ConfigLoader = {
     }
     const cfg = {
       geminiKey: (localStorage.getItem(LS.GEMINI_KEY) || '').trim(),
-      groqKey: (localStorage.getItem(LS.GROQ_KEY) || '').trim(),
       openrouterKey: (localStorage.getItem(LS.OPENROUTER_KEY) || '').trim(),
       nimKey: (localStorage.getItem(LS.NIM_KEY) || '').trim(),
       cfAccount: (localStorage.getItem(LS.CF_ACCOUNT) || '').trim(),
@@ -179,9 +170,6 @@ const ConfigLoader = {
       firecrawlKey: (localStorage.getItem(LS.FIRECRAWL_KEY) || '').trim(),
       gatewayUrl: isValidBridgeUrl(storedGwNorm) ? storedGwNorm : '',
       gatewayToken: (localStorage.getItem(LS.GATEWAY_TOKEN) || '').trim(),
-      ollamaUrl: (localStorage.getItem(LS.OLLAMA_URL) || '').trim().replace(/\/+$/, ''),
-      calendarUrl: (localStorage.getItem(LS.CALENDAR_URL) || '').trim(),
-      calendarSecret: (localStorage.getItem(LS.CALENDAR_SECRET) || '').trim(),
       voiceId: (localStorage.getItem(LS.VOICE_ID) || '').trim(),
       voicePreset: localStorage.getItem(LS.VOICE_PRESET) || 'Charon',
       city: localStorage.getItem(LS.CITY) || 'Ahmedabad',
@@ -191,8 +179,6 @@ const ConfigLoader = {
       fkBridge: localStorage.getItem(LS.FK_BRIDGE) !== '0',
       fkPort: parseInt(localStorage.getItem(LS.FK_PORT), 10) || 8080,
       fkKey: (localStorage.getItem(LS.FK_KEY) || '').trim(),
-      bridgeUrl: (localStorage.getItem(LS.BRIDGE_URL) || '').trim().replace(/\/+$/, ''),
-      bridgeToken: (localStorage.getItem(LS.BRIDGE_TOKEN) || '').trim(),
       brainMode: localStorage.getItem(LS.BRAIN_MODE) || 'auto', // 'auto' (Cloud -> Ollama backup) | 'ollama' (Ollama -> Cloud)
       themePack: localStorage.getItem(LS.THEME_PACK) || 'daylight-paper',
       daylightPaperAuto: localStorage.getItem(LS.DAYLIGHT_PAPER_AUTO) === '1',
@@ -227,11 +213,6 @@ const ConfigLoader = {
       localStorage.setItem(LS.GEMINI_KEY, str);
       return true;
     }
-    if (!str.includes('=') && /^gsk_[0-9A-Za-z_-]{15,}$/.test(str)) {
-      cfg.groqKey = str;
-      localStorage.setItem(LS.GROQ_KEY, str);
-      return true;
-    }
     if (!str.includes('=') && /^sk-or-v1-[0-9A-Za-z_-]{20,}$/.test(str)) {
       cfg.openrouterKey = str;
       localStorage.setItem(LS.OPENROUTER_KEY, str);
@@ -252,11 +233,6 @@ const ConfigLoader = {
       localStorage.setItem(LS.FIRECRAWL_KEY, str);
       return true;
     }
-    if (/^https:\/\/(calendar\.google\.com\/calendar\/ical\/|script\.google\.com\/macros\/s\/)/i.test(str) || (/^https?:\/\/.+\.ics(\?.*)?$/i.test(str))) {
-      cfg.calendarUrl = str;
-      localStorage.setItem(LS.CALENDAR_URL, str);
-      return true;
-    }
     if (!str.includes('=') && /^voice(key)?_[0-9A-Za-z_-]+$/.test(str)) {
       cfg.voiceId = str;
       localStorage.setItem(LS.VOICE_ID, str);
@@ -265,7 +241,6 @@ const ConfigLoader = {
 
     const params = new URLSearchParams(str);
     const key = (params.get('key') || params.get('gemini') || params.get('apikey') || '').trim();
-    const groq = (params.get('groq') || '').trim();
     const openrouter = (params.get('openrouter') || params.get('or') || '').trim();
     const nim = (params.get('nim') || params.get('nvidia') || '').trim();
     const cfAccount = (params.get('cfaccount') || params.get('cfa') || '').trim();
@@ -278,22 +253,16 @@ const ConfigLoader = {
     const rawGw = (params.get('gateway') || params.get('gw') || params.get('v') || params.get('vault') || '').trim();
     const gateway = this.normalizeGatewayUrl(rawGw);
     const gwtoken = (params.get('gwtoken') || params.get('token') || params.get('t') || '').trim();
-    const ollama = (params.get('ollama') || '').trim().replace(/\/+$/, '');
-    const calUrl = (params.get('cal') || params.get('calurl') || params.get('cal_url') || params.get('calendar') || params.get('ics') || params.get('ical') || params.get('gcal') || params.get('calendar_url') || '').trim();
-    const calSecret = (params.get('calsecret') || params.get('cal_secret') || params.get('calkey') || '').trim();
     const voice = (params.get('voice') || '').trim();
     const city = (params.get('city') || '').trim();
     const lat = params.get('lat');
     const lon = params.get('lon');
     const fkport = params.get('fkport');
     const fkkey = (params.get('fkkey') || '').trim();
-    const bridge = (params.get('bridge') || params.get('pc') || '').trim().replace(/\/+$/, '');
-    const bkey = (params.get('bkey') || params.get('btoken') || '').trim();
     const brain = (params.get('brain') || '').trim().toLowerCase();
     const theme = (params.get('theme') || '').trim().toLowerCase();
 
     if (key) { cfg.geminiKey = key; localStorage.setItem(LS.GEMINI_KEY, key); changed = true; }
-    if (groq) { cfg.groqKey = groq; localStorage.setItem(LS.GROQ_KEY, groq); changed = true; }
     if (openrouter) { cfg.openrouterKey = openrouter; localStorage.setItem(LS.OPENROUTER_KEY, openrouter); changed = true; }
     if (nim) { cfg.nimKey = nim; localStorage.setItem(LS.NIM_KEY, nim); changed = true; }
     if (cfAccount) { cfg.cfAccount = cfAccount; localStorage.setItem(LS.CF_ACCOUNT, cfAccount); changed = true; }
@@ -306,9 +275,6 @@ const ConfigLoader = {
     if (gateway && isValidBridgeUrl(gateway)) { cfg.gatewayUrl = gateway; localStorage.setItem(LS.GATEWAY_URL, gateway); changed = true; }
     else if (rawGw) { this.lastError = `Invalid gateway URL (${rawGw.slice(0, 48)})`; }
     if (gwtoken) { cfg.gatewayToken = gwtoken; localStorage.setItem(LS.GATEWAY_TOKEN, gwtoken); changed = true; }
-    if (ollama && /^https?:\/\/.+/.test(ollama)) { cfg.ollamaUrl = ollama; localStorage.setItem(LS.OLLAMA_URL, ollama); changed = true; }
-    if (calUrl && /^https?:\/\/.+/.test(calUrl)) { cfg.calendarUrl = calUrl; localStorage.setItem(LS.CALENDAR_URL, calUrl); changed = true; }
-    if (calSecret) { cfg.calendarSecret = calSecret; localStorage.setItem(LS.CALENDAR_SECRET, calSecret); changed = true; }
     if (voice) {
       if (/^voice(key)?_/i.test(voice)) {
         cfg.voiceId = voice; localStorage.setItem(LS.VOICE_ID, voice);
@@ -323,8 +289,6 @@ const ConfigLoader = {
     if (lon && !isNaN(parseFloat(lon))) { cfg.lon = parseFloat(lon); localStorage.setItem(LS.LON, String(cfg.lon)); changed = true; }
     if (fkport && !isNaN(parseInt(fkport, 10))) { cfg.fkPort = parseInt(fkport, 10); localStorage.setItem(LS.FK_PORT, String(cfg.fkPort)); changed = true; }
     if (fkkey) { cfg.fkKey = fkkey; localStorage.setItem(LS.FK_KEY, fkkey); changed = true; }
-    if (bridge && isValidBridgeUrl(bridge)) { cfg.bridgeUrl = bridge; localStorage.setItem(LS.BRIDGE_URL, bridge); changed = true; }
-    if (bkey) { cfg.bridgeToken = bkey; localStorage.setItem(LS.BRIDGE_TOKEN, bkey); changed = true; }
     if (brain === 'auto' || brain === 'ollama') { cfg.brainMode = brain; localStorage.setItem(LS.BRAIN_MODE, brain); changed = true; }
     if (['braun', 'flexoki-dark', 'leica', 'espresso', 'daylight-paper'].includes(theme)) {
       cfg.themePack = theme; localStorage.setItem(LS.THEME_PACK, theme); changed = true;
@@ -1225,322 +1189,22 @@ const DeviceControlEngine = (() => {
    automatically whenever apollo_bridge.py is reachable.
    ========================================================================= */
 const LaptopBridge = (() => {
-  let pollTimer = null;
-  let inboxBusy = false;
-  let pingBusy = false;
-  let failStreak = 0;
-
-  function authHeaders() {
-    const cfg = ApolloStore.get().config;
-    const h = { 'Content-Type': 'application/json' };
-    if (cfg.bridgeToken) h['X-Apollo-Token'] = cfg.bridgeToken;
-    return h;
-  }
-
-  function updateVisualState() {
-    const b = ApolloStore.get().bridge;
-    document.body.classList.toggle('bridge-online', b.online);
-    const pill = $('bridge-pill-text');
-    if (pill) {
-      pill.textContent = b.ollamaReady ? 'PC + OLLAMA' : 'PC LINKED';
-    }
-    ApolloStore.emit('bridge');
-  }
-
-  async function ping(quiet = true) {
-    const st = ApolloStore.get();
-    const url = st.config.bridgeUrl;
-    if (!url) {
-      st.bridge.online = false;
-      st.bridge.ollamaReady = false;
-      st.bridge.lastError = '';
-      updateVisualState();
-      return false;
-    }
-    if (pingBusy) return st.bridge.online;
-    pingBusy = true;
-    try {
-      const res = await fetchWithTimeout(`${url}/api/status`, {
-        method: 'GET',
-        headers: authHeaders()
-      }, 3500);
-      if (!res.ok) {
-        st.bridge.online = false;
-        st.bridge.lastError = `HTTP ${res.status} (check bridge token)`;
-        updateVisualState();
-        return false;
-      }
-      const d = await res.json();
-      const wasOffline = !st.bridge.online;
-      st.bridge.online = true;
-      st.bridge.host = d.host || 'Laptop';
-      st.bridge.os = d.os || '';
-      st.bridge.ollamaReady = Boolean(d.ollama_ready);
-      st.bridge.ollamaModel = d.ollama_model || '';
-      st.bridge.ttsReady = Boolean(d.tts_ready);
-      st.bridge.ttsEngine = d.tts_engine || '';
-      st.bridge.lastError = '';
-      if (Array.isArray(d.mcp_servers)) st.bridge.mcpServers = d.mcp_servers;
-      updateVisualState();
-      if (wasOffline || !st.bridge.mcpTools.length) {
-        fetchMcpTools(true);
-        syncMemory('pull').catch(() => {});
-      }
-      if (!quiet) showToast(`Connected to ${st.bridge.host}${st.bridge.ollamaReady ? ' + Ollama' : ''}${st.bridge.mcpTools.length ? ' · ' + st.bridge.mcpTools.length + ' MCP' : ''}`);
-      return true;
-    } catch (err) {
-      st.bridge.online = false;
-      st.bridge.ollamaReady = false;
-      st.bridge.lastError = 'Laptop offline (Apollo running standalone)';
-      updateVisualState();
-      if (!quiet) showToast('Laptop bridge unreachable — standalone mode active');
-      return false;
-    } finally {
-      pingBusy = false;
-    }
-  }
-
-  async function fetchMcpTools(quiet = false) {
-    const st = ApolloStore.get();
-    if (!st.config.bridgeUrl || !st.bridge.online) return [];
-    try {
-      const res = await fetchWithTimeout(`${st.config.bridgeUrl}/mcp/tools`, {
-        method: 'GET',
-        headers: authHeaders()
-      }, 4500);
-      if (!res.ok) return [];
-      const d = await res.json();
-      const tools = Array.isArray(d.tools) ? d.tools : [];
-      st.bridge.mcpTools = tools;
-      if (Array.isArray(d.servers)) st.bridge.mcpServers = d.servers;
-      ApolloStore.emit('bridge');
-      if (!quiet) showToast(`Loaded ${tools.length} MCP tools from laptop`);
-      return tools;
-    } catch (_) {
-      return st.bridge.mcpTools || [];
-    }
-  }
-
-  async function callMcpTool(server, tool, args = {}, signal = null) {
-    const st = ApolloStore.get();
-    if (!st.config.bridgeUrl || !st.bridge.online) return { ok: false, error: 'Laptop bridge offline' };
-    try {
-      const res = await fetchWithTimeout(`${st.config.bridgeUrl}/mcp/call`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ server, tool, args })
-      }, 12000, signal);
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok || d.ok === false) return { ok: false, error: d.error || `HTTP ${res.status}` };
-      return { ok: true, result: d.result ?? d.output ?? d };
-    } catch (e) {
-      return { ok: false, error: e?.message || 'MCP call failed' };
-    }
-  }
-
-  async function search(query, signal = null) {
-    const st = ApolloStore.get();
-    if (!st.config.bridgeUrl || !st.bridge.online) return null;
-    try {
-      const res = await fetchWithTimeout(`${st.config.bridgeUrl}/api/search`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ query })
-      }, 5500, signal);
-      if (!res.ok) return null;
-      const d = await res.json();
-      return d && d.ok && d.text ? d : null;
-    } catch (_) { return null; }
-  }
-
-  async function proxyLLM(url, headers, body, timeoutMs = 12000, signal = null) {
-    const st = ApolloStore.get();
-    if (!st.config.bridgeUrl || !st.bridge.online) return null;
-    try {
-      const res = await fetchWithTimeout(`${st.config.bridgeUrl}/api/proxy`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ url, headers, body })
-      }, timeoutMs, signal);
-      return res;
-    } catch (_) { return null; }
-  }
-
-  function mergeRemoteStoreLists(d) {
-    if (!d || typeof d !== 'object') return;
-    const st = ApolloStore.get();
-    ApolloStore.setRemoteSyncFlag(true);
-    try {
-      if (d.memory) MasterMemoryEngine.mergeSyncPayload(d.memory);
-      const mergeById = (curArr, remArr) => {
-        const map = new Map((curArr || []).map((x) => [String(x.id), x]));
-        let changed = false;
-        for (const item of (Array.isArray(remArr) ? remArr : [])) {
-          if (!item || item.id == null) continue;
-          const k = String(item.id);
-          const cur = map.get(k);
-          if (!cur || Number(item.updatedAt || 0) > Number(cur.updatedAt || 0)) {
-            map.set(k, item);
-            changed = true;
-          }
-        }
-        return changed ? [...map.values()] : null;
-      };
-      const nextTasks = mergeById(st.tasks, d.tasks);
-      if (nextTasks) { st.tasks = nextTasks.slice(0, 50); ApolloStore.saveTasks(); }
-      const nextRems = mergeById(st.reminders, d.reminders);
-      if (nextRems) { st.reminders = nextRems.slice(0, 50); ApolloStore.saveReminders(); }
-      const nextAlarms = mergeById(st.alarms, d.alarms);
-      if (nextAlarms) { st.alarms = nextAlarms.slice(0, 30); ApolloStore.saveAlarms(); }
-      if (Array.isArray(d.tasksV2) && typeof TaskV2Engine !== 'undefined' && TaskV2Engine.mergeRemote) {
-        TaskV2Engine.mergeRemote(d.tasksV2);
-      }
-      if ((Array.isArray(d.cognitiveNodes) || Array.isArray(d.cognitiveEdges)) && typeof CognitiveGraphEngine !== 'undefined' && CognitiveGraphEngine.mergeRemote) {
-        CognitiveGraphEngine.mergeRemote(d.cognitiveNodes || [], d.cognitiveEdges || []);
-      }
-    } finally {
-      ApolloStore.setRemoteSyncFlag(false);
-    }
-  }
-
-  async function syncMemory(mode = 'both') {
-    const st = ApolloStore.get();
-    if (!st.config.bridgeUrl || !st.bridge.online) return false;
-    try {
-      if (mode === 'pull' || mode === 'both') {
-        const res = await fetchWithTimeout(`${st.config.bridgeUrl}/api/memory`, {
-          method: 'GET',
-          headers: authHeaders()
-        }, 4000);
-        if (res.ok) {
-          const d = await res.json();
-          mergeRemoteStoreLists(d);
-        }
-      }
-      if (mode === 'push' || mode === 'both') {
-        const cg = typeof CognitiveGraphEngine !== 'undefined' ? CognitiveGraphEngine.getAll() : { nodes: [], edges: [] };
-        await fetchWithTimeout(`${st.config.bridgeUrl}/api/memory`, {
-          method: 'POST',
-          headers: authHeaders(),
-          body: JSON.stringify({
-            memory: MasterMemoryEngine.exportSyncPayload(),
-            tasks: st.tasks.slice(0, 50),
-            tasksV2: (st.tasksV2 || []).slice(0, 200),
-            cognitiveNodes: (cg.nodes || []).slice(0, 120),
-            cognitiveEdges: (cg.edges || []).slice(0, 250),
-            reminders: st.reminders.slice(0, 50),
-            alarms: st.alarms.slice(0, 30)
-          })
-        }, 4000);
-      }
-      return true;
-    } catch (_) { return false; }
-  }
-
-  async function pollInbox() {
-    const st = ApolloStore.get();
-    if (inboxBusy || !st.config.bridgeUrl || !st.bridge.online || st.mode === 'BLACKOUT_SLEEP') return;
-    inboxBusy = true;
-    try {
-      const res = await fetchWithTimeout(`${st.config.bridgeUrl}/api/inbox`, {
-        method: 'GET',
-        headers: authHeaders()
-      }, 3500);
-      if (!res.ok) return;
-      const data = await res.json();
-      if (Array.isArray(data.commands)) {
-        for (const cmd of data.commands) {
-          if (cmd && cmd.action) {
-            await VoiceEngine.runExternalAction(cmd.action, cmd.speak || '');
-          } else if (cmd && cmd.command) {
-            await VoiceEngine.runExternalCommand(cmd.command);
-          }
-        }
-      }
-    } catch (_) {} finally {
-      inboxBusy = false;
-    }
-  }
-
-  async function sendPC(action, payload = {}) {
-    const st = ApolloStore.get();
-    if (!st.config.bridgeUrl) return { ok: false, reason: 'no_bridge' };
-    try {
-      const res = await fetchWithTimeout(`${st.config.bridgeUrl}/api/pc`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ action, ...payload })
-      }, 5000);
-      if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
-      const d = await res.json();
-      st.bridge.online = true;
-      updateVisualState();
-      return { ok: Boolean(d.ok), message: d.message || '' };
-    } catch (_) {
-      st.bridge.online = false;
-      updateVisualState();
-      return { ok: false, reason: 'offline' };
-    }
-  }
-
-  async function askOllama(systemPrompt, userPrompt, signal = null) {
-    const st = ApolloStore.get();
-    if (!st.config.bridgeUrl || !st.bridge.online || !st.bridge.ollamaReady) return null;
-    try {
-      const res = await fetchWithTimeout(`${st.config.bridgeUrl}/api/ollama`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ system: systemPrompt, prompt: userPrompt })
-      }, 18000, signal);
-      if (!res.ok) return null;
-      const d = await res.json();
-      return d.text || null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  function init() {
-    let tickCount = 0;
-    clearTimeout(pollTimer);
-    async function loop() {
-      const st = ApolloStore.get();
-      let nextMs = 4500;
-      if (st.config.bridgeUrl && st.mode !== 'BLACKOUT_SLEEP') {
-        tickCount++;
-        if (!st.bridge.online) {
-          const ok = await ping(true);
-          failStreak = ok ? 0 : Math.min(failStreak + 1, 5);
-          nextMs = ok ? 4500 : Math.min(30000, 6000 * Math.pow(1.6, failStreak));
-        } else {
-          failStreak = 0;
-          await pollInbox();
-          if (tickCount % 8 === 0) await ping(true);
-        }
-      } else {
-        nextMs = 8000;
-      }
-      pollTimer = setTimeout(loop, nextMs);
-    }
-    ping(true).finally(() => { pollTimer = setTimeout(loop, 4500); });
-  }
-
-  async function synthesizeTTS(text, signal = null) {
-    const st = ApolloStore.get();
-    if (!st.config.bridgeUrl || !st.bridge.online || !st.bridge.ttsReady) return null;
-    try {
-      const res = await fetchWithTimeout(`${st.config.bridgeUrl}/api/tts`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ text })
-      }, 8000, signal);
-      if (!res.ok) return null;
-      const ab = await res.arrayBuffer();
-      return (ab && ab.byteLength > 64) ? ab : null;
-    } catch (_) { return null; }
-  }
-
-  return { init, ping, sendPC, askOllama, fetchMcpTools, callMcpTool, search, proxyLLM, syncMemory, synthesizeTTS, updateVisualState };
+  const noop = async () => false;
+  const noopNull = async () => null;
+  const noopArr = async () => [];
+  return {
+    init() {},
+    ping: noop,
+    sendPC: noopNull,
+    askOllama: noopNull,
+    fetchMcpTools: noopArr,
+    callMcpTool: noopNull,
+    search: noopNull,
+    proxyLLM: noopNull,
+    syncMemory: noop,
+    synthesizeTTS: noopNull,
+    updateVisualState() {}
+  };
 })();
 
 const CloudGateway = (() => {
