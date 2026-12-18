@@ -45,8 +45,7 @@ const DiagnosticDrawer = (() => {
         { path: 'widgets.horizon.offsetY',   label: 'Y-Offset',       min: -40, max: 40,  step: 4,  unit: ' px' }
       ],
       toggles: [
-        { path: 'widgets.horizon.showMarker', label: 'Sun / Moon Marker' },
-        { path: 'widgets.horizon.showEvents', label: 'Calendar Event Dots' }
+        { path: 'widgets.horizon.showMarker', label: 'Sun / Moon Marker' }
       ]
     },
     {
@@ -405,24 +404,11 @@ const DiagnosticDrawer = (() => {
       $('btn-fk-bridge').textContent = `FK Sleep Dimmer: ${st.config.fkBridge ? 'On' : 'Off'}`;
       $('btn-fk-bridge').classList.toggle('selected', st.config.fkBridge);
     }
-    const b = st.bridge;
-    const bLine = $('bridge-status-line');
-    if (bLine) {
-      if (!st.config.bridgeUrl) bLine.textContent = 'Laptop: Standalone Mode (add #bridge=https://...&bkey=... to link)';
-      else if (b.online) bLine.textContent = `Laptop: ONLINE (${b.host} · ${b.os}) · Ollama: ${b.ollamaReady ? b.ollamaModel : 'Not running'}`;
-      else bLine.textContent = `Laptop: Offline (${b.lastError || 'Standalone active'}) · ${st.config.bridgeUrl}`;
-    }
-    const brainBtn = $('btn-brain-mode');
-    if (brainBtn) {
-      brainBtn.textContent = st.config.brainMode === 'ollama' ? 'Brain: Ollama Primary' : 'Brain: Cloud + Ollama Backup';
-      brainBtn.classList.toggle('selected', st.config.brainMode === 'ollama');
-    }
     const rd = st.routerDiag || {};
     if ($('router-status-line')) {
       $('router-status-line').textContent = `Router: ${rd.lastProvider || 'Ready'} · ${rd.lastLane || '—'} · ${rd.lastLatencyMs ? rd.lastLatencyMs + 'ms' : '—'} · Search: ${rd.lastSearchSource || '—'}${rd.hedgedWins ? ` · Hedged wins: ${rd.hedgedWins}` : ''}`;
     }
     if ($('mcp-status-line')) {
-      const mcpCnt = Array.isArray(b.mcpTools) ? b.mcpTools.length : 0;
       const gwText = st.config.gatewayUrl
         ? (st.gateway.online
             ? (st.gateway.guest
@@ -438,7 +424,7 @@ const DiagnosticDrawer = (() => {
         : (/android/i.test(navigator.userAgent) ? (location.protocol === 'file:' ? 'Tablet Local' : 'Tablet Web') : 'Desktop');
       if ($('diag-drawer-title')) $('diag-drawer-title').textContent = `Apollo Studio · ${APOLLO_BUILD.version}`;
       if ($('diag-version-line')) $('diag-version-line').textContent = `Build: ${APOLLO_BUILD.label} · ${APOLLO_BUILD.builtAt}`;
-      $('mcp-status-line').textContent = `Build: ${APOLLO_BUILD.version} · Runtime: ${rtMode}${bgText} · MCP Host: ${b.online ? `${mcpCnt} tools` : 'Offline'} · ${gwText}${cfgErrText}`;
+      $('mcp-status-line').textContent = `Build: ${APOLLO_BUILD.version} · Runtime: ${rtMode}${bgText} · ${gwText}${cfgErrText}`;
       const guestBadge = $('guest-mode-badge');
       if (guestBadge) guestBadge.style.display = (st.gateway?.online && st.gateway?.guest) ? 'block' : 'none';
     }
@@ -447,10 +433,9 @@ const DiagnosticDrawer = (() => {
       const snap = VoiceEngine.getProviderHealth ? VoiceEngine.getProviderHealth() : {};
       const cfg = st.config;
       const configuredMap = {
-        gateway: Boolean(cfg.gatewayUrl), gemini: Boolean(cfg.geminiKey), groq: Boolean(cfg.groqKey),
+        gateway: Boolean(cfg.gatewayUrl), gemini: Boolean(cfg.geminiKey),
         nim: Boolean(cfg.nimKey), cloudflare: Boolean(cfg.cfAccount && cfg.cfToken),
-        openrouter: Boolean(cfg.openrouterKey), zai: Boolean(cfg.zaiKey), cohere: Boolean(cfg.cohereKey),
-        ollama: Boolean(b.ollamaReady || cfg.ollamaUrl || !/android/i.test(navigator.userAgent))
+        openrouter: Boolean(cfg.openrouterKey), zai: Boolean(cfg.zaiKey), cohere: Boolean(cfg.cohereKey)
       };
       const items = Object.keys(configuredMap).filter((k) => configuredMap[k]).map((id) => {
         const p = snap[id] || { state: 'CLOSED', ewmaMs: 0, cooldownUntil: 0 };
@@ -803,8 +788,6 @@ const DiagnosticDrawer = (() => {
         showToast(next === 'hmsms' ? 'Clock: Hours, Minutes, Seconds & ms' : (next === 'hms' ? 'Clock: Hours, Minutes & Seconds' : 'Clock: Hours & Minutes'));
       };
     }
-    $('btn-open-ytm-diag').onclick = () => { setOpen(false); openYouTubeMusicDirect(); };
-
     $('btn-fk-bridge').onclick = () => {
       const cfg = ApolloStore.get().config;
       cfg.fkBridge = !cfg.fkBridge;
@@ -876,12 +859,6 @@ const DiagnosticDrawer = (() => {
       if (VoiceEngine.resetProviderBreakers) VoiceEngine.resetProviderBreakers();
       syncUI();
       showToast('All Omni-Router circuit breakers reset');
-    };
-    if ($('btn-refresh-mcp')) $('btn-refresh-mcp').onclick = async () => {
-      await LaptopBridge.ping(true);
-      const tools = await LaptopBridge.fetchMcpTools(false);
-      if (!tools.length && !ApolloStore.get().bridge.online) showToast('Laptop bridge offline');
-      syncUI();
     };
     if ($('btn-sync-memory')) $('btn-sync-memory').onclick = async () => {
       const st = ApolloStore.get();
@@ -974,30 +951,6 @@ const DiagnosticDrawer = (() => {
       showToast(`Auto-Learn Mode ${on ? 'On' : 'Off'}`);
     };
     if ($('btn-open-digest')) $('btn-open-digest').onclick = () => openStudioCard({ type: 'digest' });
-
-    $('btn-brain-mode').onclick = () => {
-      const cfg = ApolloStore.get().config;
-      cfg.brainMode = cfg.brainMode === 'ollama' ? 'auto' : 'ollama';
-      localStorage.setItem(LS.BRAIN_MODE, cfg.brainMode);
-      syncUI();
-      showToast(cfg.brainMode === 'ollama' ? 'Brain: Laptop Ollama Primary' : 'Brain: Cloud + Ollama Backup');
-    };
-    $('btn-bridge-ping').onclick = async () => { await LaptopBridge.ping(false); syncUI(); };
-    $('btn-bridge-ytm').onclick = async () => {
-      const r = await LaptopBridge.sendPC('play_pause');
-      showToast(r.ok ? 'Sent Play/Pause to laptop' : 'Laptop bridge offline');
-    };
-    $('btn-bridge-clear').onclick = () => {
-      localStorage.removeItem(LS.BRIDGE_URL);
-      localStorage.removeItem(LS.BRIDGE_TOKEN);
-      const cfg = ApolloStore.get().config;
-      cfg.bridgeUrl = ''; cfg.bridgeToken = '';
-      ApolloStore.get().bridge.online = false;
-      ApolloStore.get().bridge.ollamaReady = false;
-      LaptopBridge.updateVisualState();
-      syncUI();
-      showToast('Laptop unlinked — standalone mode');
-    };
 
     $('diag-voice-grid').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-voice]');
@@ -1113,7 +1066,6 @@ const DiagnosticDrawer = (() => {
       }
       openStudioCard({ type: 'tasks' });
     };
-    $('btn-test-youtube').onclick = () => { setOpen(false); YouTubeStreamer.playByQuery('lofi beats to relax study', 'jfKfPfyJRdk'); };
 
     $('diag-sky-grid').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-sky]');
@@ -1331,26 +1283,11 @@ window.addEventListener('DOMContentLoaded', () => {
     CardRenderer.show({ type: 'help' });
   };
 
-  $('btn-yt-pause').onclick = () => YouTubeStreamer.setPaused(!ApolloStore.get().youtube.paused);
-  $('btn-yt-close').onclick = () => YouTubeStreamer.close(true);
-  $('btn-yt-wake').onclick = () => {
-    YouTubeStreamer.setPaused(true);
-    VoiceEngine.summonApollo(true);
-  };
-
   $('btn-music-exit').onclick = () => VoiceEngine.returnToIdle();
   $('btn-lyric-minus').onclick = () => MusicModeRenderer.nudge(-500);
   $('btn-lyric-plus').onclick = () => MusicModeRenderer.nudge(500);
   $('btn-lyric-toggle').onclick = () => MusicModeRenderer.togglePause();
-  $('btn-open-ytm-music').onclick = () => openYouTubeMusicDirect();
   $('btn-music-wake').onclick = () => VoiceEngine.summonApollo(true);
-
-  // Laptop YouTube Music Hardware Controls (visible only when Laptop Extension is online)
-  $('btn-pc-prev').onclick = () => LaptopBridge.sendPC('prev');
-  $('btn-pc-playpause').onclick = () => LaptopBridge.sendPC('play_pause');
-  $('btn-pc-next').onclick = () => LaptopBridge.sendPC('next');
-  $('btn-pc-voldown').onclick = () => LaptopBridge.sendPC('vol_down');
-  $('btn-pc-volup').onclick = () => LaptopBridge.sendPC('vol_up');
 
   // Deep Sleep Blackout Curtain: hold 2s on blackout curtain wakes; Bedside Sleep micro-controls handle bedtime cleanly
   let sleepHoldTimer = null;

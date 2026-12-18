@@ -39,17 +39,7 @@ const SolarHorizonSVG = (() => {
         markerSvg = `<path d="M${mx - 2} ${y + 3} A3.4 3.4 0 1 0 ${mx + 3} ${y + 7.5} A2.6 2.6 0 1 1 ${mx - 2} ${y + 3} Z" fill="${moonCol}"/>`;
       }
     }
-    let calSvg = '';
-    if (showEvents && !priv && typeof CalendarFeedService !== 'undefined') {
-      const evs = CalendarFeedService.getUpcoming(5);
-      for (const ev of evs) {
-        const diff = ev.startTs - (astro.sunriseMs || nowMs);
-        if (diff >= 0 && diff <= dayLen) {
-          const ex = Math.round(x0 + span * (diff / dayLen));
-          calSvg += `<rect x="${ex - 1}" y="${y - 5}" width="3" height="3" fill="#D0923E" opacity="0.85"/>`;
-        }
-      }
-    }
+    const calSvg = '';
     svg.innerHTML =
       `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="${lineCol}" stroke-width="${thick}" shape-rendering="crispEdges"/>` +
       `<line x1="${x0}" y1="${y - 3}" x2="${x0}" y2="${y + 3}" stroke="${tickCol}" stroke-width="1" shape-rendering="crispEdges"/>` +
@@ -252,17 +242,7 @@ const WebSearchService = (() => {
       }
     }
 
-    // 2. Laptop Bridge Search (CORS-free server-side search on Windows PC)
-    if (st.bridge.online && typeof LaptopBridge !== 'undefined' && LaptopBridge.search) {
-      const br = await LaptopBridge.search(q, signal);
-      if (br && br.text) {
-        const brSources = Array.isArray(br.sources) ? br.sources : [];
-        setSource(`Bridge (${br.source || 'pc'})`, brSources);
-        return { text: sanitizeUntrustedWebText(br.text, 2200), sources: lastSources, cleanQuery: q };
-      }
-    }
-
-    // 3. Standalone browser fallback: skip Wikipedia on time-sensitive queries (news/prices/scores) so stale articles never poison live facts
+    // 2. Standalone browser fallback: skip Wikipedia on time-sensitive queries (news/prices/scores) so stale articles never poison live facts
     if (!isTimeSensitive) {
       const wiki = await searchWikipedia(q, signal);
       if (wiki.items.length) {
@@ -293,580 +273,20 @@ const WebSearchService = (() => {
   };
 })();
 
-/* =========================================================================
-   MODULE 4B: GOOGLE CALENDAR SERVICE (READ + WRITE + PERMANENT MEMORY)
-   ========================================================================= */
-const CalendarFeedService = (() => {
-  let events = [];
-  let localEvents = [];
-  let lastSyncAt = 0;
-  let lastError = '';
-
-  function loadCache() {
-    try {
-      const cached = JSON.parse(localStorage.getItem(LS.CALENDAR_CACHE) || 'null');
-      if (cached && Array.isArray(cached.events)) {
-        events = cached.events;
-        lastSyncAt = cached.ts || 0;
-      }
-    } catch (_) {}
-    try {
-      const loc = JSON.parse(localStorage.getItem(LS.LOCAL_CALENDAR_EVENTS) || '[]');
-      if (Array.isArray(loc)) localEvents = loc;
-    } catch (_) {}
-  }
-
-  function saveLocalEvents() {
-    try { localStorage.setItem(LS.LOCAL_CALENDAR_EVENTS, JSON.stringify(localEvents.slice(-80))); } catch (_) {}
-  }
-
-  function saveCache(nextEvents) {
-    const list = Array.isArray(nextEvents) ? nextEvents : events;
-    try {
-      localStorage.setItem(LS.CALENDAR_CACHE, JSON.stringify({ events: list, ts: lastSyncAt || Date.now() }));
-    } catch (_) {}
-  }
-
-  function toLocalIsoDate(ts) {
-    const d = new Date(ts);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
-  function getMergedEvents() {
-    const startFloor = new Date();
-    startFloor.setHours(0, 0, 0, 0);
-    const minTs = startFloor.getTime();
-    const maxTs = startFloor.getTime() + 180 * 24 * 60 * 60 * 1000;
-    const map = new Map();
-    const addItem = (ev, isLocal) => {
-      if (!ev || !ev.title || !ev.startTs) return;
-      const effEnd = ev.endTs || ev.startTs;
-      if (effEnd < minTs || ev.startTs > maxTs) return;
-      const dayKey = toLocalIsoDate(ev.startTs);
-      const key = `${dayKey}::${String(ev.title).toLowerCase().trim()}`;
-      if (!map.has(key) || !isLocal) map.set(key, ev);
-    };
-    for (const e of events) addItem(e, false);
-    for (const e of localEvents) addItem(e, true);
-    return [...map.values()].sort((a, b) => a.startTs - b.startTs);
-  }
-
-  function parseIcsDate(raw) {
-    const s = String(raw || '').trim();
-    // YYYYMMDD
-    let m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
-    if (m) return { date: new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0), allDay: true };
-    // YYYYMMDDTHHMMSS(Z)?
-    m = s.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/);
-    if (m) {
-      const yr = Number(m[1]), mo = Number(m[2]) - 1, dy = Number(m[3]);
-      const hh = Number(m[4]), mm = Number(m[5]), ss = Number(m[6] || 0);
-      const d = m[7] === 'Z' ? new Date(Date.UTC(yr, mo, dy, hh, mm, ss)) : new Date(yr, mo, dy, hh, mm, ss);
-      return { date: d, allDay: false };
-    }
-    const fallback = new Date(s);
-    return isNaN(fallback.getTime()) ? null : { date: fallback, allDay: false };
-  }
-
-  function unescapeIcs(str) {
-    return String(str || '').replace(/\\n/gi, ' ').replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\\\/g, '\\').trim();
-  }
-
-  function parseICS(text) {
-    const unfolded = String(text || '').replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '');
-    const lines = unfolded.split(/\r?\n/);
-    const rawEvents = [];
-    let cur = null;
-    for (const line of lines) {
-      if (line === 'BEGIN:VEVENT') { cur = { exdates: [] }; continue; }
-      if (line === 'END:VEVENT') {
-        if (cur && cur.title && cur.startTs) rawEvents.push(cur);
-        cur = null;
-        continue;
-      }
-      if (!cur) continue;
-      const colon = line.indexOf(':');
-      if (colon < 0) continue;
-      const key = line.slice(0, colon).split(';')[0].toUpperCase();
-      const val = line.slice(colon + 1);
-      if (key === 'SUMMARY') cur.title = unescapeIcs(val);
-      else if (key === 'LOCATION') cur.location = unescapeIcs(val);
-      else if (key === 'UID') cur.id = val.trim();
-      else if (key === 'RRULE') cur.rrule = val.trim().toUpperCase();
-      else if (key === 'EXDATE') {
-        for (const part of val.split(',')) {
-          const p = parseIcsDate(part.trim());
-          if (p) cur.exdates.push(toLocalIsoDate(p.date.getTime()));
-        }
-      } else if (key === 'DTSTART') {
-        const p = parseIcsDate(val);
-        if (p) { cur.startTs = p.date.getTime(); cur.allDay = p.allDay; }
-      } else if (key === 'DTEND') {
-        const p = parseIcsDate(val);
-        if (p) cur.endTs = p.date.getTime();
-      }
-    }
-    // Expand RRULE recurring events within today..+180d
-    const startFloor = new Date();
-    startFloor.setHours(0, 0, 0, 0);
-    const minTs = startFloor.getTime() - 12 * 3600000;
-    const maxTs = startFloor.getTime() + 180 * 86400000;
-    const out = [];
-    for (const ev of rawEvents) {
-      if (!ev.rrule) { out.push(ev); continue; }
-      const freqM = ev.rrule.match(/FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)/);
-      if (!freqM) { out.push(ev); continue; }
-      const freq = freqM[1];
-      const interval = Math.max(1, parseInt((ev.rrule.match(/INTERVAL=(\d+)/) || [])[1] || '1', 10));
-      const countMax = Math.min(200, parseInt((ev.rrule.match(/COUNT=(\d+)/) || [])[1] || '200', 10));
-      const untilM = ev.rrule.match(/UNTIL=([^;]+)/);
-      const untilTs = untilM ? (parseIcsDate(untilM[1])?.date?.getTime() || maxTs) : maxTs;
-      const dur = (ev.endTs && ev.endTs > ev.startTs) ? (ev.endTs - ev.startTs) : 0;
-      const exSet = new Set(ev.exdates || []);
-      let curD = new Date(ev.startTs);
-      for (let n = 0; n < countMax; n++) {
-        const ts = curD.getTime();
-        if (ts > Math.min(maxTs, untilTs)) break;
-        if ((ts + dur) >= minTs && !exSet.has(toLocalIsoDate(ts))) {
-          out.push({ id: ev.id, title: ev.title, startTs: ts, endTs: dur ? (ts + dur) : undefined, allDay: ev.allDay, location: ev.location || '' });
-        }
-        const next = new Date(curD.getTime());
-        if (freq === 'DAILY') next.setDate(next.getDate() + interval);
-        else if (freq === 'WEEKLY') next.setDate(next.getDate() + 7 * interval);
-        else if (freq === 'MONTHLY') next.setMonth(next.getMonth() + interval);
-        else if (freq === 'YEARLY') next.setFullYear(next.getFullYear() + interval);
-        curD = next;
-      }
-    }
-    return out;
-  }
-
-  function formatEventLabel(ev) {
-    const d = new Date(ev.startTs);
-    const dateStr = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-    const timeStr = ev.allDay ? 'All day' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    return `${dateStr} (${timeStr}): ${ev.title}${ev.location ? ' @ ' + ev.location : ''}`;
-  }
-
-  function hasGatewayCal() {
-    const st = ApolloStore.get();
-    return Boolean(st.config.gatewayUrl && (st.config.gatewayToken || (st.gateway?.online && st.gateway?.calendarEnabled)));
-  }
-
-  async function fetchFeed(force = false) {
-    const st = ApolloStore.get();
-    const cfg = st.config;
-    let url = (cfg.calendarUrl || '').trim();
-    const secret = (cfg.calendarSecret || '').trim();
-    const useGw = hasGatewayCal();
-    if (!url && !useGw) { lastError = 'No calendar URL saved'; return events; }
-    if (!force && lastSyncAt && Date.now() - lastSyncAt < 10 * 60 * 1000 && events.length) return events;
-
-    if (useGw) {
-      try {
-        const headers = cfg.gatewayToken ? { 'X-Apollo-Token': cfg.gatewayToken } : {};
-        const res = await fetchWithTimeout(`${cfg.gatewayUrl}/api/calendar?days=180`, { method: 'GET', headers }, 11000);
-        if (!res.ok) { lastError = `HTTP ${res.status}`; return events; }
-        const rawText = await res.text();
-        let parsed = null;
-        if (rawText && rawText.includes('BEGIN:VCALENDAR')) {
-          parsed = parseICS(rawText);
-        } else {
-          const j = JSON.parse((rawText || '').trim());
-          if (j && j.error) { lastError = String(j.error); return events; }
-          const arr = Array.isArray(j) ? j : (Array.isArray(j.events) ? j.events : (Array.isArray(j.items) ? j.items : (Array.isArray(j.data) ? j.data : [])));
-          parsed = arr.map((e) => {
-            const startVal = e.start?.dateTime || e.start?.date || e.startIso || e.start || e.startTime || e.startDate || e.date || e.when;
-            if (!startVal) return null;
-            let d = new Date(startVal);
-            if (isNaN(d.getTime()) && typeof startVal === 'string') { const p = parseIcsDate(startVal); if (p) d = p.date; }
-            const endVal = e.end?.dateTime || e.end?.date || e.endIso || e.end || e.endTime || e.endDate;
-            let ed = endVal ? new Date(endVal) : null;
-            if (ed && isNaN(ed.getTime()) && typeof endVal === 'string') { const ep = parseIcsDate(endVal); ed = ep ? ep.date : null; }
-            return isNaN(d.getTime()) ? null : {
-              id: e.id || e.eventId || e.uid || '',
-              title: String(e.title || e.summary || e.name || 'Event'),
-              startTs: d.getTime(),
-              endTs: (ed && !isNaN(ed.getTime())) ? ed.getTime() : undefined,
-              allDay: Boolean(e.allDay || e.isAllDay || (typeof startVal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startVal))),
-              location: String(e.location || e.where || '')
-            };
-          }).filter(Boolean).sort((a, b) => a.startTs - b.startTs);
-        }
-        if (parsed) {
-          events = parsed;
-          lastError = '';
-          lastSyncAt = Date.now();
-          saveCache();
-          if (typeof ApolloStore !== 'undefined') ApolloStore.emit('tasks');
-          renderWhisperRail();
-        }
-      } catch (e) {
-        lastError = e?.message || 'Gateway calendar error';
-      }
-      return events;
-    }
-
-    const isAppsScript = /script\.google\.com\/macros\/s\//i.test(url);
-    let reqUrl = url;
-    if (isAppsScript) {
-      const sep = reqUrl.includes('?') ? '&' : '?';
-      const q = [];
-      if (!/[?&]action=/i.test(reqUrl)) q.push('action=list');
-      if (secret && !/[?&](secret|calsecret|key|token)=/i.test(reqUrl)) {
-        q.push(`secret=${encodeURIComponent(secret)}`);
-        q.push(`calsecret=${encodeURIComponent(secret)}`);
-        q.push(`key=${encodeURIComponent(secret)}`);
-      }
-      if (!/[?&]days=/i.test(reqUrl)) q.push('days=180');
-      if (q.length) reqUrl = reqUrl + sep + q.join('&');
-    }
-
-    const candidates = isAppsScript
-      ? [reqUrl]
-      : [
-          reqUrl,
-          `https://api.allorigins.win/raw?url=${encodeURIComponent(reqUrl)}`,
-          `https://corsproxy.io/?url=${encodeURIComponent(reqUrl)}`
-        ];
-
-    let rawText = '';
-    let parsed = null;
-    for (const target of candidates) {
-      try {
-        const res = await fetchWithTimeout(target, { method: 'GET', redirect: 'follow' }, 11000);
-        if (!res.ok) { lastError = `HTTP ${res.status}`; continue; }
-        rawText = await res.text();
-        if (rawText && rawText.includes('BEGIN:VCALENDAR')) {
-          parsed = parseICS(rawText);
-          break;
-        }
-        const trimmed = (rawText || '').trim();
-        if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
-          try {
-            const j = JSON.parse(trimmed);
-            if (j && j.error) { lastError = String(j.error); continue; }
-            const arr = Array.isArray(j)
-              ? j
-              : (Array.isArray(j.events) ? j.events
-                : (Array.isArray(j.items) ? j.items
-                  : (Array.isArray(j.data) ? j.data
-                    : (Array.isArray(j.result) ? j.result
-                      : (Array.isArray(j.calendar) ? j.calendar : null)))));
-            if (arr) {
-              parsed = arr.map((e) => {
-                const startVal = e.start?.dateTime || e.start?.date || e.startIso || e.start || e.startTime || e.startDate || e.date || e.when;
-                if (!startVal) return null;
-                let d = new Date(startVal);
-                if (isNaN(d.getTime()) && typeof startVal === 'string') {
-                  const p = parseIcsDate(startVal);
-                  if (p) d = p.date;
-                }
-                const endVal = e.end?.dateTime || e.end?.date || e.endIso || e.end || e.endTime || e.endDate;
-                let ed = endVal ? new Date(endVal) : null;
-                if (ed && isNaN(ed.getTime()) && typeof endVal === 'string') {
-                  const ep = parseIcsDate(endVal);
-                  ed = ep ? ep.date : null;
-                }
-                return isNaN(d.getTime()) ? null : {
-                  id: e.id || e.eventId || e.uid || '',
-                  title: String(e.title || e.summary || e.name || 'Event'),
-                  startTs: d.getTime(),
-                  endTs: (ed && !isNaN(ed.getTime())) ? ed.getTime() : undefined,
-                  allDay: Boolean(e.allDay || e.isAllDay || (typeof startVal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startVal))),
-                  location: String(e.location || '')
-                };
-              }).filter(Boolean);
-              break;
-            }
-          } catch (_) {}
-        } else if (/<html/i.test(trimmed)) {
-          lastError = 'Apps Script returned HTML login page — redeploy Web App with access "Anyone"';
-        }
-      } catch (e) {
-        lastError = e?.message || 'Network error';
-      }
-    }
-
-    if (!parsed) {
-      if (!lastError) lastError = 'Could not read Calendar feed (check Apps Script "Anyone" access or .ics URL)';
-      return getMergedEvents();
-    }
-
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    const minTs = startOfToday.getTime() - 12 * 60 * 60 * 1000;
-    const horizon = startOfToday.getTime() + 180 * 24 * 60 * 60 * 1000;
-    events = parsed
-      .filter((e) => (e.endTs || e.startTs) >= minTs && e.startTs <= horizon)
-      .sort((a, b) => a.startTs - b.startTs)
-      .slice(0, 90);
-    // Prune localEvents previously marked synced so deleted Google Calendar events don't resurrect
-    if (localEvents.length) {
-      const serverKeys = new Set(events.map((e) => `${toLocalIsoDate(e.startTs)}::${e.title.toLowerCase().trim()}`));
-      const beforeLoc = localEvents.length;
-      localEvents = localEvents.filter((le) => !le.synced || serverKeys.has(`${toLocalIsoDate(le.startTs)}::${le.title.toLowerCase().trim()}`));
-      if (localEvents.length !== beforeLoc) saveLocalEvents();
-    }
-    lastSyncAt = Date.now();
-    lastError = '';
-    try { localStorage.setItem(LS.CALENDAR_CACHE, JSON.stringify({ ts: lastSyncAt, events })); } catch (_) {}
-    const mergedOut = getMergedEvents();
-    if (typeof ApolloStore !== 'undefined') ApolloStore.emit('tasks');
-    return mergedOut;
-  }
-
-  async function createEvent(evData) {
-    const cfg = ApolloStore.get().config;
-    const url = (cfg.calendarUrl || '').trim();
-    const secret = (cfg.calendarSecret || '').trim();
-    const startTs = evData.startTs || Date.now();
-    const localRec = {
-      title: String(evData.title || 'Event').trim(),
-      startTs,
-      allDay: Boolean(evData.allDay),
-      location: String(evData.details || ''),
-      recurrence: evData.recurrence || 'NONE',
-      synced: false
-    };
-    localEvents = localEvents.filter((e) => !(e.title.toLowerCase() === localRec.title.toLowerCase() && Math.abs(e.startTs - localRec.startTs) < 86400000));
-    localEvents.push(localRec);
-    saveLocalEvents();
-    if (typeof ApolloStore !== 'undefined') ApolloStore.emit('tasks');
-
-    const stNow = ApolloStore.get();
-    if (stNow.gateway?.online && stNow.gateway?.guest) {
-      return {
-        ok: false,
-        verified: false,
-        status: 'guest_restricted',
-        message: 'Guest mode cannot edit the owner\'s Google Calendar.',
-        savedLocally: true,
-        syncedToGoogle: false,
-        queuedForSync: false,
-        error: 'Guest mode read-only'
-      };
-    }
-
-    const useGw = hasGatewayCal();
-    const isAppsScript = /script\.google\.com\/macros\/s\//i.test(url);
-    if (!isAppsScript && !useGw) {
-      return {
-        ok: false,
-        verified: false,
-        status: 'error',
-        message: 'No Google Calendar Apps Script URL configured.',
-        savedLocally: true,
-        syncedToGoogle: false,
-        queuedForSync: false,
-        error: 'No Apps Script URL configured'
-      };
-    }
-    const enqueueFallback = (errReason) => {
-      if (!evData.fromOutbox && typeof SyncOutboxEngine !== 'undefined' && SyncOutboxEngine.enqueue) {
-        SyncOutboxEngine.enqueue('calendar_create', { ...evData, fromOutbox: true });
-      }
-      return {
-        ok: true,
-        verified: false,
-        status: 'queued_offline',
-        message: errReason || 'Saved locally and queued for Google Calendar sync.',
-        savedLocally: true,
-        syncedToGoogle: false,
-        queuedForSync: !evData.fromOutbox,
-        error: errReason || 'Queued for Google Calendar sync'
-      };
-    };
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return enqueueFallback('Offline — queued for Google Calendar sync');
-    }
-
-    try {
-      const payload = {
-        action: 'create',
-        secret,
-        calsecret: secret,
-        key: secret,
-        title: localRec.title,
-        date: evData.isoDate || toLocalIsoDate(startTs),
-        start_time: evData.startTime24 || '',
-        duration_minutes: evData.durationMinutes || 60,
-        allDay: localRec.allDay,
-        startIso: new Date(startTs).toISOString(),
-        endIso: new Date(startTs + (evData.durationMinutes || 60) * 60000).toISOString(),
-        recurrence: localRec.recurrence,
-        details: localRec.location
-      };
-      const postViaGateway = async () => fetchWithTimeout(`${cfg.gatewayUrl}/api/calendar`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(cfg.gatewayToken ? { 'X-Apollo-Token': cfg.gatewayToken } : {}) },
-        body: JSON.stringify(payload)
-      }, 11000);
-      let res = null;
-      if (useGw) {
-        res = await postViaGateway();
-      } else {
-        try {
-          res = await fetchWithTimeout(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            redirect: 'follow',
-            body: JSON.stringify(payload)
-          }, 11000);
-        } catch (directErr) {
-          if (hasGatewayCal()) res = await postViaGateway();
-          else throw directErr;
-        }
-      }
-      const txt = await res.text();
-      let ok = false;
-      let errMsg = '';
-      let createdId = '';
-      try {
-        const j = JSON.parse((txt || '').trim());
-        ok = Boolean(j && (j.ok || j.success || j.created || j.id || j.status === 'ok'));
-        if (j && j.id) createdId = String(j.id);
-        if (!ok && j && j.error) errMsg = String(j.error);
-      } catch (_) {
-        if (/<html/i.test(txt || '')) errMsg = 'Apps Script needs doPost() write handler deployed as Anyone';
-      }
-      if (ok) {
-        localRec.synced = true;
-        if (createdId) localRec.id = createdId;
-        saveLocalEvents();
-        fetchFeed(true);
-        return {
-          ok: true,
-          verified: true,
-          status: 'synced',
-          message: 'Saved directly to Google Calendar.',
-          savedLocally: true,
-          syncedToGoogle: true,
-          queuedForSync: false,
-          error: '',
-          id: createdId
-        };
-      }
-      if (/unauthorized|secret/i.test(errMsg)) {
-        return {
-          ok: false,
-          verified: false,
-          status: 'error',
-          message: errMsg,
-          savedLocally: true,
-          syncedToGoogle: false,
-          queuedForSync: false,
-          error: errMsg
-        };
-      }
-      return enqueueFallback(errMsg || 'Apps Script did not confirm creation');
-    } catch (e) {
-      return enqueueFallback(e?.message || 'Network error');
-    }
-  }
-
-  async function mutateRemote(actionName, data) {
-    const cfg = ApolloStore.get().config;
-    if (ApolloStore.get().gateway?.online && ApolloStore.get().gateway?.guest) {
-      return { ok: false, verified: false, status: 'guest_restricted', error: 'Guest mode cannot modify owner Google Calendar' };
-    }
-    const url = (cfg.calendarUrl || '').trim();
-    const secret = (cfg.calendarSecret || '').trim();
-    const useGw = hasGatewayCal();
-    if (!/script\.google\.com\/macros\/s\//i.test(url) && !useGw) return { ok: false, error: 'No Apps Script URL' };
-    try {
-      const res = useGw
-        ? await fetchWithTimeout(`${cfg.gatewayUrl}/api/calendar`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...(cfg.gatewayToken ? { 'X-Apollo-Token': cfg.gatewayToken } : {}) },
-            body: JSON.stringify({ action: actionName, ...data })
-          }, 11000)
-        : await fetchWithTimeout(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            redirect: 'follow',
-            body: JSON.stringify({ action: actionName, secret, calsecret: secret, key: secret, ...data })
-          }, 11000);
-      const j = JSON.parse((await res.text() || '').trim());
-      return { ok: Boolean(j && (j.ok || j.success)), error: j?.error || '' };
-    } catch (e) {
-      return { ok: false, error: e?.message || 'Network error' };
-    }
-  }
-
-  async function deleteEvent(idOrTitle) {
-    const q = String(idOrTitle || '').trim().toLowerCase();
-    if (!q) return { ok: false, verified: false, status: 'error', message: 'No event query provided', removed: null, syncedToGoogle: false };
-    if (ApolloStore.get().gateway?.online && ApolloStore.get().gateway?.guest) {
-      return { ok: false, verified: false, status: 'guest_restricted', message: 'Guest mode cannot edit the owner\'s Google Calendar.', removed: null, syncedToGoogle: false };
-    }
-    const merged = getMergedEvents();
-    const hit = merged.find((e) => (e.id && String(e.id).toLowerCase() === q) || e.title.toLowerCase().includes(q));
-    if (!hit) return { ok: false, verified: false, status: 'error', message: 'Event not found', removed: null, syncedToGoogle: false };
-    localEvents = localEvents.filter((e) => e.title.toLowerCase() !== hit.title.toLowerCase() || toLocalIsoDate(e.startTs) !== toLocalIsoDate(hit.startTs));
-    events = events.filter((e) => e !== hit && (e.title.toLowerCase() !== hit.title.toLowerCase() || toLocalIsoDate(e.startTs) !== toLocalIsoDate(hit.startTs)));
-    saveLocalEvents();
-    if (typeof ApolloStore !== 'undefined') ApolloStore.emit('tasks');
-    const r = await mutateRemote('delete', { id: hit.id || '', title: hit.title, date: toLocalIsoDate(hit.startTs) });
-    return {
-      ok: Boolean(r.ok),
-      verified: Boolean(r.ok),
-      status: r.ok ? 'synced' : (r.status || 'error'),
-      message: r.ok ? `Deleted ${hit.title} from Google Calendar.` : (r.error || 'Removed locally; remote calendar sync failed.'),
-      removed: hit,
-      syncedToGoogle: r.ok
-    };
-  }
-
-  async function updateEvent(idOrTitle, patch = {}) {
-    const q = String(idOrTitle || '').trim().toLowerCase();
-    const merged = getMergedEvents();
-    const hit = merged.find((e) => (e.id && String(e.id).toLowerCase() === q) || e.title.toLowerCase().includes(q));
-    if (!hit) return { updated: null, syncedToGoogle: false };
-    if (patch.title) hit.title = String(patch.title).trim();
-    if (patch.startTs) hit.startTs = patch.startTs;
-    if (patch.location != null) hit.location = String(patch.location);
-    saveLocalEvents();
-    if (typeof ApolloStore !== 'undefined') ApolloStore.emit('tasks');
-    const r = await mutateRemote('update', { id: hit.id || '', title: hit.title, date: toLocalIsoDate(hit.startTs), ...patch });
-    return { updated: hit, syncedToGoogle: r.ok };
-  }
-
-  function getEventsForRange(rangeStartTs, rangeEndTs) {
-    return getMergedEvents().filter((ev) => {
-      const evEnd = ev.endTs || (ev.allDay ? ev.startTs + 86400000 - 1 : ev.startTs + 3600000);
-      return evEnd >= rangeStartTs && ev.startTs <= rangeEndTs;
-    });
-  }
-
-  function getUpcoming(limit = 30) {
-    return getMergedEvents().slice(0, limit);
-  }
-
-  function getPromptSummary() {
-    const cfg = ApolloStore.get().config;
-    const hasRemote = Boolean(cfg.calendarUrl || hasGatewayCal());
-    const list = getUpcoming(28);
-    if (!list.length) {
-      if (!hasRemote) return 'none (no Google Calendar link configured)';
-      return lastError ? `configured but failed to sync (${lastError})` : 'connected (no upcoming events in next 180 days)';
-    }
-    const suffix = (!hasRemote ? ' [saved in Apollo local calendar memory]' : (lastError ? ` [remote sync note: ${lastError}]` : ''));
-    return list.map(formatEventLabel).join(' | ') + suffix;
-  }
-
-  function init() {
-    loadCache();
-    if (ApolloStore.get().config.calendarUrl || hasGatewayCal()) {
-      fetchFeed(true);
-    }
-    setInterval(() => {
-      if (ApolloStore.get().config.calendarUrl || hasGatewayCal()) fetchFeed(true);
-    }, 15 * 60 * 1000);
-  }
-
-  return { init, fetchFeed, createEvent, updateEvent, deleteEvent, getEventsForRange, getUpcoming, getPromptSummary, formatEventLabel, toLocalIsoDate, getLastError: () => lastError, getLastSyncAt: () => lastSyncAt };
-})();
+const CalendarFeedService = {
+  init: () => {},
+  fetchFeed: async () => [],
+  createEvent: async () => ({ ok: false, error: 'Calendar removed' }),
+  updateEvent: async () => ({ ok: false, error: 'Calendar removed' }),
+  deleteEvent: async () => ({ ok: false, error: 'Calendar removed' }),
+  getEventsForRange: () => [],
+  getUpcoming: () => [],
+  getPromptSummary: () => 'none',
+  formatEventLabel: () => '',
+  toLocalIsoDate: (ts) => new Date(ts || Date.now()).toISOString().slice(0, 10),
+  getLastError: () => '',
+  getLastSyncAt: () => 0
+};
 
 
 /* =========================================================================
@@ -1206,25 +626,7 @@ function formatStopwatch(ms) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
 }
 
-function openYouTubeMusicDirect(query = '') {
-  const url = query
-    ? `https://music.youtube.com/search?q=${encodeURIComponent(query)}`
-    : 'https://music.youtube.com';
-  if (/android/i.test(navigator.userAgent)) {
-    // Launches the official signed-in YouTube Music app on Android (safe YouTube Premium, zero WebView sign-in!)
-    const path = query ? `music.youtube.com/search?q=${encodeURIComponent(query)}` : 'music.youtube.com';
-    showToast(query ? `Opening YouTube Music app: ${query}` : 'Opening YouTube Music app…');
-    location.href = `intent://${path}#Intent;scheme=https;package=com.google.android.apps.youtube.music;S.browser_fallback_url=${encodeURIComponent(url)};end`;
-    return;
-  }
-  const win = window.open(url, '_blank', 'noopener');
-  if (!win) {
-    showToast('Opening YouTube Music…');
-    location.href = url;
-  } else {
-    showToast('Opened YouTube Music');
-  }
-}
+function openYouTubeMusicDirect() {}
 
 const LW_CIRC = 2 * Math.PI * 18;
 
@@ -1567,7 +969,6 @@ const AlarmEngine = (() => {
     if (st.mode === 'BEDSIDE_SLEEP' || st.mode === 'DEEP_SLEEP' || st.mode === 'BLACKOUT_SLEEP') {
       VoiceEngine.wakeFromDeepSleep(true);
     }
-    if (st.mode === 'YOUTUBE_MODE') YouTubeStreamer.setPaused(true);
     st.sleep.silentOutput = false;
     st.sleep.workingSilently = false;
     const glowEl = $('sunrise-preglow');
@@ -1792,12 +1193,7 @@ const OvernightMaintenanceEngine = (() => {
     busy = true;
     lastMaintDay = dayKey;
     try {
-      let calCount = 0;
       if (typeof ApolloConnectivity === 'undefined' || !ApolloConnectivity.isOffline()) {
-        if (typeof CalendarFeedService !== 'undefined' && (st.config.calendarUrl || st.gateway?.calendarEnabled)) {
-          const evs = await CalendarFeedService.fetchFeed(true).catch(() => []);
-          if (Array.isArray(evs)) calCount = evs.length;
-        }
         if (typeof WeatherPollutionService !== 'undefined' && WeatherPollutionService.refresh) {
           await WeatherPollutionService.refresh().catch(() => {});
         }
@@ -2223,164 +1619,12 @@ const PomodoroEngine = (() => {
   return { start, togglePause, skipPhase, stop };
 })();
 
-/* =========================================================================
-   MODULE 9B: VOICE-DRIVEN YOUTUBE STREAMER (FREE, ZERO-TYPING, CLEAN CLOSE)
-   ========================================================================= */
-const YouTubeStreamer = (() => {
-  // Instant zero-latency curated stream catalog for common desk/music requests
-  const CURATED = [
-    { rx: /\b(lofi|lo-fi|lo fi|beats to relax|study beats)\b/i, id: 'jfKfPfyJRdk', title: 'Lofi Girl — Beats to Relax / Study' },
-    { rx: /\b(synthwave|retrowave|chillwave|cyberpunk)\b/i, id: '4xDzrJKXOOY', title: 'Synthwave Radio — Chill Beats' },
-    { rx: /\b(rain|thunder|storm|rainfall)\b/i, id: 'mPZkdNFkNps', title: 'Gentle Rain & Soft Thunder Ambience' },
-    { rx: /\b(piano|peaceful piano|soft piano)\b/i, id: '77ZozI0rw7w', title: 'Peaceful Ambient Piano' },
-    { rx: /\b(jazz|coffee shop|cafe jazz)\b/i, id: 'Dx5qFachd3A', title: 'Warm Coffee Shop Jazz' },
-    { rx: /\b(classical|mozart|beethoven|chopin|bach)\b/i, id: 'mIYzp5rcTvU', title: 'Classical Music for Deep Focus' },
-    { rx: /\b(ambient|space music|focus music|deep focus)\b/i, id: 'lTRiuFIWV54', title: 'Deep Focus Ambient Soundscape' }
-  ];
-
-  function sendYTCommand(func) {
-    const iframe = $('yt-iframe');
-    if (!iframe || !iframe.contentWindow) return;
-    try {
-      iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: '' }), '*');
-    } catch (_) {}
-  }
-
-  async function resolveVideoId(query) {
-    // 1. Direct YouTube URL or 11-char ID
-    const directMatch = String(query).match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
-    if (directMatch) return { id: directMatch[1], title: query };
-
-    // 2. Instant curated ambient / music catalog
-    for (const item of CURATED) {
-      if (item.rx.test(query)) return { id: item.id, title: item.title };
-    }
-
-    // 3. Free Gemini Google Search Grounding (if Gemini API key is saved)
-    const apiKey = ApolloStore.get().config.geminiKey;
-    if (apiKey) {
-      for (const ytModel of ['gemini-flash-lite-latest', 'gemini-flash-latest']) {
-        let tid = null;
-        try {
-          const ctrl = new AbortController();
-          tid = setTimeout(() => ctrl.abort(), 5500);
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${ytModel}:generateContent`, {
-            method: 'POST',
-            signal: ctrl.signal,
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-            body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: `Find the official YouTube video URL for: "${query}". Reply ONLY with the single YouTube watch URL (https://www.youtube.com/watch?v=...).` }] }],
-              tools: [{ google_search: {} }],
-              generationConfig: { maxOutputTokens: 120 }
-            })
-          });
-          if (res.ok) {
-            const j = await res.json();
-            const rawText = JSON.stringify(j);
-            const m = rawText.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-            if (m) return { id: m[1], title: query };
-          }
-        } catch (_) {} finally { clearTimeout(tid); }
-      }
-    }
-
-    // 4. Keyless public Piped YouTube search fallback
-    for (const host of ['https://pipedapi.kavin.rocks', 'https://pipedapi.adminforge.de']) {
-      let t = null;
-      try {
-        const ctrl = new AbortController();
-        t = setTimeout(() => ctrl.abort(), 3200);
-        const r = await fetch(`${host}/search?q=${encodeURIComponent(query)}&filter=videos`, { signal: ctrl.signal });
-        if (r.ok) {
-          const d = await r.json();
-          const hit = (d.items || []).find((x) => x.url && /v=([A-Za-z0-9_-]{11})/.test(x.url));
-          if (hit) {
-            const id = hit.url.match(/v=([A-Za-z0-9_-]{11})/)[1];
-            return { id, title: hit.title || query };
-          }
-        }
-      } catch (_) {} finally { clearTimeout(t); }
-    }
-
-    // 5. Return empty id cleanly (avoid deprecated YouTube listType=search embed)
-    return { id: '', title: query };
-  }
-
-  let ytReqSeq = 0;
-
-  async function playByQuery(query, explicitId = '') {
-    const myReq = ++ytReqSeq;
-    const st = ApolloStore.get();
-    MusicModeRenderer.stop();
-    VoiceEngine.stopAudioPlayback();
-    $('yt-title').textContent = query;
-    $('yt-kicker').textContent = 'YOUTUBE STREAM · SAY "APOLLO, CLOSE YOUTUBE"';
-    $('yt-stage').innerHTML = '<div class="yt-status-msg mono">Resolving YouTube stream…</div>';
-
-    st.youtube.active = true;
-    st.youtube.paused = false;
-    $('btn-yt-pause').textContent = 'Pause';
-    ApolloStore.setMode('YOUTUBE_MODE');
-    UIMotion.syncTargets();
-
-    const resolved = explicitId
-      ? { id: explicitId, title: query }
-      : await resolveVideoId(query);
-
-    // Guard in case user closed YouTube or started a newer query while resolving
-    if (myReq !== ytReqSeq || ApolloStore.get().mode !== 'YOUTUBE_MODE') return;
-
-    st.youtube.videoId = resolved.id;
-    st.youtube.title = resolved.title;
-    $('yt-title').textContent = resolved.title;
-
-    const ytHost = location.protocol === 'file:' ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com';
-    const stage = $('yt-stage');
-    stage.innerHTML = '';
-    if (resolved.id) {
-      const ifr = document.createElement('iframe');
-      ifr.id = 'yt-iframe';
-      ifr.src = `${ytHost}/embed/${encodeURIComponent(resolved.id)}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`;
-      ifr.referrerPolicy = 'strict-origin-when-cross-origin';
-      ifr.allow = 'autoplay; encrypted-media; picture-in-picture';
-      ifr.allowFullscreen = true;
-      stage.appendChild(ifr);
-    } else {
-      const searchHref = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
-      stage.innerHTML = `
-        <div class="yt-status-msg mono" style="display:flex;flex-direction:column;align-items:center;">
-          <div style="margin-bottom:14px;">Could not resolve a direct video ID for "${escHTML(query)}".</div>
-          <a class="hw-btn accent" href="${escHTML(searchHref)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Open Search in YouTube</a>
-        </div>`;
-    }
-  }
-
-  function setPaused(flag) {
-    const st = ApolloStore.get();
-    st.youtube.paused = Boolean(flag);
-    sendYTCommand(st.youtube.paused ? 'pauseVideo' : 'playVideo');
-    $('btn-yt-pause').textContent = st.youtube.paused ? 'Resume' : 'Pause';
-  }
-
-  function close(returnStandby = true) {
-    ytReqSeq++;
-    const st = ApolloStore.get();
-    const iframe = $('yt-iframe');
-    if (iframe) {
-      try { iframe.src = 'about:blank'; } catch (_) {}
-    }
-    $('yt-stage').innerHTML = '';
-    st.youtube.active = false;
-    st.youtube.videoId = '';
-    st.youtube.paused = false;
-    if (returnStandby) {
-      VoiceEngine.returnToIdle(true);
-      showToast('YouTube closed — back to Standby');
-    }
-  }
-
-  return { playByQuery, setPaused, close, resolveVideoId };
-})();
+const YouTubeStreamer = {
+  playByQuery: async () => {},
+  setPaused: () => {},
+  close: () => {},
+  resolveVideoId: async () => ({ id: '', title: '' })
+};
 
   function checkReminders(now) {
   AlarmEngine.check(now);
@@ -2405,7 +1649,6 @@ const YouTubeStreamer = (() => {
         });
         if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncAgentIndicator();
       } else {
-        if (st.mode === 'YOUTUBE_MODE') YouTubeStreamer.setPaused(true);
         NativeBridge.requestAudioFocus(true);
         CardRenderer.show({ type: 'reminder', data: r });
         VoiceEngine.speak(`Reminder, master: ${r.text}.`);
@@ -2464,17 +1707,6 @@ function renderWhisperRail() {
   const nextAlarm = findNextChronologicalAlarm(st.alarms);
   const nextRem = st.reminders.find((r) => !r.fired);
   const pendingTasks = st.tasks.filter((t) => !t.done).slice(0, maxFocus);
-  const todayKey = new Date().toDateString();
-  const todayCalItems = typeof CalendarFeedService !== 'undefined'
-    ? CalendarFeedService.getUpcoming(8)
-        .filter((ev) => new Date(ev.startTs).toDateString() === todayKey && (ev.endTs || ev.startTs + 1800000) >= Date.now() - 900000)
-        .slice(0, maxFocus)
-        .map((ev) => ({
-          text: (!showBadges || ev.allDay)
-            ? ev.title
-            : `${new Date(ev.startTs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: ${ev.title}`
-        }))
-    : [];
   const focusItems = [...pendingTasks];
   for (const ci of todayCalItems) {
     if (focusItems.length >= maxFocus) break;
@@ -2541,7 +1773,7 @@ const CardRenderer = (() => {
     const row = $('quick-chips-row');
     if (!row) return;
     const st = ApolloStore.get();
-    if (st.mode === 'AMBIENT_IDLE' || st.mode === 'BEDSIDE_SLEEP' || st.mode === 'DEEP_SLEEP' || st.mode === 'BLACKOUT_SLEEP' || st.mode === 'YOUTUBE_MODE' || st.mode === 'MUSIC_MODE') {
+    if (st.mode === 'AMBIENT_IDLE' || st.mode === 'BEDSIDE_SLEEP' || st.mode === 'DEEP_SLEEP' || st.mode === 'BLACKOUT_SLEEP' || st.mode === 'MUSIC_MODE') {
       row.classList.add('empty');
       row.innerHTML = '';
       return;
@@ -2552,11 +1784,6 @@ const CardRenderer = (() => {
       chips = [
         { label: "Tomorrow's weather", cmd: 'What will the weather be like tomorrow?' },
         { label: 'Brief me', cmd: 'Brief me' }
-      ];
-    } else if (type === 'calendar_event') {
-      chips = [
-        { label: "Today's schedule", cmd: 'What is on my Google Calendar today?' },
-        { label: 'This week', cmd: 'What is on my Google Calendar this week?' }
       ];
     } else if (type === 'tasks') {
       chips = [
@@ -2576,8 +1803,7 @@ const CardRenderer = (() => {
     } else if (type === 'summary') {
       chips = [
         { label: 'Simpler explanation', cmd: 'Explain that more simply' },
-        { label: 'Give an example', cmd: 'Give me an example of that' },
-        { label: 'Beam to Laptop', cmd: 'Send that to my laptop' }
+        { label: 'Give an example', cmd: 'Give me an example of that' }
       ];
     } else if (type === 'quiz') {
       chips = [
@@ -2651,7 +1877,7 @@ const CardRenderer = (() => {
     requestAnimationFrame(() => {
       const curMode = ApolloStore.get().mode;
       const ov = $('active-overlay');
-      if (ov && curMode !== 'AMBIENT_IDLE' && curMode !== 'MUSIC_MODE' && curMode !== 'YOUTUBE_MODE' && curMode !== 'BEDSIDE_SLEEP' && curMode !== 'DEEP_SLEEP' && curMode !== 'BLACKOUT_SLEEP') {
+      if (ov && curMode !== 'AMBIENT_IDLE' && curMode !== 'MUSIC_MODE' && curMode !== 'BEDSIDE_SLEEP' && curMode !== 'DEEP_SLEEP' && curMode !== 'BLACKOUT_SLEEP') {
         ov.classList.add('interactive', 'visible');
         ov.style.opacity = '1';
         ov.style.pointerEvents = 'auto';
@@ -3442,94 +2668,6 @@ const CardRenderer = (() => {
             ? `<div class="card-title stagger-item stagger-2">Q${qs.idx + 1}: ${escHTML(curQ.q)}</div>${curQ.hint ? `<div class="card-subtitle stagger-item stagger-3">Hint: ${escHTML(curQ.hint)}</div>` : ''}`
             : `<div class="card-title stagger-item stagger-2">Quiz Complete — Final Score ${qs.score}/${qs.items.length}</div>`}
         </div>`;
-    } else if (card.type === 'calendar_agenda') {
-      const list = PrivacyEngine.isEnabled() ? [] : ((card.data && Array.isArray(card.data.events)) ? card.data.events : CalendarFeedService.getUpcoming(12));
-      mount.innerHTML = `
-        <div class="apollo-card">
-          <div class="card-header stagger-item stagger-1">
-            <div class="card-kicker mono"><span class="dot"></span><span>CALENDAR AGENDA · ${list.length} UPCOMING</span></div>
-            <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
-          </div>
-          <div class="card-list stagger-item stagger-2">
-            ${PrivacyEngine.isEnabled()
-              ? '<div class="card-subtitle">Privacy Mode is active. Say "Apollo, privacy mode off" to view events.</div>'
-              : (list.length ? list.map((ev, i) => {
-              const dt = new Date(ev.startTs);
-              const dStr = dt.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-              const tStr = ev.allDay ? 'All Day' : dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-              return `
-                <div class="card-list-row">
-                  <span class="row-text"><strong class="mono" style="color:var(--accent);margin-right:8px;">${escHTML(dStr)} · ${escHTML(tStr)}</strong>${escHTML(ev.title)}${ev.location ? ' @ ' + escHTML(ev.location) : ''}</span>
-                  <button class="hw-btn danger row-del-btn" data-cal-del="${i}" type="button">Del</button>
-                </div>`;
-            }).join('') : '<div class="card-subtitle">No upcoming calendar events in the next 180 days.</div>')}
-          </div>
-          <div class="card-actions stagger-item stagger-3">
-            <a class="hw-btn accent" href="https://calendar.google.com" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Open Google Calendar</a>
-          </div>
-        </div>`;
-      mount.querySelectorAll('[data-cal-del]').forEach((btn) => {
-        btn.onclick = async () => {
-          const ev = list[Number(btn.dataset.calDel)];
-          if (!ev) return;
-          await CalendarFeedService.deleteEvent(ev.id || ev.title);
-          render({ type: 'calendar_agenda', data: { events: CalendarFeedService.getUpcoming(12) } });
-        };
-      });
-    } else if (card.type === 'calendar_event') {
-      const ev = card.data || { title: 'Event', displayDate: '', timeLabel: 'All Day', recurrence: 'NONE', url: 'https://calendar.google.com' };
-      const safeCalUrl = /^https:\/\/calendar\.google\.com\//i.test(String(ev.url || '')) ? ev.url : 'https://calendar.google.com';
-      const isGuestCal = Boolean(ev.status === 'guest_restricted' || (st.gateway?.online && st.gateway?.guest));
-      const isVerified = Boolean(ev.verified || ev.syncedToGoogle);
-      const isQueued = Boolean(ev.status === 'queued_offline' || ev.queuedForSync);
-      const statusBadge = isVerified
-        ? '<span class="cal-saved-badge mono">✓ SAVED TO GOOGLE CALENDAR</span>'
-        : (isGuestCal
-            ? '<span class="cal-queued-badge mono">GUEST READ-ONLY · CALENDAR PRIVATE</span>'
-            : (isQueued
-                ? '<span class="cal-queued-badge mono">⏳ QUEUED · WILL SYNC WHEN ONLINE</span>'
-                : `<a class="hw-btn accent" id="btn-cal-open" href="${escHTML(safeCalUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Add to Google Calendar</a>`));
-      const undoBtnHtml = isVerified
-        ? '<button class="hw-btn danger" id="btn-cal-undo" type="button">Undo / Delete</button>'
-        : '';
-      mount.innerHTML = `
-        <div class="apollo-card">
-          <div class="card-header stagger-item stagger-1">
-            <div class="card-kicker mono"><span class="dot pulse"></span><span>GOOGLE CALENDAR EVENT</span></div>
-            <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
-          </div>
-          <div class="card-title stagger-item stagger-2">${escHTML(ev.title)}</div>
-          <div class="cal-meta-row stagger-item stagger-2">
-            <span class="cal-badge mono">${escHTML(ev.displayDate)}</span>
-            <span class="cal-badge mono">${escHTML(ev.timeLabel)}</span>
-            ${ev.recurrence && ev.recurrence !== 'NONE' ? `<span class="cal-badge mono">REPEATS ${escHTML(ev.recurrence)}</span>` : ''}
-          </div>
-          <div class="card-actions stagger-item stagger-3">
-            ${statusBadge}
-            ${undoBtnHtml}
-            <button class="hw-btn" id="btn-cal-local" type="button">Save Local Reminder</button>
-          </div>
-        </div>`;
-      const undoBtn = mount.querySelector('#btn-cal-undo');
-      if (undoBtn) undoBtn.onclick = async () => {
-        undoBtn.disabled = true;
-        undoBtn.textContent = 'Removing…';
-        await CalendarFeedService.deleteEvent(ev.id || ev.title);
-        showToast(`Removed "${ev.title}" from Google Calendar`);
-        VoiceEngine.returnToIdle(true);
-      };
-      const localBtn = mount.querySelector('#btn-cal-local');
-      if (localBtn) localBtn.onclick = () => {
-        st.reminders.unshift({
-          id: Date.now(),
-          time: `${ev.displayDate}${ev.recurrence !== 'NONE' ? ' (' + ev.recurrence + ')' : ''}`,
-          dueAt: null,
-          text: ev.title,
-          fired: false
-        });
-        ApolloStore.saveReminders();
-        showToast('Saved to Apollo reminders');
-      };
     } else if (card.type === 'reminder') {
       const d = card.data || { time: 'Upcoming', text: 'Reminder' };
       mount.innerHTML = `
@@ -3817,7 +2955,6 @@ const CardRenderer = (() => {
           </div>
           <div class="card-subtitle mono stagger-item stagger-3" style="margin-top:12px;">APPS &amp; TABLET SETTINGS</div>
           <div class="ctrl-row stagger-item stagger-3">
-            <button class="hw-btn" data-dev-app="youtube" type="button">YouTube</button>
             <button class="hw-btn" data-dev-app="whatsapp" type="button">WhatsApp</button>
             <button class="hw-btn" data-dev-app="wifi" type="button">Wi-Fi</button>
             <button class="hw-btn" data-dev-app="bluetooth" type="button">Bluetooth</button>
@@ -3891,7 +3028,6 @@ const CardRenderer = (() => {
           if (ConfigLoader.applyParamString(txt, cfg)) {
             VoiceEngine.invalidateWakeCache();
             if (VoiceEngine.clearProviderAuthQuarantine) VoiceEngine.clearProviderAuthQuarantine();
-            LaptopBridge.ping(true);
             CloudGateway.ping(true);
             showToast('API configuration saved!');
             VoiceEngine.returnToIdle(true);

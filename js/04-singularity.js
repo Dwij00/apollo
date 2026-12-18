@@ -48,8 +48,11 @@ const ThinkingAnimEngine = (() => {
     const st = ApolloStore.get();
     const sMode = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().singularity?.mode : style;
     const isVu = style === 'vustrip' || sMode === 'vustrip';
-    const active = isVu && (st.mode === 'LISTENING' || st.mode === 'THINKING' || st.mode === 'SPEAKING' || st.mode === 'FOLLOW_UP');
-    if (!active) { vuRaf = null; return; }
+    const active = !document.hidden && isVu && (st.mode === 'LISTENING' || st.mode === 'THINKING' || st.mode === 'SPEAKING' || st.mode === 'FOLLOW_UP');
+    if (!active) {
+      if (vuRaf) { cancelAnimationFrame(vuRaf); vuRaf = null; }
+      return;
+    }
     vuRaf = requestAnimationFrame(vuFrame);
     if (now - lastVuMs < 33) return;
     lastVuMs = now;
@@ -107,8 +110,9 @@ const ThinkingAnimEngine = (() => {
         renderFlapWord(mode === 'LISTENING' ? 'LISTENS ' : (mode === 'SPEAKING' ? 'SPEAKING' : 'FOLLOWUP'));
       }
     }
-    if ((sMode === 'vustrip' || style === 'vustrip') && isActive) {
-      if (!vuRaf) vuRaf = requestAnimationFrame(vuFrame);
+    if (!document.hidden && (sMode === 'vustrip' || style === 'vustrip') && isActive) {
+      if (vuRaf) { cancelAnimationFrame(vuRaf); vuRaf = null; }
+      vuRaf = requestAnimationFrame(vuFrame);
     } else if (vuRaf) {
       cancelAnimationFrame(vuRaf); vuRaf = null;
     }
@@ -209,8 +213,43 @@ const SingularityRenderer = (() => {
     const v = getComputedStyle(document.body).getPropertyValue('--accent-rgb').trim();
     if (v) cachedAccentRGB = v;
   }
-  ApolloStore.subscribe((_, topic) => {
+  function shouldRun(st, sCfg) {
+    if (document.hidden) return false;
+    const m = st && st.mode;
+    if (!m) return false;
+    if (m === 'BEDSIDE_SLEEP' || m === 'DEEP_SLEEP' || m === 'BLACKOUT_SLEEP') return false;
+    if (m === 'AMBIENT_IDLE' || m === 'STANDBY') return Boolean(sCfg && sCfg.idleMode === 'ambient');
+    return true;
+  }
+
+  function startLoop() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    resize();
+    lastFrameMs = 0;
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function stopLoop() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  }
+
+  ApolloStore.subscribe((st, topic) => {
     if (topic === 'mode' || topic === 'tod') refreshAccentRGB();
+    if (topic === 'mode' || topic === 'layout' || topic === 'singularity' || topic === 'preview') {
+      if (shouldRun(st || ApolloStore.get(), getSingConfig())) {
+        if (!rafId) startLoop();
+      } else {
+        stopLoop();
+      }
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopLoop();
+    } else if (shouldRun(ApolloStore.get(), getSingConfig())) {
+      startLoop();
+    }
   });
 
   function resize() {
@@ -275,9 +314,13 @@ const SingularityRenderer = (() => {
   }
 
   function frame(now) {
-    rafId = requestAnimationFrame(frame);
     const st = ApolloStore.get();
     const sCfg = getSingConfig();
+    if (!shouldRun(st, sCfg)) {
+      stopLoop();
+      return;
+    }
+    rafId = requestAnimationFrame(frame);
     const isIdleAmbient = st.mode === 'AMBIENT_IDLE' && sCfg.idleMode === 'ambient';
     const minFrameMs = isIdleAmbient ? 66 : (isLowPower ? 32 : 16);
     if (now - lastFrameMs < minFrameMs) return;
@@ -497,10 +540,10 @@ const SingularityRenderer = (() => {
   return {
     start() {
       refreshAccentRGB();
-      if (!rafId) {
-        resize();
-        lastFrameMs = 0;
-        rafId = requestAnimationFrame(frame);
+      if (shouldRun(ApolloStore.get(), getSingConfig())) {
+        startLoop();
+      } else {
+        stopLoop();
       }
     },
     stop() {

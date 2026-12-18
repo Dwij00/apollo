@@ -361,6 +361,14 @@ const VoiceEngine = (() => {
     }
   });
   let recognitionBlocked = false;
+  let micPermissionDenied = false;
+  let restartDelayMs = 500;
+  let stableTimer = null;
+  let silenceDebounceTimer = null;
+  let noSpeechSafetyTimer = null;
+  let liveUtteranceBuffer = '';
+  const SILENCE_DEBOUNCE_MS = 2000;
+  const NO_SPEECH_TIMEOUT_MS = 8000;
   let restartRecTimer = null;
   let wakeCommitTimer = null;
   let interimWatchdog = null;
@@ -2742,7 +2750,7 @@ const VoiceEngine = (() => {
     if (!recognition) {
       const curRec = new SpeechRec();
       recognition = curRec;
-      curRec.continuous = !isAndroidDevice;
+      curRec.continuous = true;
       curRec.interimResults = true;
       curRec.maxAlternatives = 5;
       const tzGuess = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { return ''; } })();
@@ -2755,6 +2763,8 @@ const VoiceEngine = (() => {
       curRec.onstart = () => {
         if (recognition !== curRec) return;
         clearTimeout(speechStartWatchdog);
+        clearTimeout(stableTimer);
+        stableTimer = setTimeout(() => { restartDelayMs = 500; }, 3000);
         recognitionRunning = true;
         speechEverStarted = true;
         speechStartFails = 0;
@@ -2773,11 +2783,16 @@ const VoiceEngine = (() => {
       };
       curRec.onend = () => {
         if (recognition !== curRec) return;
+        clearTimeout(stableTimer);
         recognitionRunning = false;
         lastRecEventAt = Date.now();
-        if (!ApolloStore.get().isMuted && !recognitionBlocked && !useRecorderFallback && !speechMutedForTTS && navigator.onLine && !offlinePaused) {
+        const curMode = ApolloStore.get().mode;
+        const canRestartMode = (curMode === 'AMBIENT_IDLE' || curMode === 'LISTENING');
+        if (!micPermissionDenied && canRestartMode && !ApolloStore.get().isMuted && !recognitionBlocked && !useRecorderFallback && !speechMutedForTTS && Date.now() >= ttsCooldownUntil && navigator.onLine && !offlinePaused && !document.hidden) {
           clearTimeout(restartRecTimer);
-          restartRecTimer = setTimeout(() => safeStartRecognition(), recBackoffMs);
+          const delay = restartDelayMs;
+          restartDelayMs = Math.min(2000, restartDelayMs * 2);
+          restartRecTimer = setTimeout(() => safeStartRecognition(), delay);
         }
       };
       curRec.onerror = (ev) => {
@@ -2786,7 +2801,19 @@ const VoiceEngine = (() => {
         lastRecEventAt = Date.now();
         const stMode = ApolloStore.get().mode;
         const canUseRec = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
-        if (ev.error === 'service-not-allowed' || ev.error === 'language-not-supported') {
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+          micPermissionDenied = true;
+          recognitionBlocked = true;
+          clearTimeout(restartRecTimer);
+          clearTimeout(stableTimer);
+          clearTimeout(speechStartWatchdog);
+          clearTimeout(silenceDebounceTimer);
+          clearTimeout(noSpeechSafetyTimer);
+          updateLiveCaptionPill('', false);
+          ApolloStore.setMode('AMBIENT_IDLE');
+          setPresenceVisual('needs-tap', 'Mic permission blocked — tap mic to retry');
+          ApolloStore.setMicDiag('Mic Blocked', 'Mic permission blocked — tap mic to retry');
+        } else if (ev.error === 'language-not-supported') {
           useRecorderFallback = true;
           ApolloStore.setMicDiag('Tap Recorder (Auto)', `Mic: WebSpeech unavailable (${ev.error}) — switched to Recorder Mic`);
           showToast('Switched to Tablet Recorder Mic (Whisper)');
@@ -2912,7 +2939,81 @@ const VoiceEngine = (() => {
     recognitionRunning = false;
   }
 
+  function ensureLiveCaptionPill() {
+    let el = document.getElementById('apollo-live-caption');
+    if (el) return el;
+    if (!document.body) return null;
+    el = document.createElement('div');
+    el.id = 'apollo-live-caption';
+    el.style.cssText = 'position:fixed;bottom:26px;left:50%;transform:translateX(-50%);max-width:78vw;padding:8px 16px;border-radius:999px;pointer-events:none;z-index:40;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity 180ms ease;opacity:0;font-size:14px;font-weight:500;letter-spacing:0.01em;background:var(--surface-elevated, rgba(20,20,24,0.88));color:var(--text-primary, #f5f5f7);border:1px solid var(--border-subtle, rgba(255,255,255,0.12));box-shadow:0 4px 16px rgba(0,0,0,0.28);';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function updateLiveCaptionPill(text, visible) {
+    const el = ensureLiveCaptionPill();
+    if (!el) return;
+    if (visible) {
+      el.textContent = (text && text.trim()) ? text.trim() : 'Listening...';
+      el.style.opacity = '1';
+    } else {
+      el.style.opacity = '0';
+    }
+  }
+
+  function clearListeningTimers() {
+    clearTimeout(silenceDebounceTimer);
+    silenceDebounceTimer = null;
+    clearTimeout(noSpeechSafetyTimer);
+    noSpeechSafetyTimer = null;
+  }
+
+  function armNoSpeechSafety() {
+    clearTimeout(noSpeechSafetyTimer);
+    noSpeechSafetyTimer = setTimeout(() => {
+      noSpeechSafetyTimer = null;
+      if (ApolloStore.get().mode === 'LISTENING' && !liveUtteranceBuffer.trim()) {
+        clearListeningTimers();
+        updateLiveCaptionPill('', false);
+        commandCaptureActive = false;
+        ApolloStore.setMode('AMBIENT_IDLE');
+        if (typeof UIMotion !== 'undefined' && UIMotion.syncTargets) UIMotion.syncTargets();
+      }
+    }, NO_SPEECH_TIMEOUT_MS);
+  }
+
+  function armSilenceDebounce() {
+    clearTimeout(noSpeechSafetyTimer);
+    noSpeechSafetyTimer = null;
+    clearTimeout(silenceDebounceTimer);
+    silenceDebounceTimer = setTimeout(() => {
+      silenceDebounceTimer = null;
+      const finalTxt = liveUtteranceBuffer.trim();
+      liveUtteranceBuffer = '';
+      clearListeningTimers();
+      updateLiveCaptionPill('', false);
+      if (finalTxt) {
+        commandCaptureActive = false;
+        ApolloStore.setMode('THINKING');
+        if (typeof UIMotion !== 'undefined' && UIMotion.syncTargets) UIMotion.syncTargets();
+        processUserCommand(finalTxt);
+      } else {
+        commandCaptureActive = false;
+        ApolloStore.setMode('AMBIENT_IDLE');
+        if (typeof UIMotion !== 'undefined' && UIMotion.syncTargets) UIMotion.syncTargets();
+      }
+    }, SILENCE_DEBOUNCE_MS);
+  }
+
   async function summonApollo(manual = false) {
+    if (manual) {
+      micPermissionDenied = false;
+      recognitionBlocked = false;
+    }
+    liveUtteranceBuffer = '';
+    clearListeningTimers();
+    updateLiveCaptionPill('Listening...', true);
+    armNoSpeechSafety();
     NativeBridge.requestAudioFocus(true);
     cancelActiveTurn();
     const myTurn = turnSeq;
@@ -3209,8 +3310,11 @@ const VoiceEngine = (() => {
 
     // Wake word detection in Standby, Music Mode, or sticky Timer/Pomodoro/Stopwatch card
     if (!commandCaptureActive) {
-      if (wakeMatch) {
-        const afterWake = wakeSourceText.slice(wakeMatch.index + wakeMatch.length).replace(/^[,.\s]+/, '').trim();
+      const strictWakeMatch = wakeSourceText.match(/\b(?:hey\s+)?apollo\b/i) || wakeMatch;
+      if (strictWakeMatch) {
+        const matchIdx = typeof strictWakeMatch.index === 'number' ? strictWakeMatch.index : wakeSourceText.toLowerCase().indexOf('apollo');
+        const matchLen = strictWakeMatch[0] ? strictWakeMatch[0].length : 6;
+        const afterWake = wakeSourceText.slice(matchIdx + matchLen).replace(/^[,.\s]+/, '').trim();
         if (afterWake.length > 0) { clearTimeout(wakeCommitTimer); wakeCommitTimer = null; }
         if (afterWake && /\b(full sleep|deep sleep|blackout sleep|blackout mode|lights out|turn off(?: the)? screen)\b/i.test(afterWake)) {
           if (isFinal) {
@@ -3230,40 +3334,17 @@ const VoiceEngine = (() => {
           }
           return;
         }
-        if (isFinal && afterWake.length > 1) {
-          clearTimeout(wakeCommitTimer); wakeCommitTimer = null;
-          clearTimeout(interimCommitTimer);
-          lastInterimText = '';
-          playWakeChime();
-          processUserCommand(afterWake);
-        } else if (!afterWake) {
-          if (isFinal) {
-            clearTimeout(wakeCommitTimer); wakeCommitTimer = null;
-            if (Date.now() - lastWakeAt > 1200) { lastWakeAt = Date.now(); summonApollo(false); }
-          } else {
-            // Arm 1000ms bare-wake timer ONCE so natural speech pauses right after "Apollo" are NOT interrupted
-            if (!wakeCommitTimer) {
-              wakeCommitTimer = setTimeout(() => {
-                wakeCommitTimer = null;
-                if (!commandCaptureActive && Date.now() - lastWakeAt > 1200) {
-                  lastWakeAt = Date.now();
-                  summonApollo(false);
-                }
-              }, 1000);
-            }
-          }
-        } else if (afterWake.length > 2) {
-          // Adaptive endpointing for "Apollo <command>" interim frames
-          clearTimeout(interimCommitTimer);
-          lastInterimText = afterWake;
-          interimCommitTimer = setTimeout(() => {
-            if (!commandCaptureActive && lastInterimText) {
-              const toRun = lastInterimText;
-              lastInterimText = '';
-              playWakeChime();
-              processUserCommand(toRun);
-            }
-          }, getAdaptiveEndpointMs(afterWake));
+        clearTimeout(wakeCommitTimer); wakeCommitTimer = null;
+        clearTimeout(interimCommitTimer);
+        commandCaptureActive = true;
+        ApolloStore.setMode('LISTENING');
+        if (typeof UIMotion !== 'undefined' && UIMotion.syncTargets) UIMotion.syncTargets();
+        liveUtteranceBuffer = afterWake;
+        updateLiveCaptionPill(liveUtteranceBuffer || 'Listening...', true);
+        if (afterWake.length > 0) {
+          armSilenceDebounce();
+        } else {
+          armNoSpeechSafety();
         }
       }
       return;
@@ -3281,6 +3362,10 @@ const VoiceEngine = (() => {
     $('transcript-line').textContent = text;
     lastInterimText = text;
     lastInterimAt = Date.now();
+    liveUtteranceBuffer = text;
+    updateLiveCaptionPill(liveUtteranceBuffer, true);
+    armSilenceDebounce();
+    return;
 
     if (isFinal) {
       commitCapturedCommand(text);
