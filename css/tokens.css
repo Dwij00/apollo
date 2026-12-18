@@ -132,7 +132,7 @@ body[data-theme="daylight-paper"] {
   --flap-bot-a: #1A1917 !important; --flap-bot-b: #141312 !important;
   --flap-slit: #090908 !important; --flap-pin: rgba(242, 240, 229, 0.16) !important;
   --hairline: rgba(16, 15, 15, 0.11) !important; --hairline-strong: rgba(16, 15, 15, 0.22) !important;
-  --highlight-top: rgba(255, 255, 255, 0.55) !important;
+  --highlight-top: rgba(250, 248, 240, 0.65) !important;
   --ink-primary: #100F0F !important; --ink-secondary: #575653 !important; --ink-whisper: #878580 !important;
   --tod-accent: #D64B1F !important; --tod-accent-rgb: 214, 75, 31 !important;
   --tod-glow: transparent !important;
@@ -152,7 +152,7 @@ body[data-theme="daylight-paper"][data-clock-style="standby"] .flip-half,
 body[data-theme="daylight-paper"][data-clock-style="leica"] .flip-half,
 body[data-theme="daylight-paper"][data-clock-style="editorial"] .flip-half,
 body[data-theme="daylight-paper"][data-clock-style="analog"] .flip-half { color: #100F0F !important; }
-body[data-theme="daylight-paper"] .flip-card { box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 10px 24px rgba(16, 15, 15, 0.16); }
+body[data-theme="daylight-paper"] .flip-card { box-shadow: inset 0 1px 0 rgba(242, 240, 229, 0.08), 0 10px 24px rgba(16, 15, 15, 0.16); }
 /* Daylight Paper High-Contrast Overrides */
 .weather-widget {
   transition: none !important;
@@ -219,7 +219,7 @@ body[data-night-comfort="true"]:not([data-theme="daylight-paper"]) .tts-status-l
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
 
 html, body {
-  width: 100vw; height: 100vh; overflow: hidden;
+  width: 100vw; height: 100vh; overflow: hidden; overflow-x: hidden;
   background-color: var(--bg-base); color: var(--ink-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -228,7 +228,7 @@ html, body {
 
 #studio-backdrop {
   position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none;
-  background: radial-gradient(ellipse 82% 76% at 50% 48%, var(--bg-vignette-center) 0%, var(--bg-base) 62%, var(--bg-vignette-edge) 100%);
+  background: radial-gradient(ellipse 82% 76% at 50% 48%, var(--bg-vignette-center) 0%, var(--bg-vignette-center) 18%, var(--bg-base) 54%, var(--bg-vignette-edge) 86%, var(--bg-vignette-edge) 100%);
   transition: background var(--theme-xfade);
 }
 #tod-ambient-glow {

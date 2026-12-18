@@ -45,7 +45,15 @@ body[data-singularity-anchor="left-of-card"] #card-mount { max-width: 72vw; }
   border-radius: 10px; padding: 20px 24px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
   display: flex; flex-direction: column;
-  max-height: var(--answer-max-h, 72vh); overflow-y: auto; -webkit-overflow-scrolling: touch; contain: layout style paint;
+  max-height: var(--answer-max-h, 72vh); overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; contain: layout style paint;
+}
+.apollo-card a,
+.apollo-card p,
+.apollo-card li,
+.apollo-card code,
+.apollo-card .ans-prompt-echo {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .apollo-card > * + * { margin-top: 12px; }
 .apollo-card .card-header { padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
@@ -56,6 +64,12 @@ body[data-singularity-anchor="left-of-card"] #card-mount { max-width: 72vw; }
   color: var(--ink-primary); border: 1px solid var(--hairline-strong); background: var(--surface-elevated);
 }
 .ans-prompt-echo { font-size: 14.5px; color: var(--ink-secondary); font-style: italic; line-height: 1.4; }
+.apollo-card code,
+.apollo-card pre,
+.apollo-card .ans-stamp,
+.md-inline-code {
+  font-variant-numeric: tabular-nums slashed-zero;
+}
 .ans-stamp { font-size: 11px; color: var(--ink-secondary); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
 .ans-action-rail { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--hairline); }
 
@@ -327,7 +341,7 @@ body[data-theme="daylight-paper"] .vu-bar { background: rgba(16, 15, 15, 0.18); 
   border-left: 2.5px solid var(--accent); font-size: calc(var(--answer-font-size, 18px) - 2px); line-height: 1.5; color: var(--ink-primary);
 }
 .study-step-row {
-  padding: 8px 0; border-bottom: 1px solid var(--hairline); background: transparent;
+  padding: 10px 0; border-bottom: 1px solid rgba(242, 240, 229, 0.05); background: transparent;
   border-radius: 0; font-size: var(--answer-font-size, 16.5px); line-height: 1.56; color: var(--ink-primary);
 }
 .study-step-row:last-child { border-bottom: 0; }
@@ -571,6 +585,21 @@ body.daylight-paper .focus-horizon-track {
 }
 #quick-action-bar > button + button {
   margin-left: 8px;
+}
+#quick-action-bar button {
+  white-space: nowrap;
+}
+.alarm-kicker {
+  white-space: nowrap;
+}
+.weather-widget {
+  min-width: 210px;
+}
+.wx-city-tag,
+.wx-cond-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .qa-pill {
   height: 36px;
@@ -902,7 +931,7 @@ body[data-state="BEDSIDE_SLEEP"] .sleep-whisper { display: none; }
   width: 460px; max-width: 94vw; height: 100vh; z-index: 90;
   background: var(--surface-card); border-right: 1px solid var(--hairline-strong);
   border-radius: 0 18px 18px 0; padding: 14px 16px;
-  display: flex; flex-direction: column; overflow: hidden;
+  display: flex; flex-direction: column; overflow: hidden; overflow-x: hidden;
   box-shadow: 16px 0 42px rgba(0, 0, 0, 0.42);
   transform: translate3d(-105%, 0, 0);
   transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
@@ -931,11 +960,12 @@ body[data-state="BEDSIDE_SLEEP"] .sleep-whisper { display: none; }
 .studio-tab-btn.active {
   background: rgba(var(--accent-rgb), 0.16);
   border-color: rgba(var(--accent-rgb), 0.56);
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.24);
   color: var(--accent);
 }
 
 #studio-scroll {
-  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
   padding-right: 2px;
 }
 .studio-panel { display: none; flex-direction: column; padding-bottom: 18px; }
@@ -949,6 +979,7 @@ body[data-state="BEDSIDE_SLEEP"] .sleep-whisper { display: none; }
 .stepper-label { font-size: 12px; font-weight: 500; color: var(--ink-primary); letter-spacing: 0.02em; }
 .stepper-val {
   font-size: 12px; font-weight: 600; color: var(--accent);
+  font-variant-numeric: tabular-nums slashed-zero;
   padding: 2px 7px; border-radius: 6px; background: rgba(var(--accent-rgb), 0.10);
   cursor: pointer;
 }
@@ -956,7 +987,7 @@ body[data-state="BEDSIDE_SLEEP"] .sleep-whisper { display: none; }
 .stepper-ctrl > * + * { margin-left: 8px; }
 .stepper-btn {
   width: 40px; height: 40px; min-width: 40px; min-height: 40px;
-  border-radius: 10px; border: 1px solid var(--hairline-strong);
+  border-radius: 10px; border: 1px solid var(--hairline);
   background: var(--surface-elevated); color: var(--ink-primary);
   font-size: 18px; font-weight: 500; line-height: 1;
   display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -980,8 +1011,25 @@ body[data-state="BEDSIDE_SLEEP"] .sleep-whisper { display: none; }
 
 /* Widget Accordion Cards */
 .widget-acc {
-  border-radius: 13px; border: 1px solid var(--hairline-strong);
+  border-radius: 13px; border: 1px solid var(--hairline);
   background: var(--surface-elevated); overflow: hidden;
+}
+
+/* Accessible Keyboard-Only Focus Rings */
+button:focus:not(:focus-visible),
+.studio-tab-btn:focus:not(:focus-visible),
+.hw-btn:focus:not(:focus-visible),
+.quick-chip:focus:not(:focus-visible),
+.stepper-btn:focus:not(:focus-visible) {
+  outline: none;
+}
+button:focus-visible,
+.studio-tab-btn:focus-visible,
+.hw-btn:focus-visible,
+.quick-chip:focus-visible,
+.stepper-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .widget-acc-head {
   display: flex; align-items: center; justify-content: space-between;
