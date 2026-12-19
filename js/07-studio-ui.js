@@ -355,7 +355,7 @@ const DiagnosticDrawer = (() => {
         wrap.style.marginTop = '10px';
         wrap.innerHTML =
           '<div style="font-size:11px;opacity:.7;margin-bottom:6px;letter-spacing:.04em;text-transform:uppercase">Apollo Voice Character</div>' +
-          '<div id="diag-voice-dsp-grid" class="diag-chip-grid" style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<div id="diag-voice-dsp-grid" class="diag-chip-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));grid-gap:6px;">' +
             '<button type="button" class="diag-chip" data-voice-dsp="studio">Apollo Studio</button>' +
             '<button type="button" class="diag-chip" data-voice-dsp="deep">Deep Desk</button>' +
             '<button type="button" class="diag-chip" data-voice-dsp="natural">Natural</button>' +
@@ -824,7 +824,7 @@ const DiagnosticDrawer = (() => {
     };
 
     $('btn-clear-keys').onclick = () => {
-      [LS.GEMINI_KEY, LS.GROQ_KEY, LS.OPENROUTER_KEY, LS.NIM_KEY, LS.CF_ACCOUNT, LS.CF_TOKEN, LS.ZAI_KEY, LS.COHERE_KEY, LS.TAVILY_KEY, LS.EXA_KEY, LS.FIRECRAWL_KEY, LS.GATEWAY_URL, LS.GATEWAY_TOKEN, LS.VOICE_ID].forEach((k) => localStorage.removeItem(k));
+      [LS.GEMINI_KEY, LS.OPENROUTER_KEY, LS.NIM_KEY, LS.CF_ACCOUNT, LS.CF_TOKEN, LS.ZAI_KEY, LS.COHERE_KEY, LS.TAVILY_KEY, LS.EXA_KEY, LS.FIRECRAWL_KEY, LS.GATEWAY_URL, LS.GATEWAY_TOKEN, LS.VOICE_ID].forEach((k) => { if (k) localStorage.removeItem(k); });
       const cfg = ApolloStore.get().config;
       cfg.geminiKey = ''; cfg.groqKey = ''; cfg.openrouterKey = ''; cfg.nimKey = '';
       cfg.cfAccount = ''; cfg.cfToken = ''; cfg.zaiKey = ''; cfg.cohereKey = '';

@@ -40,6 +40,13 @@
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
     </svg>
   </button>
+  <button id="btn-tap-to-talk" class="tap-to-talk-btn" type="button" aria-label="Tap to talk" title="Tap to talk">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+      <line x1="12" y1="19" x2="12" y2="22"/>
+    </svg>
+  </button>
 
   <!-- Invisible 5-tap secret trigger in extreme top-right corner -->
   <div id="corner-secret-zone" title="Tap 5x or press D for Apollo Diagnostics"></div>
@@ -57,10 +64,6 @@
             <div class="presence-status mono" id="presence-status">
               <span class="presence-dot" id="presence-dot"></span>
               <span id="presence-label">APOLLO READY</span>
-            </div>
-            <div class="bridge-pill mono" id="bridge-pill" title="Laptop Extension Connected">
-              <span class="bridge-pill-dot"></span>
-              <span id="bridge-pill-text">PC LINKED</span>
             </div>
             <div class="glance-pill mono" id="glance-pill" role="button" title="Smart Context Glance"></div>
             <div class="workflow-pill mono" id="workflow-pill" role="button" title="Active Local Workflow Context"></div>
@@ -399,15 +402,7 @@
         <button class="hw-btn mono" id="btn-lyric-toggle" type="button">Pause Scroll</button>
         <button class="hw-btn mono" id="btn-lyric-plus" type="button">+0.5s</button>
       </div>
-      <div class="laptop-media-bar" id="laptop-media-bar">
-        <button class="hw-btn mono" id="btn-pc-prev" type="button" title="Previous Track">Prev</button>
-        <button class="hw-btn accent mono" id="btn-pc-playpause" type="button" title="Play / Pause YT Music">Play / Pause</button>
-        <button class="hw-btn mono" id="btn-pc-next" type="button" title="Next Track">Next</button>
-        <button class="hw-btn mono" id="btn-pc-voldown" type="button" title="Laptop Volume Down">Vol -</button>
-        <button class="hw-btn mono" id="btn-pc-volup" type="button" title="Laptop Volume Up">Vol +</button>
-      </div>
       <div class="music-btn-group">
-        <button class="hw-btn" id="btn-open-ytm-music" type="button">Open YT Music</button>
         <button class="hw-btn accent" id="btn-music-wake" type="button">Ask Apollo</button>
       </div>
     </div>
@@ -455,26 +450,6 @@
     </div>
     <div class="sleep-whisper mono" id="sleep-whisper">TOTAL BLACKOUT · SAY "APOLLO, WAKE UP" OR HOLD 2S</div>
   </div>
-
-  <!-- =========================================================================
-       YOUTUBE STREAMING LAYER (VOICE-DRIVEN — DESTROYS IFRAME ON CLOSE)
-       ========================================================================= -->
-  <section id="youtube-layer" aria-label="Apollo YouTube Stream">
-    <div class="yt-topbar">
-      <div class="yt-meta">
-        <div class="yt-kicker mono" id="yt-kicker">YOUTUBE STREAM · SAY "APOLLO, CLOSE YOUTUBE"</div>
-        <div class="yt-title" id="yt-title">Loading stream…</div>
-      </div>
-      <div class="yt-actions">
-        <button class="hw-btn" id="btn-yt-pause" type="button">Pause</button>
-        <button class="hw-btn accent" id="btn-yt-wake" type="button">Ask Apollo</button>
-        <button class="hw-btn danger" id="btn-yt-close" type="button">Close</button>
-      </div>
-    </div>
-    <div class="yt-stage" id="yt-stage">
-      <div class="yt-status-msg mono" id="yt-status-msg">Connecting to YouTube…</div>
-    </div>
-  </section>
 
   <!-- =========================================================================
        LEFT SLIDE-OVER CUSTOMIZATION STUDIO (6 TABS, ZERO TEXT INPUTS)
@@ -657,14 +632,9 @@
           <div class="diag-label mono">Laptop Extension &amp; Ollama Backup</div>
           <div class="tts-meta-sub mono" id="bridge-status-line">Laptop: Standalone Mode (no bridge URL saved)</div>
           <div class="diag-grid">
-            <button class="diag-chip" id="btn-brain-mode" type="button">Brain: Cloud + Ollama Backup</button>
-            <button class="diag-chip" id="btn-bridge-ping" type="button">Ping Laptop</button>
-            <button class="diag-chip" id="btn-bridge-ytm" type="button">Test YT Music Play/Pause</button>
-            <button class="diag-chip" id="btn-open-ytm-diag" type="button">Open YouTube Music</button>
             <button class="diag-chip" id="btn-fk-bridge" type="button">FK Sleep Dimmer: On</button>
             <button class="diag-chip" id="btn-privacy-diag" type="button">Privacy Mode: Off</button>
             <button class="diag-chip" id="btn-auto-learn-diag" type="button">Auto-Learn: Off</button>
-            <button class="diag-chip warn" id="btn-bridge-clear" type="button">Unlink Laptop</button>
           </div>
         </div>
         <div class="diag-section">
@@ -676,7 +646,6 @@
           <div class="diag-grid">
             <button class="diag-chip" id="btn-reconnect-gateway" type="button">Reconnect Gateway</button>
             <button class="diag-chip" id="btn-reset-breakers" type="button">Reset Breakers</button>
-            <button class="diag-chip" id="btn-refresh-mcp" type="button">Refresh MCP Tools</button>
             <button class="diag-chip" id="btn-sync-memory" type="button">Sync Shared Memory</button>
           </div>
         </div>
@@ -710,7 +679,6 @@
             <button class="diag-chip" id="btn-test-alarm-card" type="button">Alarms</button>
             <button class="diag-chip" id="btn-test-pomo-card" type="button">Pomodoro Card</button>
             <button class="diag-chip" id="btn-test-task-card" type="button">Tasks Card</button>
-            <button class="diag-chip" id="btn-test-youtube" type="button">Test YouTube</button>
           </div>
         </div>
       </div>

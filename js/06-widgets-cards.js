@@ -1219,7 +1219,7 @@ const OvernightMaintenanceEngine = (() => {
         ts: now.getTime(),
         kind: 'rem_training',
         query: 'Overnight REM Consolidation & Sync',
-        speak: `REM consolidation complete with ${remRes.remDiffLog.length} memory updates${calCount ? `, ${calCount} calendar events synced` : ''}${nextAl ? `, and ${nextAl.labelTime} alarm armed` : ''}.`,
+        speak: `REM consolidation complete with ${remRes.remDiffLog.length} memory updates${nextAl ? `, and ${nextAl.labelTime} alarm armed` : ''}.`,
         display: `REM Sleep Training updated ${remRes.remDiffLog.length} cognitive graph ${remRes.remDiffLog.length === 1 ? 'node' : 'nodes'} and archived a ${Math.round(snapLen / 1024)} KB encrypted vault snapshot.`
       });
       if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncAgentIndicator();
@@ -1708,12 +1708,6 @@ function renderWhisperRail() {
   const nextRem = st.reminders.find((r) => !r.fired);
   const pendingTasks = st.tasks.filter((t) => !t.done).slice(0, maxFocus);
   const focusItems = [...pendingTasks];
-  for (const ci of todayCalItems) {
-    if (focusItems.length >= maxFocus) break;
-    if (!focusItems.some((ft) => ft.text.toLowerCase().includes(ci.text.toLowerCase().slice(0, 12)))) {
-      focusItems.push(ci);
-    }
-  }
 
   const remSlot = $('whisper-alarm-slot');
   const taskSlot = $('whisper-tasks-slot');
@@ -3418,11 +3412,15 @@ const SmartMorningBrief = (() => {
   function buildLines() {
     const st = ApolloStore.get();
     const w = st.weather || {};
-    const city = w.city || 'Ahmedabad';
-    const temp = w.tempC != null ? `${Math.round(w.tempC)}°C` : '24°C';
+    const city = (st.config && st.config.city) || 'Ahmedabad';
+    const tempVal = st.weather && st.weather.temp;
+    const temp = tempVal != null ? `${Math.round(tempVal)}°C` : '24°C';
     const cond = w.condition || 'Clear';
-    const hiLo = (w.highC != null && w.lowC != null) ? `High ${Math.round(w.highC)}° / Low ${Math.round(w.lowC)}°` : 'High 31° / Low 18°';
-    const aqi = w.aqi != null ? `AQI ${w.aqi}${w.aqiLabel ? ` (${w.aqiLabel})` : ''}` : 'AQI 78 (Satisfactory)';
+    const hiVal = st.weather && st.weather.hi;
+    const loVal = st.weather && st.weather.lo;
+    const hiLo = (hiVal != null && loVal != null) ? `High ${Math.round(hiVal)}° / Low ${Math.round(loVal)}°` : 'High 31° / Low 18°';
+    const aqiVal = st.air && st.air.naqi && st.air.naqi.value;
+    const aqi = aqiVal != null ? `AQI ${aqiVal}${w.aqiLabel ? ` (${w.aqiLabel})` : ''}` : 'AQI 78 (Satisfactory)';
     const line1 = `${city} · ${temp} ${cond} · ${hiLo} · ${aqi}`;
 
     const events = Array.isArray(st.calendarEvents) ? st.calendarEvents : [];
@@ -3436,7 +3434,7 @@ const SmartMorningBrief = (() => {
     const topTask = tasks.find((t) => t && !t.done && !t.completed);
     const line3 = topTask ? (topTask.title || topTask.text || 'Top focus ready') : 'Ready to plan your day';
 
-    const spokenTemp = w.tempC != null ? `${Math.round(w.tempC)} degrees` : '24 degrees';
+    const spokenTemp = tempVal != null ? `${Math.round(tempVal)} degrees` : '24 degrees';
     const spokenAqi = w.aqiLabel ? ` with ${w.aqiLabel.toLowerCase()} air quality` : ' with satisfactory air quality';
     const spokenEvent = nextEv
       ? `Your first event is ${nextEv.title || 'scheduled'}${nextEv.timeLabel ? ` at ${nextEv.timeLabel}` : ''}.`

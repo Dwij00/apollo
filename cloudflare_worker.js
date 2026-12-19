@@ -20,7 +20,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, X-Apollo-Token, Authorization",
-  "Access-Control-Expose-Headers": "X-Apollo-Provider",
+  "Access-Control-Expose-Headers": "X-Apollo-Provider, X-Apollo-Route",
 };
 
 const ALLOWED_PROXY_HOSTS = new Set([
@@ -43,6 +43,16 @@ function jsonResponse(obj, status = 200, extraHeaders = {}) {
   });
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const COOLDOWN_MS = 60000;
 const cooldownUntil = {
   groq: 0,
@@ -51,6 +61,8 @@ const cooldownUntil = {
   gemini: 0,
   cloudflare: 0,
   zai: 0,
+  groq_tts: 0,
+  gemini_tts: 0,
 };
 
 function isInCooldown(provider) {
@@ -105,15 +117,15 @@ async function handleWorkerTts(payload, env) {
   if (!cleanText) return jsonResponse({ ok: false, error: "Empty text" }, 400, { "X-Apollo-Route": "tts" });
   const voice = String(payload?.voice || "Zubenelgenubi").trim();
 
-  const ttsOrder = ["groq", "gemini"];
+  const ttsOrder = ["groq_tts", "gemini_tts"];
   const allCooling = ttsOrder.every((p) => isInCooldown(p));
 
   for (const p of ttsOrder) {
     if (!allCooling && isInCooldown(p)) continue;
 
-    if (p === "groq" && env.GROQ_API_KEY) {
+    if (p === "groq_tts" && env.GROQ_API_KEY) {
       try {
-        const res = await fetch("https://api.groq.com/openai/v1/audio/speech", {
+        const res = await fetchWithTimeout("https://api.groq.com/openai/v1/audio/speech", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -125,7 +137,7 @@ async function handleWorkerTts(payload, env) {
             voice: "troy",
             response_format: "wav",
           }),
-        });
+        }, 8000);
         if (res.ok) {
           const buf = await res.arrayBuffer();
           if (buf.byteLength > 64) {
@@ -141,17 +153,17 @@ async function handleWorkerTts(payload, env) {
             );
           }
         } else if (res.status === 429 || res.status >= 500) {
-          markCooldown("groq", `tts HTTP ${res.status}`);
+          markCooldown("groq_tts", `tts HTTP ${res.status}`);
         }
       } catch (err) {
-        markCooldown("groq", `tts ${err?.name || "error"}`);
+        markCooldown("groq_tts", `tts ${err?.name || "error"}`);
       }
     }
 
-    if (p === "gemini" && env.GEMINI_API_KEY) {
-      for (const model of ["gemini-2.5-flash-preview-tts", "gemini-3.8-flash-tts"]) {
+    if (p === "gemini_tts" && env.GEMINI_API_KEY) {
+      for (const model of ["gemini-2.5-flash-preview-tts"]) {
         try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
             body: JSON.stringify({
@@ -161,7 +173,7 @@ async function handleWorkerTts(payload, env) {
                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
               },
             }),
-          });
+          }, 8000);
           if (res.ok) {
             const j = await res.json();
             const parts = j?.candidates?.[0]?.content?.parts || [];
@@ -182,11 +194,11 @@ async function handleWorkerTts(payload, env) {
               }
             }
           } else if (res.status === 429 || res.status >= 500) {
-            markCooldown("gemini", `tts HTTP ${res.status}`);
+            markCooldown("gemini_tts", `tts HTTP ${res.status}`);
             break;
           }
         } catch (err) {
-          markCooldown("gemini", `tts ${err?.name || "error"}`);
+          markCooldown("gemini_tts", `tts ${err?.name || "error"}`);
           break;
         }
       }
@@ -536,11 +548,11 @@ async function callOpenAICompat(url, apiKey, model, system, prompt, maxTokens, t
     temperature,
   };
   if (jsonMode) body.response_format = { type: "json_object" };
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify(body),
-  });
+  }, 12000);
   if (!res.ok) return { ok: false, status: res.status };
   const j = await res.json();
   const text = j?.choices?.[0]?.message?.content;
@@ -625,11 +637,11 @@ async function handleAsk(payload, env) {
           const gemEp = wantStream
             ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`
             : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-          const res = await fetch(gemEp, {
+          const res = await fetchWithTimeout(gemEp, {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
             body: JSON.stringify(body),
-          });
+          }, 12000);
           if (res.status === 404) continue;
           if (res.ok) {
             const ctype = (res.headers.get("content-type") || "").toLowerCase();
@@ -659,7 +671,7 @@ async function handleAsk(payload, env) {
       for (const model of groqTryModels) {
         if (wantStream) {
           try {
-            const sRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            const sRes = await fetchWithTimeout("https://api.groq.com/openai/v1/chat/completions", {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GROQ_API_KEY}` },
               body: JSON.stringify({
@@ -673,7 +685,7 @@ async function handleAsk(payload, env) {
                 temperature: isHard ? 0.35 : 0.45,
                 response_format: { type: "json_object" },
               }),
-            });
+            }, 12000);
             if (sRes.ok && (sRes.headers.get("content-type") || "").toLowerCase().includes("text/event-stream") && sRes.body) {
               return sseResponse(sRes, `groq:${model}`);
             }

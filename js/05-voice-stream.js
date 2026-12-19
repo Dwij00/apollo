@@ -1013,22 +1013,23 @@ const VoiceEngine = (() => {
       return { buffer: hit.buffer, rawWavBuf: hit.rawWavBuf, error: null };
     }
 
-    if (!apiKey) {
-      if (st.config.gatewayUrl && CloudGateway.tts) {
-        const gwTts = await CloudGateway.tts(cleanText, ConfigLoader.activeVoiceName(st.config) || 'Zubenelgenubi', sig);
-        if (gwTts && gwTts.data) {
-          try {
-            const rawBuf = b64ToArrayBuffer(gwTts.data);
-            const isWav = hasRiffHeader(rawBuf) || /wav/i.test(gwTts.mimeType || '');
-            const decodeBuf = isWav ? rawBuf : wrapPcmAsWav(rawBuf, 24000, 1);
-            let dec = null;
-            try { dec = await getAudioContext().decodeAudioData(decodeBuf.slice(0)); } catch (_) {}
-            ApolloStore.setTTSDiag('ok', `Voice: Edge Gateway (${gwTts.provider || 'worker'})`, 'Worker key vault voice active');
-            if (cleanText.length <= 80) geminiTtsMemo.set(memoKey, { buffer: dec, rawWavBuf: decodeBuf });
-            return { buffer: dec, rawWavBuf: decodeBuf, error: null, provider: 'gateway' };
-          } catch (_) {}
-        }
+    if (st.config.gatewayUrl && CloudGateway.tts) {
+      const gwTts = await CloudGateway.tts(cleanText, ConfigLoader.activeVoiceName(st.config) || 'Zubenelgenubi', sig);
+      if (gwTts && gwTts.data) {
+        try {
+          const rawBuf = b64ToArrayBuffer(gwTts.data);
+          const isWav = hasRiffHeader(rawBuf) || /wav/i.test(gwTts.mimeType || '');
+          const decodeBuf = isWav ? rawBuf : wrapPcmAsWav(rawBuf, 24000, 1);
+          let dec = null;
+          try { dec = await getAudioContext().decodeAudioData(decodeBuf.slice(0)); } catch (_) {}
+          ApolloStore.setTTSDiag('ok', `Voice: Edge Gateway (${gwTts.provider || 'worker'})`, 'Worker key vault voice active');
+          if (cleanText.length <= 80) geminiTtsMemo.set(memoKey, { buffer: dec, rawWavBuf: decodeBuf });
+          return { buffer: dec, rawWavBuf: decodeBuf, error: null, provider: 'gateway' };
+        } catch (_) {}
       }
+    }
+
+    if (!apiKey) {
       if (groqKey) {
         const groqRes = await synthesizeGroqTTS(cleanText, sig, 'No Gemini key');
         if (groqRes && (groqRes.buffer || groqRes.rawWavBuf || groqRes.error === 'aborted')) return groqRes;
@@ -2920,18 +2921,6 @@ const VoiceEngine = (() => {
             if (stMode === 'LISTENING' || stMode === 'FOLLOW_UP') startFallbackVoiceCapture({ isFollowUp: stMode === 'FOLLOW_UP' });
             else ensureMicAmplitude(true);
           }
-        } else if (ev.error === 'not-allowed') {
-          if (isAndroidDevice && canUseRec && (ApolloStore.get().config.groqKey || ApolloStore.get().config.geminiKey)) {
-            useRecorderFallback = true;
-            ApolloStore.setMicDiag('Tap Recorder (Auto)', 'Mic: WebSpeech blocked on WebView — trying Recorder Mic');
-            showToast('WebSpeech blocked on tablet — using Recorder Mic');
-            if (stMode === 'LISTENING' || stMode === 'FOLLOW_UP') startFallbackVoiceCapture({ isFollowUp: stMode === 'FOLLOW_UP' });
-            else ensureMicAmplitude(true);
-          } else {
-            recognitionBlocked = true;
-            setPresenceVisual('needs-tap', 'TAP ONCE TO ENABLE MIC');
-            ApolloStore.setMicDiag('Tap to Enable Mic', 'Mic: Tap anywhere once (or allow Microphone in FreeKiosk / browser settings)');
-          }
         } else if (ev.error !== 'no-speech') {
           ApolloStore.setMicDiag('WebSpeech Error', `Mic: WebSpeech error (${ev.error})`);
         }
@@ -3405,16 +3394,16 @@ const VoiceEngine = (() => {
         }
         clearTimeout(wakeCommitTimer); wakeCommitTimer = null;
         clearTimeout(interimCommitTimer);
+        if (!afterWake.length) {
+          summonApollo(false);
+          return;
+        }
         commandCaptureActive = true;
         ApolloStore.setMode('LISTENING');
         if (typeof UIMotion !== 'undefined' && UIMotion.syncTargets) UIMotion.syncTargets();
         liveUtteranceBuffer = afterWake;
         updateLiveCaptionPill(liveUtteranceBuffer || 'Listening...', true);
-        if (afterWake.length > 0) {
-          armSilenceDebounce();
-        } else {
-          armNoSpeechSafety();
-        }
+        armSilenceDebounce();
       }
       return;
     }
@@ -3435,27 +3424,6 @@ const VoiceEngine = (() => {
     updateLiveCaptionPill(liveUtteranceBuffer, true);
     armSilenceDebounce();
     return;
-
-    if (isFinal) {
-      commitCapturedCommand(text);
-    } else {
-      // Adaptive end-of-speech window: 520ms short command, 850ms medium, 1300ms trailing filler/long question
-      interimCommitTimer = setTimeout(() => {
-        if (commandCaptureActive && lastInterimText && lastInterimText.trim().length > 1) {
-          commitCapturedCommand(lastInterimText);
-        }
-      }, getAdaptiveEndpointMs(text));
-      interimWatchdog = setTimeout(() => {
-        if (ApolloStore.get().mode === 'LISTENING' && commandCaptureActive) {
-          if (lastInterimText && lastInterimText.trim().length > 1) {
-            commitCapturedCommand(lastInterimText);
-          } else {
-            commandCaptureActive = false;
-            returnToIdle(false);
-          }
-        }
-      }, 9500);
-    }
   }
 
   /* -----------------------------------------------------------------------
@@ -5241,20 +5209,6 @@ const VoiceEngine = (() => {
       return;
     }
 
-    // 14. Switch AI Brain Preference
-    if (/\b(use ollama|use local brain|use laptop brain)\b/.test(lower)) {
-      st.config.brainMode = 'ollama';
-      localStorage.setItem(LS.BRAIN_MODE, 'ollama');
-      await speak('Switched to your laptop Ollama brain when connected, with cloud fallback, master.');
-      return;
-    }
-    if (/\b(use cloud brain|auto brain)\b/.test(lower)) {
-      st.config.brainMode = 'auto';
-      localStorage.setItem(LS.BRAIN_MODE, 'auto');
-      await speak('Switched to cloud primary with laptop Ollama backup, master.');
-      return;
-    }
-
     // 15. Direct YouTube Video Stream Command (non-greedy: requires explicit play/stream/watch/open verb)
     const ytDirect = query.match(/^(?:please\s+)?(?:stream|watch|open|play)\s+(.+?)\s+(?:on\s+)?youtube$/i)
       || query.match(/^(?:please\s+)?(?:play\s+youtube|youtube\s+search|stream)\s+(?:for\s+)?(.+)$/i);
@@ -6065,12 +6019,6 @@ const VoiceEngine = (() => {
     });
     const personalActionMatch = /\b(unread\s+emails?|my\s+emails?|gmail|inbox|study\s+notes?|physics\s+notes?|chemistry\s+notes?|math\s+notes?|formula\s+sheet|revision\s+guide|local\s+files?|pc\s+battery|cpu\s+usage|laptop\s+battery|ram\s+usage|shared\s+memory|free\s+slot|free\s+time\s+on\s+(?:my\s+)?calendar)\b/i.test(pLower);
 
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return { id: 'LANE_5_OFFLINE', label: 'Lane 5 (Offline Local)', key: 'offline', wordCount };
-    }
-    if (st.config.brainMode === 'ollama') {
-      return { id: 'LANE_5_OFFLINE', label: 'Lane 5 (Ollama Primary)', key: 'offline', wordCount };
-    }
     if ((mcpMatch || personalActionMatch) && (hasBridgeMcp || st.bridge.online || st.gateway.online)) {
       return { id: 'LANE_1_MCP', label: 'Lane 1 (MCP Tool)', key: 'mcp', wordCount };
     }
@@ -6834,44 +6782,6 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
       return null;
     };
 
-    // Provider 8: Local Ollama (Laptop Bridge or Direct localhost)
-    const tryOllama = async () => {
-      if (!ProviderHealth.canAttempt('ollama')) return null;
-      await ensureLiveWebFallback();
-      const sysText = buildSys();
-      const startedAt = performance.now();
-      if (st.bridge.online && st.bridge.ollamaReady) {
-        const out = await LaptopBridge.askOllama(sysText, prompt, signal);
-        if (out) return recordWin('ollama', `Ollama (${st.bridge.ollamaModel || 'bridge'})`, parseStructuredAI(out), startedAt);
-      }
-      const directBase = st.config.ollamaUrl || (!isAndroidDevice ? 'http://127.0.0.1:11434' : '');
-      if (!directBase) return null;
-      try {
-        const tagsRes = await fetchWithTimeout(`${directBase}/api/tags`, { method: 'GET' }, 1400, signal);
-        if (!tagsRes.ok) { ProviderHealth.recordFailure('ollama', '5xx'); return null; }
-        const tagsJson = await tagsRes.json();
-        const models = (tagsJson?.models || []).map((m) => ({ name: m.name, size: m.size || 0 })).filter((m) => m.name);
-        if (!models.length) return null;
-        models.sort((a, b) => isHard ? (b.size - a.size) : (a.size - b.size));
-        const chosen = models[0].name;
-        const chatRes = await fetchWithTimeout(`${directBase}/api/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: chosen, stream: false, format: 'json',
-            messages: [{ role: 'system', content: sysText }, { role: 'user', content: prompt }]
-          })
-        }, 22000, signal);
-        if (!chatRes.ok) { ProviderHealth.recordFailure('ollama', '5xx'); return null; }
-        const chatJson = await chatRes.json();
-        const out = chatJson?.message?.content;
-        if (out) return recordWin('ollama', `Ollama (${chosen})`, parseStructuredAI(out), startedAt);
-      } catch (_) {
-        if (!signal?.aborted) ProviderHealth.recordFailure('ollama', 'timeout');
-      }
-      return null;
-    };
-
     // Hedged 3.0s speculative failover on Fast Lane (launches #2 if #1 hasn't settled in 3s, aborts ONLY slower!)
     const runHedgedPair = (c1, c2) => new Promise((resolve) => {
       const ctrl1 = new AbortController();
@@ -6969,12 +6879,6 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
       return defs.sort((a, b) => rankScore(a.id, a.order) - rankScore(b.id, b.order));
     };
 
-    // Lane 5: Offline / Ollama primary
-    if (lane.key === 'offline') {
-      const localAns = await tryOllama();
-      if (localAns) return localAns;
-    }
-
     const candidates = buildCandidates();
     let finalAns = null;
 
@@ -7004,10 +6908,6 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
         finalAns = await c.run(signal, { noStream: true });
         if (finalAns) break;
       }
-    }
-
-    if (!finalAns && lane.key !== 'offline') {
-      finalAns = await tryOllama();
     }
 
     // Two-step MCP execution + spoken synthesis when LLM selects mcp_call
@@ -7137,6 +7037,21 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
     preloadLocalWakeClip();
     preloadBackchannels();
     setScreenBrightness(appBrightness);
+    const tapBtn = document.getElementById('btn-tap-to-talk');
+    if (tapBtn) {
+      tapBtn.addEventListener('click', () => {
+        summonApollo(true);
+      });
+      const syncTapBtn = (state) => {
+        const listening = Boolean(state && (state.mode === 'LISTENING' || state.mode === 'FOLLOW_UP'));
+        tapBtn.classList.toggle('is-listening', listening);
+        tapBtn.setAttribute('aria-pressed', listening ? 'true' : 'false');
+      };
+      syncTapBtn(ApolloStore.get());
+      if (typeof ApolloStore.subscribe === 'function') {
+        ApolloStore.subscribe(syncTapBtn);
+      }
+    }
     if (useRecorderFallback) {
       ensureMicAmplitude(true);
       ApolloStore.setMicDiag('Hands-Free Recorder', 'Mic: Hands-Free Recorder active (say "Apollo" or tap Clock)');

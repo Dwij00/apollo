@@ -74,8 +74,7 @@ body[data-singularity-anchor="left-of-card"] #card-mount { max-width: 72vw; }
 .ans-action-rail { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--hairline); }
 
 /* Hide duplicate Simpler/Example suggestion pills below Answer Card when .apollo-card already has footer actions */
-body:has(.apollo-card #btn-card-simpler) #next-suggestions,
-body:has(.apollo-card #btn-card-example) #next-suggestions {
+body.has-simpler-card #next-suggestions {
   display: none !important;
 }
 .ans-action-rail > * { margin: 4px 8px 0 0; }
@@ -530,7 +529,7 @@ body[data-focus-active="true"] #focus-horizon-bar {
   background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
 }
-body.daylight-paper .focus-horizon-track {
+body[data-theme="daylight-paper"] .focus-horizon-track {
   background: rgba(0, 0, 0, 0.12);
 }
 .focus-horizon-fill {
@@ -656,9 +655,6 @@ body.daylight-paper .focus-horizon-track {
 .music-controls > * { margin: 0 14px 14px 0; }
 .music-btn-group { display: flex; align-items: center; }
 .music-btn-group > * + * { margin-left: 10px; }
-.laptop-media-bar { display: none; align-items: center; }
-.laptop-media-bar > * + * { margin-left: 8px; }
-body.bridge-online .laptop-media-bar { display: flex; }
 
 .conn-pill {
   display: inline-flex; align-items: center;
@@ -854,59 +850,6 @@ body[data-state="BEDSIDE_SLEEP"] .sleep-whisper { display: none; }
 }
 .top-sleep-btn:active { transform: scale(0.95); border-color: rgba(255, 75, 62, 0.45); color: #ff8c82; }
 
-/* =========================================================================
-   6C. YOUTUBE STREAMING LAYER (VOICE-LAUNCHED, CLEAN CLOSE TO STANDBY)
-   ========================================================================= */
-#youtube-layer {
-  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 26;
-  background: #08090B;
-  display: flex; flex-direction: column;
-  padding: 18px 26px 22px;
-  opacity: 0; pointer-events: none;
-  transform: translate3d(0, 18px, 0) scale(0.98);
-  transition: opacity 0.38s ease, transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
-}
-/* =========================================================================
-   6C. YOUTUBE STREAMING LAYER (VOICE-LAUNCHED > * + *, CLEAN CLOSE TO STANDBY)
-   ========================================================================= */
-#youtube-layer > * + * { margin-top: 14px; }
-#youtube-layer.active {
-  opacity: 1; pointer-events: auto;
-  transform: translate3d(0, 0, 0) scale(1);
-}
-.yt-topbar {
-  display: flex; align-items: center; justify-content: space-between;
-  min-height: 50px;
-}
-.yt-topbar > * + * { margin-left: 16px; }
-.yt-meta { display: flex; flex-direction: column; min-width: 0; }
-.yt-meta > * + * { margin-top: 3px; }
-.yt-kicker {
-  display: inline-flex; align-items: center;
-  font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--tod-accent);
-}
-.yt-kicker > * + * { margin-left: 8px; }
-.yt-title {
-  font-size: 18px; font-weight: 500; color: var(--ink-primary);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58vw;
-}
-.yt-actions { display: flex; align-items: center; flex-shrink: 0; }
-.yt-actions > * + * { margin-left: 10px; }
-.yt-stage {
-  flex: 1; width: 100%; min-height: 0;
-  border-radius: 18px; overflow: hidden;
-  background: #040507; border: 1px solid var(--hairline);
-  position: relative; display: flex; align-items: center; justify-content: center;
-}
-.yt-stage iframe {
-  width: 100%; height: 100%; border: 0; display: block; background: #000;
-}
-.yt-status-msg {
-  position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  color: var(--ink-secondary); font-size: 15px; pointer-events: none;
-}
-.yt-status-msg > * + * { margin-top: 10px; }
 .pomo-dots { display: flex; align-items: center; margin-top: 2px; }
 .pomo-dots > * + * { margin-left: 8px; }
 .pomo-dot {
@@ -954,19 +897,17 @@ body[data-state="BEDSIDE_SLEEP"] .sleep-whisper { display: none; }
 .diag-title { font-size: 12.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-primary); }
 
 .studio-tabs {
-  display: flex; align-items: center; flex-shrink: 0;
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-gap: 4px; flex-shrink: 0;
   padding: 4px; border-radius: 11px;
   background: var(--surface-elevated); border: 1px solid var(--hairline);
-  overflow-x: auto; overflow-y: hidden; white-space: nowrap;
-  -webkit-overflow-scrolling: touch;
   box-sizing: border-box; max-width: 100%;
 }
-.studio-tabs > * + * { margin-left: 4px; }
 .studio-tab-btn {
-  flex: 1 0 auto; min-width: 0; min-height: 40px; padding: 8px 10px; border-radius: 8px;
+  min-width: 0; min-height: 40px; padding: 8px 4px; border-radius: 8px;
   border: 1px solid transparent; background: transparent;
   color: var(--ink-secondary); font-size: 10.5px; font-weight: 600;
-  letter-spacing: 0.03em; text-transform: uppercase; cursor: pointer; white-space: nowrap; text-align: center;
+  letter-spacing: 0.03em; text-transform: uppercase; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
   transition: transform var(--dur-tap) var(--ease-out), opacity var(--dur-ui) var(--ease-out), background-color var(--dur-ui) var(--ease-out), color var(--dur-ui) var(--ease-out), border-color var(--dur-ui) var(--ease-out);
 }
 .studio-tab-btn:active { transform: scale(0.97); }
@@ -1056,13 +997,19 @@ button:focus-visible,
 .quick-chip,
 #btn-open-settings,
 #btn-tap-to-talk {
-  transition: transform var(--dur-tap) var(--ease-out), opacity var(--dur-ui) var(--ease-out);
+  transition: transform var(--dur-tap) var(--ease-out), opacity var(--dur-ui) var(--ease-out), background-color var(--dur-ui) var(--ease-out), border-color var(--dur-ui) var(--ease-out), color var(--dur-ui) var(--ease-out);
 }
 .hw-btn:active,
 .quick-chip:active,
 #btn-open-settings:active,
 #btn-tap-to-talk:active {
   transform: scale(0.97);
+}
+#btn-tap-to-talk.is-listening {
+  border-color: rgba(var(--accent-rgb), 0.72);
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.24), 0 0 14px rgba(var(--accent-rgb), 0.22);
 }
 .widget-acc-head {
   display: flex; align-items: center; justify-content: space-between;

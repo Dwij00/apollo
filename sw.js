@@ -1,7 +1,7 @@
-/* Apollo v4.0 — Cache-First Service Worker (Instant Offline Desk Boot) */
+/* Apollo v4.5 — Network-First Service Worker */
 'use strict';
 
-var CACHE_NAME = 'apollo-shell-v4.4';
+var CACHE_NAME = 'apollo-shell-v4.5';
 var SHELL_ASSETS = [
   './',
   './index.html',
@@ -40,7 +40,7 @@ self.addEventListener('activate', function (event) {
     caches.keys().then(function (keys) {
       return Promise.all(
         keys.map(function (key) {
-          if (key.indexOf('apollo-shell-') === 0 && key !== CACHE_NAME) {
+          if (key !== CACHE_NAME) {
             return caches.delete(key);
           }
           return null;
@@ -63,79 +63,21 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  // Cache same-origin app-shell requests and Google Fonts; never intercept Worker/Open-Meteo/Gemini APIs
-  var isGoogleFonts = url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com';
-  if (isGoogleFonts) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then(function (cache) {
-        return cache.match(req).then(function (cached) {
-          if (cached) return cached;
-          return fetch(req).then(function (networkRes) {
-            if (networkRes && (networkRes.ok || networkRes.type === 'opaque')) {
-              try { cache.put(req, networkRes.clone()); } catch (e) {}
-            }
-            return networkRes;
-          }).catch(function () {
-            return Response.error();
-          });
-        });
-      })
-    );
-    return;
-  }
-
+  // Ignore cross-origin requests (never intercept or cache API calls)
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.indexOf('/api/') !== -1) return;
 
-  var isNavigation = req.mode === 'navigate' || url.pathname === '/' || /\/index\.html$/.test(url.pathname);
-  var isShellCode = /\/(js|css)\//.test(url.pathname);
-  if (isNavigation || isShellCode) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then(function (cache) {
-        return cache.match(req).then(function (cached) {
-          var bgUpdate = fetch(req).then(function (networkRes) {
-            if (networkRes && networkRes.ok && networkRes.type === 'basic') {
-              try { cache.put(req, networkRes.clone()); } catch (e) {}
-            }
-            return networkRes;
-          }).catch(function () { return null; });
-
-          if (cached) {
-            return cached;
-          }
-          return cache.match(url.pathname).then(function (pathCached) {
-            if (pathCached) return pathCached;
-            return bgUpdate.then(function (networkRes) {
-              if (networkRes) return networkRes;
-              if (isNavigation) return cache.match('./index.html') || cache.match('./');
-              return Response.error();
-            });
-          });
-        });
-      })
-    );
-    return;
-  }
-
+  // Network-First with Cache Fallback for same-origin app-shell requests
   event.respondWith(
-    caches.open(CACHE_NAME).then(function (cache) {
-      return cache.match(req).then(function (cached) {
-        if (cached) return cached;
-        return cache.match(url.pathname).then(function (pathCached) {
-          if (pathCached) return pathCached;
-          return fetch(req).then(function (networkRes) {
-            if (networkRes && networkRes.ok && networkRes.type === 'basic') {
-              try { cache.put(req, networkRes.clone()); } catch (e) {}
-            }
-            return networkRes;
-          }).catch(function () {
-            if (req.mode === 'navigate') {
-              return cache.match('./index.html') || cache.match('./');
-            }
-            return Response.error();
-          });
-        });
-      });
+    fetch(req).then(function (res) {
+      if (res && res.ok && res.type === 'basic') {
+        var resClone = res.clone();
+        caches.open(CACHE_NAME).then(function (cache) {
+          cache.put(req, resClone);
+        }).catch(function () {});
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(req);
     })
   );
 });
