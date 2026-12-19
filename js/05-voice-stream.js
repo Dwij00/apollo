@@ -1271,8 +1271,41 @@ const VoiceEngine = (() => {
     }
   }
 
+  const ackAudioCache = {
+    yes_master: null,
+    one_moment: null,
+  };
+  let ackWarmingOneMoment = false;
+  const activeTtsAborts = new Set();
+
+  function warmOneMomentCache() {
+    if (ackAudioCache.one_moment || ackWarmingOneMoment) return;
+    ackWarmingOneMoment = true;
+    synthesizeGeminiTTS('One moment.').then((res) => {
+      ackWarmingOneMoment = false;
+      if (res && (res.buffer || res.rawWavBuf)) {
+        ackAudioCache.one_moment = { buffer: res.buffer || null, rawWavBuf: res.rawWavBuf || null };
+      }
+    }).catch(() => {
+      ackWarmingOneMoment = false;
+    });
+  }
+
+  function playCachedOneMoment(seq) {
+    const cached = ackAudioCache.one_moment;
+    if (!cached || (!cached.buffer && !cached.rawWavBuf)) {
+      warmOneMomentCache();
+      return Promise.resolve(false);
+    }
+    return playAudioBuffer(cached.buffer, seq, cached.rawWavBuf, { isWakeAck: true }).then(() => true).catch(() => false);
+  }
+
   function stopAudioPlayback(fromHook = false) {
     speakingSeq++;
+    activeTtsAborts.forEach((ctrl) => {
+      try { ctrl.abort(); } catch (_) {}
+    });
+    activeTtsAborts.clear();
     cancelBackchannel();
     currentSpokenText = '';
     if (typeof SoundscapeEngine !== 'undefined') SoundscapeEngine.duck(false);
@@ -1452,18 +1485,23 @@ const VoiceEngine = (() => {
       let settled = false;
       const utter = new SpeechSynthesisUtterance(clean);
       activeUtterance = utter;
+      const activeVoice = (ConfigLoader.activeVoiceName(ApolloStore.get().config) || '').toLowerCase();
+      const prefersFemale = /aoede|kore|leda|zephyr|female|woman/i.test(activeVoice);
+      const maleNamesRe = /ryan|brian|andrew|christopher|guy|steffan|prabhat|liam|eric|roger|daniel|arthur|oliver|george|male/i;
+      const femaleNamesRe = /aria|jenny|sonia|libby|natasha|clara|sara|emma|olivia|ava|female/i;
+      const genderRe = prefersFemale ? femaleNamesRe : maleNamesRe;
+      const enVoices = voices.filter((v) => /^en/i.test(v.lang || ''));
       const pick =
-        voices.find((v) => /en/i.test(v.lang) && /online\s*\(natural\)/i.test(v.name) && /ryan|brian|andrew|christopher|guy|steffan|prabhat|liam|eric|roger/i.test(v.name))
-        || voices.find((v) => /en/i.test(v.lang) && /google uk english male|daniel|arthur|oliver|george/i.test(v.name))
-        || voices.find((v) => /en/i.test(v.lang) && /online\s*\(natural\)/i.test(v.name))
-        || voices.find((v) => /en/i.test(v.lang) && /male/i.test(v.name))
-        || voices.find((v) => /en/i.test(v.lang))
+        enVoices.find((v) => /Google|Natural|Enhanced|Online/i.test(v.name) && genderRe.test(v.name))
+        || enVoices.find((v) => /Google|Natural|Enhanced|Online/i.test(v.name))
+        || enVoices.find((v) => genderRe.test(v.name))
+        || enVoices[0]
         || voices[0];
       if (pick) {
         utter.voice = pick;
-        ApolloStore.setTTSDiag('warn', `Voice: Gemini quota hit (429) — using ${pick.name}`, 'Natural neural fallback active until Gemini quota resets');
+        ApolloStore.setTTSDiag('warn', `Voice: Fallback — using ${pick.name}`, 'Browser neural fallback active');
       }
-      utter.rate = isNightQuietHours() ? 0.90 : 0.94;
+      utter.rate = isNightQuietHours() ? 0.92 : 1.0;
       utter.pitch = 0.95;
       utter.volume = getEffectiveVolume(opts);
 
@@ -1581,6 +1619,8 @@ const VoiceEngine = (() => {
         return mySeq === speakingSeq;
       }
       if (opts.isWakeAck && (wakeClipBuffer || wakeClipRawWavBuf)) {
+        ackAudioCache.yes_master = ackAudioCache.yes_master || { buffer: wakeClipBuffer, rawWavBuf: wakeClipRawWavBuf };
+        warmOneMomentCache();
         const voiceLbl = ConfigLoader.activeVoiceName(ApolloStore.get().config) || 'Zubenelgenubi';
         ApolloStore.setTTSDiag(
           'ok',
@@ -1620,21 +1660,48 @@ const VoiceEngine = (() => {
         ]);
       };
 
-      // Gemini Live pipelined sentence streaming: share splitFirstSentence() with stream watcher so preTts ALWAYS matches!
-      const firstSplit = splitFirstSentence(clean);
-      const sentences = [];
-      if (firstSplit.first) sentences.push(firstSplit.first);
-      if (firstSplit.rest) {
-        const tailParts = firstSplit.rest.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [firstSplit.rest];
-        for (const p of tailParts) {
-          const t = p.trim();
-          if (!t) continue;
-          if (sentences.length >= 2 && (sentences[sentences.length - 1].length + t.length < 90)) {
-            sentences[sentences.length - 1] += ' ' + t;
-          } else {
-            sentences.push(t);
-          }
+      // Manual AbortController + 3.5s timeout wrapper for /api/tts answer chunks (Chrome 80-83 safe, no AbortSignal.timeout)
+      const fetchChunkWithTimeout = (chunkText, prePromise) => {
+        if (prePromise) {
+          return Promise.race([
+            prePromise,
+            new Promise((res) => setTimeout(() => res({ buffer: null, rawWavBuf: null, error: '3.5s timeout' }), 3500))
+          ]);
         }
+        const ctrl = new AbortController();
+        activeTtsAborts.add(ctrl);
+        let timerId = null;
+        const timeoutPromise = new Promise((res) => {
+          timerId = setTimeout(() => {
+            try { ctrl.abort(); } catch (_) {}
+            res({ buffer: null, rawWavBuf: null, error: '3.5s timeout' });
+          }, 3500);
+        });
+        const ttsPromise = synthesizeGeminiTTS(chunkText, ctrl.signal).then((res) => {
+          clearTimeout(timerId);
+          activeTtsAborts.delete(ctrl);
+          return res;
+        }).catch(() => {
+          clearTimeout(timerId);
+          activeTtsAborts.delete(ctrl);
+          return { buffer: null, rawWavBuf: null, error: 'tts_error' };
+        });
+        return Promise.race([ttsPromise, timeoutPromise]);
+      };
+
+      // Gemini Live pipelined sentence streaming: share splitFirstSentence() with stream watcher so decimals & abbreviations stay intact
+      const sentences = [];
+      let rem = clean;
+      while (rem) {
+        const sp = splitFirstSentence(rem);
+        if (!sp.first) break;
+        const t = sp.first.trim();
+        if (sentences.length >= 2 && (sentences[sentences.length - 1].length + t.length < 90)) {
+          sentences[sentences.length - 1] += ' ' + t;
+        } else {
+          sentences.push(t);
+        }
+        rem = (sp.rest || '').trim();
       }
 
       const preQueue = Array.isArray(opts.preQueue) ? opts.preQueue : [];
@@ -1656,7 +1723,7 @@ const VoiceEngine = (() => {
       if (sentences.length > 1 && !opts.isWakeAck) {
         ApolloInterruptController.queue.length = 0;
         const firstPre = findPrePromise(sentences[0]);
-        let nextPromise = raceTts(firstPre || synthesizeGeminiTTS(sentences[0]));
+        let nextPromise = raceTts(fetchChunkWithTimeout(sentences[0], firstPre));
         ApolloInterruptController.queue.push(nextPromise);
         for (let i = 0; i < sentences.length; i++) {
           if (isTurnStale()) return false;
@@ -1665,7 +1732,7 @@ const VoiceEngine = (() => {
           if (isTurnStale()) return false;
           if (i + 1 < sentences.length) {
             const nxtPre = findPrePromise(sentences[i + 1]);
-            nextPromise = raceTts(nxtPre || synthesizeGeminiTTS(sentences[i + 1]));
+            nextPromise = raceTts(fetchChunkWithTimeout(sentences[i + 1], nxtPre));
             ApolloInterruptController.queue.push(nextPromise);
           }
           if (buffer || rawWavBuf) {
@@ -1681,7 +1748,9 @@ const VoiceEngine = (() => {
         }
       } else {
         const singlePre = findPrePromise(clean);
-        const { buffer, rawWavBuf, error, provider } = await raceTts(singlePre || synthesizeGeminiTTS(clean));
+        const { buffer, rawWavBuf, error, provider } = opts.isWakeAck
+          ? await raceTts(singlePre || synthesizeGeminiTTS(clean))
+          : await raceTts(fetchChunkWithTimeout(clean, singlePre));
         if (error) lastTtsErr = error;
         if (isTurnStale()) return false;
         if (buffer || rawWavBuf) {
@@ -5536,19 +5605,10 @@ const VoiceEngine = (() => {
       $('status-pill').classList.add('visible');
       $('transcript-line').classList.add('muted-hint');
       $('transcript-line').textContent = 'Taking a moment to gather accurate details…';
-      if (window.speechSynthesis && !ApolloStore.get().isMuted) {
-        try {
-          const hintPhrase = estLane.key === 'web'
-            ? 'One moment, master — checking live sources for you.'
-            : 'This may take a few seconds, master — working on a thorough answer.';
-          lastSpokenEchoText = hintPhrase.toLowerCase();
-          lastSpokenEchoUntil = Date.now() + 4800;
-          window.speechSynthesis.cancel();
-          const hintU = new SpeechSynthesisUtterance(hintPhrase);
-          hintU.rate = 0.96;
-          hintU.volume = Math.min(getEffectiveVolume(), 0.75);
-          window.speechSynthesis.speak(hintU);
-        } catch (_) {}
+      if (!ApolloStore.get().isMuted) {
+        lastSpokenEchoText = 'one moment.';
+        lastSpokenEchoUntil = Date.now() + 2500;
+        playCachedOneMoment(speakingSeq);
       }
     }, 2800) : null;
     const patientWarnTimer = setTimeout(() => {

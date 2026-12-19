@@ -29,7 +29,13 @@
   --radius-pill: 999px;
   --radius-btn: 13px;
   --theme-xfade: 1.8s ease;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-tap: 110ms;
+  --dur-ui: 160ms;
+  --dur-drawer-in: 230ms;
+  --dur-drawer-out: 185ms;
 }
 
 /* 1A. Braun Circadian (Kelvin Daylight Physics — Zero Purple / Zero Cyan) */
@@ -365,4 +371,13 @@ body[data-state="AMBIENT_IDLE"][data-singularity-idle="ambient"] #singularity-ca
 script, style, template, head, meta, link, title {
   display: none !important;
   visibility: hidden !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-tap: 0.01ms;
+    --dur-ui: 0.01ms;
+    --dur-drawer-in: 0.01ms;
+    --dur-drawer-out: 0.01ms;
+  }
 }
