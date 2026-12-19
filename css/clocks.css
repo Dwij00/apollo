@@ -96,10 +96,10 @@ body.hide-top-sleep #btn-quick-sleep { display: none !important; }
   border: 1.5px solid rgba(var(--tod-accent-rgb), 0.34);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   color: var(--ink-primary); cursor: pointer;
-  transition: transform 0.22s var(--ease-out), border-color 0.25s ease;
+  transition: opacity var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out), border-color var(--dur-ui) var(--ease-out);
 }
 .live-widget.visible { display: inline-flex; animation: liveWidgetIn 0.35s var(--ease-out) both; }
-.live-widget:active { transform: scale(0.97); }
+.live-widget:active { transform: scale(0.97); transition: transform var(--dur-tap) var(--ease-out); }
 .live-widget > * + * { margin-left: 12px; }
 @keyframes liveWidgetIn { from { opacity: 0; transform: translateY(-8px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
@@ -199,7 +199,7 @@ body[data-state="THINKING"] .status-pill { border-color: rgba(229, 169, 76, 0.48
   box-shadow: none; cursor: pointer; flex-shrink: 0;
   contain: layout style paint;
   transform: scale(var(--weather-scale, 1)); transform-origin: top right;
-  transition: transform 0.18s var(--ease-out), width 0.25s var(--ease-out), background-color var(--theme-xfade), border-color var(--theme-xfade);
+  transition: opacity var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out), width 0.25s var(--ease-out), background-color var(--theme-xfade), border-color var(--theme-xfade);
 }
 body.hide-weather .weather-widget { display: none !important; }
 body[data-weather-mode="compact"] .weather-widget { height: 66px; }
@@ -209,7 +209,7 @@ body[data-weather-corner="bottom-right"] .weather-widget {
   position: fixed; right: 32px; bottom: 20px; z-index: 12; transform-origin: bottom right;
 }
 body[data-weather-corner="bottom-right"] #whisper-tasks-slot { margin-bottom: 108px; }
-.weather-widget:active { transform: scale(calc(var(--weather-scale, 1) * 0.965)); }
+.weather-widget:active { transform: scale(calc(var(--weather-scale, 1) * 0.965)); transition: transform var(--dur-tap) var(--ease-out); }
 #weather-sky-canvas { display: none; }
 .wx-widget-inner { position: relative; z-index: 1; height: 100%; padding: 11px 15px 10px 14px; display: flex; flex-direction: column; justify-content: space-between; }
 .wx-widget-top { display: flex; align-items: center; justify-content: space-between; }
@@ -291,7 +291,7 @@ body[data-weather-corner="bottom-right"] #whisper-tasks-slot { margin-bottom: 10
 #solar-chrono-wrap {
   position: absolute; top: 50%; left: 50%; width: 320px; height: 320px;
   margin-top: -160px; margin-left: -160px; pointer-events: none; z-index: 10;
-  opacity: 0; transform: scale(0.92); transition: opacity 0.5s ease, transform 0.5s ease;
+  opacity: 0; transform: scale(0.92); transition: opacity var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out);
 }
 body[data-clock-style="analog"] #solar-chrono-wrap,
 body[data-clock-style="solar"] #solar-chrono-wrap { opacity: 1; transform: scale(1); }
@@ -872,7 +872,7 @@ body[data-clock-precision="hmsms"] .clock-ms-wrap {
   font-family: 'Barlow Condensed', 'Inter', sans-serif;
   font-size: var(--clock-font-size, 330px); font-weight: 600;
   line-height: 1; color: var(--ink-primary);
-  letter-spacing: -0.015em; backface-visibility: hidden;
+  letter-spacing: -0.015em; backface-visibility: hidden; -webkit-backface-visibility: hidden;
   font-variant-numeric: tabular-nums;
   transition: font-size 0.56s cubic-bezier(0.22, 1, 0.36, 1),
               color var(--theme-xfade);
@@ -895,10 +895,10 @@ body[data-clock-precision="hmsms"] .clock-ms-wrap {
 .flip-leaf-lower .flip-shade { background: linear-gradient(180deg, rgba(0, 0, 0, 0.68) 0%, rgba(0, 0, 0, 0.42) 26%, rgba(0, 0, 0, 0.16) 56%, rgba(0, 0, 0, 0.04) 80%, rgba(242, 240, 229, 0.06) 100%); }
 .flip-leaf-upper { z-index: 3; transform-origin: bottom center; transform: rotateX(0deg); }
 .flip-leaf-lower { z-index: 4; transform-origin: top center; transform: rotateX(90deg); }
-.flip-card.is-flipping .flip-leaf-upper { animation: flapFoldDown 0.27s cubic-bezier(0.55, 0.05, 0.85, 0.36) forwards; }
-.flip-card.is-flipping .flip-leaf-upper .flip-shade { animation: shadeDarken 0.27s linear forwards; }
-.flip-card.is-flipping .flip-leaf-lower { animation: flapUnfoldDown 0.31s 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-.flip-card.is-flipping .flip-leaf-lower .flip-shade { animation: shadeReveal 0.31s 0.25s ease-out forwards; }
+.flip-card.is-flipping .flip-leaf-upper { animation: flapFoldDown 0.24s cubic-bezier(0.55, 0.05, 0.85, 0.36) forwards; }
+.flip-card.is-flipping .flip-leaf-upper .flip-shade { animation: shadeDarken 0.24s var(--ease-in-out) forwards; }
+.flip-card.is-flipping .flip-leaf-lower { animation: flapUnfoldDown 0.28s 0.22s var(--ease-out) forwards; }
+.flip-card.is-flipping .flip-leaf-lower .flip-shade { animation: shadeReveal 0.28s 0.22s var(--ease-out) forwards; }
 @keyframes flapFoldDown { 0% { transform: rotateX(0deg); } 100% { transform: rotateX(-90deg); } }
 @keyframes flapUnfoldDown { 0% { transform: rotateX(90deg); } 100% { transform: rotateX(0deg); } }
 @keyframes shadeDarken { 0% { opacity: 0; } 100% { opacity: 0.74; } }
@@ -919,9 +919,10 @@ body[data-clock-precision="hmsms"] .clock-ms-wrap {
 /* =========================================================================
    4. BOTTOM WHISPER RAIL (18% HEIGHT, AUTO-HIDING WHEN EMPTY)
    ========================================================================= */
-.whisper-rail { position: absolute; left: 32px; right: 32px; bottom: 18px; min-height: 52px; display: flex; align-items: flex-end; justify-content: space-between; opacity: 1; transition: opacity 0.45s ease; }
+.whisper-rail { position: absolute; left: 32px; right: 32px; bottom: 18px; min-height: 52px; display: flex; align-items: flex-end; justify-content: space-between; opacity: 1; transition: opacity var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out); }
 .whisper-rail.empty { opacity: 0; visibility: hidden; pointer-events: none; }
-.whisper-slot { display: flex; flex-direction: column; max-width: 44%; cursor: pointer; transition: transform 0.25s var(--ease-out), width 0.25s var(--ease-out); }
+.whisper-slot { display: flex; flex-direction: column; max-width: 44%; cursor: pointer; transition: opacity var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out), width 0.25s var(--ease-out); }
+.whisper-slot:active { transform: scale(0.97); transition: transform var(--dur-tap) var(--ease-out); }
 .whisper-slot > * + * { margin-top: 5px; }
 .whisper-slot.hidden-slot { opacity: 0; pointer-events: none; }
 #whisper-alarm-slot {
@@ -948,4 +949,32 @@ body.hide-focus #whisper-tasks-slot { display: none !important; }
 .whisper-line > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .whisper-line.secondary { font-size: 15.5px; color: var(--ink-secondary); opacity: 0.82; }
 .task-bullet-micro { width: 5px; height: 5px; border-radius: 50%; background: var(--tod-accent); opacity: 0.72; flex-shrink: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-card.is-flipping .flip-leaf-upper,
+  .flip-card.is-flipping .flip-leaf-lower,
+  .flip-card.is-flipping .flip-leaf-upper .flip-shade,
+  .flip-card.is-flipping .flip-leaf-lower .flip-shade,
+  .clock-colon span,
+  .presence-dot,
+  .aqi-status-dot,
+  .bell-micro-icon,
+  .live-widget.visible,
+  .wx-sun-rays,
+  .wx-moon-drift,
+  .wx-star-twinkle,
+  .wx-cloud-front,
+  .wx-cloud-back,
+  .wx-rain-drop,
+  .wx-haze-bar {
+    animation: none !important;
+  }
+  .live-widget,
+  .weather-widget,
+  .whisper-rail,
+  .whisper-slot,
+  #solar-chrono-wrap {
+    transition: none !important;
+  }
+}
 
