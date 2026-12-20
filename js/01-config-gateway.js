@@ -1355,17 +1355,18 @@ const CloudGateway = (() => {
       }
       const ctype = (res.headers.get('content-type') || '').toLowerCase();
       const hdrProvider = res.headers.get('X-Apollo-Provider') || 'worker';
+      const hdrModel = res.headers.get('X-Apollo-Model') || '';
       if (ctype.indexOf('audio/') === 0 || ctype.indexOf('application/octet-stream') === 0) {
         const ab = await res.arrayBuffer();
         if (ab && ab.byteLength > 64) {
-          return { ok: true, provider: hdrProvider, mimeType: ctype.split(';')[0] || 'audio/wav', arrayBuffer: ab };
+          return { ok: true, provider: hdrProvider, model: hdrModel, mimeType: ctype.split(';')[0] || 'audio/wav', arrayBuffer: ab };
         }
         console.warn('[Apollo TTS] Worker /api/tts returned empty binary audio:', ctype, ab ? ab.byteLength : 0);
         return { ok: false, status: res.status, error: 'Empty binary audio' };
       }
       const d = await res.json();
       if (d && d.ok && d.data) {
-        return { ok: true, provider: d.provider || hdrProvider, mimeType: d.mimeType || d.mime_type || 'audio/wav', data: d.data };
+        return { ok: true, provider: d.provider || hdrProvider, model: hdrModel, mimeType: d.mimeType || d.mime_type || 'audio/wav', data: d.data };
       }
       console.warn('[Apollo TTS] Worker /api/tts JSON missing audio data:', d);
       return { ok: false, status: res.status, error: (d && d.error) ? String(d.error) : 'Missing audio data' };

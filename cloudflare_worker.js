@@ -20,7 +20,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, X-Apollo-Token, Authorization",
-  "Access-Control-Expose-Headers": "X-Apollo-Provider, X-Apollo-Route",
+  "Access-Control-Expose-Headers": "X-Apollo-Route, X-Apollo-Provider, X-Apollo-Model",
 };
 
 const ALLOWED_PROXY_HOSTS = new Set([
@@ -154,7 +154,7 @@ async function handleWorkerTts(payload, env) {
                 data: arrayBufferToBase64(buf),
               },
               200,
-              { "X-Apollo-Provider": "groq:orpheus-troy", "X-Apollo-Route": "tts" }
+              { "X-Apollo-Route": "tts", "X-Apollo-Provider": "groq:orpheus-troy", "X-Apollo-Model": "canopylabs/orpheus-v1-english" }
             );
           }
           errors.push(`groq_tts: empty audio (${buf.byteLength}B)`);
@@ -202,7 +202,7 @@ async function handleWorkerTts(payload, env) {
                     data: inl.data,
                   },
                   200,
-                  { "X-Apollo-Provider": providerTag, "X-Apollo-Route": "tts" }
+                  { "X-Apollo-Route": "tts", "X-Apollo-Provider": providerTag, "X-Apollo-Model": model }
                 );
               }
             }
@@ -330,14 +330,14 @@ async function secureBrowseUrl(rawUrl, env = null) {
   }
   if (env && env.FIRECRAWL_API_KEY) {
     try {
-      const fcRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
+      const fcRes = await fetchWithTimeout("https://api.firecrawl.dev/v1/scrape", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${env.FIRECRAWL_API_KEY}`,
         },
         body: JSON.stringify({ url: curUrl, formats: ["markdown"], onlyMainContent: true }),
-      });
+      }, 7000);
       if (fcRes.ok) {
         const fj = await fcRes.json().catch(() => null);
         const md = sanitizeWebText(fj?.data?.markdown || "", 3800);
@@ -601,7 +601,7 @@ async function handleAsk(payload, env) {
   const isHard = lane === "study" || lane === "web";
   const maxTokens = Math.min(1400, Math.max(256, Number(payload.max_tokens) || (isHard ? 920 : 520)));
 
-  if (!prompt) return jsonResponse({ ok: false, error: "Empty prompt" }, 400);
+  if (!prompt) return jsonResponse({ ok: false, error: "Empty prompt" }, 400, { "X-Apollo-Route": "fast" });
 
   if (payload.needs_live && !system.includes("LIVE WEB SEARCH RESULTS")) {
     const sr = await runEdgeSearch(prompt, env);
@@ -619,14 +619,21 @@ async function handleAsk(payload, env) {
   const order = routeOrders[route] || routeOrders.fast;
   const allCooling = order.every((p) => isInCooldown(p));
 
+  const extractModel = (tag) => {
+    const s = String(tag || "");
+    const idx = s.indexOf(":");
+    return idx >= 0 ? s.slice(idx + 1) : s;
+  };
+
   const sseResponse = (upstreamRes, providerTag) => new Response(upstreamRes.body, {
     status: 200,
     headers: {
       ...CORS_HEADERS,
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache",
-      "X-Apollo-Provider": providerTag,
       "X-Apollo-Route": route,
+      "X-Apollo-Provider": providerTag,
+      "X-Apollo-Model": extractModel(providerTag),
     },
   });
 
@@ -634,7 +641,7 @@ async function handleAsk(payload, env) {
     jsonResponse(
       { ok: true, provider: providerTag, text },
       200,
-      { "X-Apollo-Provider": providerTag, "X-Apollo-Route": route }
+      { "X-Apollo-Route": route, "X-Apollo-Provider": providerTag, "X-Apollo-Model": extractModel(providerTag) }
     );
 
   for (const p of order) {
@@ -1122,11 +1129,11 @@ export default {
         if (parsed.protocol !== "https:" || !ALLOWED_PROXY_HOSTS.has(parsed.hostname)) {
           return jsonResponse({ ok: false, error: `Host not allowlisted: ${parsed.hostname}` }, 403);
         }
-        const res = await fetch(target, {
+        const res = await fetchWithTimeout(target, {
           method: "POST",
           headers: body.headers || { "Content-Type": "application/json" },
           body: JSON.stringify(body.body || {}),
-        });
+        }, 12000);
         const text = await res.text();
         return new Response(text, {
           status: res.status,

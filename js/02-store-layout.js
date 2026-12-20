@@ -679,7 +679,8 @@ const UIMotion = (() => {
 
     const sModeRaw = (typeof CustomLayoutEngine !== 'undefined' && CustomLayoutEngine.get().singularity?.mode) || 'core';
     const isCanvasMode = (sModeRaw === 'core' || sModeRaw === 'halo');
-    $('singularity-canvas').style.opacity = isCanvasMode ? singOpacity.value.toFixed(4) : '0';
+    const el = $('singularity-canvas');
+    if (el) el.style.opacity = isCanvasMode ? singOpacity.value.toFixed(4) : '0';
 
     const cardEl = $('card-mount');
     const cp = cardProgress.value;
@@ -746,8 +747,6 @@ const UIMotion = (() => {
     if (musicLayerEl) musicLayerEl.classList.toggle('active', isMusic);
     const sleepCurtainEl = $('sleep-curtain');
     if (sleepCurtainEl) sleepCurtainEl.classList.toggle('active', isSleep);
-    const youtubeLayerEl = $('youtube-layer');
-    if (youtubeLayerEl) youtubeLayerEl.classList.toggle('active', isYT);
     WeatherPollutionService.setPaused(st.mode === 'BLACKOUT_SLEEP' || isYT);
 
     if (isSleep || isYT || !isCanvasMode) SingularityRenderer.stop();

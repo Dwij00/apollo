@@ -787,11 +787,10 @@ const VoiceEngine = (() => {
   }
 
   /* -----------------------------------------------------------------------
-     EXACT v1beta GEMINI 3.8 FLASH TTS REST PIPELINE (WITH VERBOSE DIAGNOSTICS)
-     1. POST https://generativelanguage.googleapis.com/v1beta/interactions
-        (gemini-3.8-flash-tts -> gemini-3.8-flash-lite-tts)
-     2. Fallback only on schema/404:
-        POST https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent
+     WORKER-FIRST TTS PIPELINE (WITH VERBOSE DIAGNOSTICS)
+     1. When gatewayUrl is configured: POST /api/tts (Groq Orpheus -> Gemini 2.5 Flash Preview TTS)
+     2. Direct key fallback (only when no gatewayUrl is configured):
+        POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent
      ----------------------------------------------------------------------- */
   function playHarmonicChime(notes = [392.0, 493.88, 587.33], opts = {}) {
     try {
@@ -1010,11 +1009,14 @@ const VoiceEngine = (() => {
     const memoKey = cleanText.toLowerCase();
     if (cleanText.length <= 80 && geminiTtsMemo.has(memoKey)) {
       const hit = geminiTtsMemo.get(memoKey);
-      return { buffer: hit.buffer, rawWavBuf: hit.rawWavBuf, error: null };
+      return { buffer: hit.buffer, rawWavBuf: hit.rawWavBuf, mimeType: hit.mimeType || 'audio/wav', provider: hit.provider || 'cache', error: null };
     }
 
     if (st.config.gatewayUrl && CloudGateway.tts) {
       const gwTts = await CloudGateway.tts(cleanText, ConfigLoader.activeVoiceName(st.config) || 'Charon', sig);
+      if (gwTts === null && sig && sig.aborted) {
+        return { buffer: null, rawWavBuf: null, error: 'aborted' };
+      }
       if (gwTts && gwTts.ok && (gwTts.arrayBuffer || gwTts.data)) {
         try {
           const rawBuf = gwTts.arrayBuffer ? gwTts.arrayBuffer : b64ToArrayBuffer(gwTts.data);
@@ -1028,18 +1030,22 @@ const VoiceEngine = (() => {
           try { dec = await getAudioContext().decodeAudioData(decodeBuf.slice(0)); } catch (_) {}
           const provTag = gwTts.provider || 'worker';
           ApolloStore.setTTSDiag('ok', `Voice: Worker TTS (${provTag})`, `Route: POST /api/tts · ${Math.round(decodeBuf.byteLength / 1024)} KB`);
-          if (cleanText.length <= 80) geminiTtsMemo.set(memoKey, { buffer: dec, rawWavBuf: decodeBuf, mimeType: playMime });
+          if (cleanText.length <= 80) {
+            if (geminiTtsMemo.size >= 16) geminiTtsMemo.delete(geminiTtsMemo.keys().next().value);
+            geminiTtsMemo.set(memoKey, { buffer: dec, rawWavBuf: decodeBuf, mimeType: playMime, provider: 'gateway' });
+          }
           return { buffer: dec, rawWavBuf: decodeBuf, mimeType: playMime, error: null, provider: 'gateway' };
         } catch (decErr) {
           console.warn('[Apollo TTS] Worker audio decode error:', (decErr && decErr.message) ? decErr.message : String(decErr));
+          return { buffer: null, rawWavBuf: null, error: 'Worker audio decode error' };
         }
-      } else if (gwTts && !gwTts.ok) {
-        const gwErr = `${gwTts.status ? 'HTTP ' + gwTts.status + ': ' : ''}${gwTts.error || 'Worker TTS failed'}`;
+      } else {
+        const gwErr = (gwTts && !gwTts.ok)
+          ? `${gwTts.status ? 'HTTP ' + gwTts.status + ': ' : ''}${gwTts.error || 'Worker TTS failed'}`
+          : 'Worker TTS returned empty response';
         console.warn('[Apollo TTS] Worker fallback trigger:', gwErr);
-        if (!apiKey && !groqKey) {
-          ApolloStore.setTTSDiag('err', `Voice: Worker TTS failed — ${gwErr}`, 'Route: POST /api/tts → browser fallback');
-          return { buffer: null, rawWavBuf: null, error: gwErr };
-        }
+        ApolloStore.setTTSDiag('err', `Voice: Worker TTS failed — ${gwErr}`, 'Route: POST /api/tts → browser fallback');
+        return { buffer: null, rawWavBuf: null, error: gwErr };
       }
     }
 
@@ -1062,63 +1068,11 @@ const VoiceEngine = (() => {
       return { buffer: null, rawWavBuf: null, error: reason };
     }
 
-    const lockedVoice = ConfigLoader.activeVoiceName(st.config) || 'Zubenelgenubi';
+    const lockedVoice = ConfigLoader.activeVoiceName(st.config) || 'Charon';
     const routes = [
-      {
-        id: 'interactions:gemini-3.8-flash-tts',
-        url: 'https://generativelanguage.googleapis.com/v1beta/interactions',
-        parser: extractInteractionsAudio,
-        body: {
-          model: 'gemini-3.8-flash-tts',
-          input: [{
-            type: 'user_input',
-            content: [{
-              type: 'text',
-              text: cleanText,
-              annotations: [{ type: 'speech_metadata', style: APOLLO_STYLE }]
-            }]
-          }],
-          response_format: { type: 'audio' },
-          generation_config: { speech_config: [{ voice: lockedVoice }] }
-        }
-      },
-      {
-        id: 'interactions:gemini-3.8-flash-lite-tts',
-        url: 'https://generativelanguage.googleapis.com/v1beta/interactions',
-        parser: extractInteractionsAudio,
-        body: {
-          model: 'gemini-3.8-flash-lite-tts',
-          input: [{
-            type: 'user_input',
-            content: [{
-              type: 'text',
-              text: cleanText,
-              annotations: [{ type: 'speech_metadata', style: APOLLO_STYLE }]
-            }]
-          }],
-          response_format: { type: 'audio' },
-          generation_config: { speech_config: [{ voice: lockedVoice }] }
-        }
-      },
       {
         id: 'generateContent:gemini-2.5-flash-preview-tts',
         url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',
-        parser: extractGenerateContentAudio,
-        body: {
-          contents: [{
-            parts: [{ text: cleanText }]
-          }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: { prebuiltVoiceConfig: { voiceName: lockedVoice } }
-            }
-          }
-        }
-      },
-      {
-        id: 'generateContent:gemini-3.8-flash-tts',
-        url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent',
         parser: extractGenerateContentAudio,
         body: {
           contents: [{
@@ -1149,7 +1103,8 @@ const VoiceEngine = (() => {
     const attempts = [];
     const t0 = performance.now();
 
-    const hasCachedRoute = Boolean(localStorage.getItem('apollo_tts_route'));
+    let hasCachedRoute = false;
+    try { hasCachedRoute = Boolean(localStorage.getItem('apollo_tts_route')); } catch (_) {}
     for (const route of routes) {
       const isCachedWinner = hasCachedRoute && route.id === routes[0].id;
       const maxTries = isCachedWinner ? 2 : 1;
@@ -1485,6 +1440,7 @@ const VoiceEngine = (() => {
       }
       const voices = window.speechSynthesis ? (window.speechSynthesis.getVoices() || []) : [];
       if (!window.speechSynthesis) return resolve();
+      console.warn('[Apollo TTS] Falling back to browser speechSynthesis for:', clean.slice(0, 80));
       let settled = false;
       const utter = new SpeechSynthesisUtterance(clean);
       activeUtterance = utter;
@@ -1632,7 +1588,7 @@ const VoiceEngine = (() => {
           'ok',
           wakeClipSourceLabel
             ? `Voice: Local Wake Clip OK (${wakeClipSourceLabel})`
-            : `Voice: Gemini 3.8 ${voiceLbl} OK (Cached Wake Clip)`,
+            : `Voice: Apollo ${voiceLbl} OK (Cached Wake Clip)`,
           'Zero-latency cached AudioBuffer'
         );
         await playAudioBuffer(wakeClipBuffer, mySeq, wakeClipRawWavBuf);
@@ -2126,7 +2082,8 @@ const VoiceEngine = (() => {
       localStorage.setItem(LS.DEEP_SLEEP, normTier);
     } catch (_) {}
 
-    $('transcript-line').textContent = '';
+    const trEl = $('transcript-line');
+    if (trEl) trEl.textContent = '';
     const targetMode = normTier === 'blackout' ? 'BLACKOUT_SLEEP' : (normTier === 'bedside' ? 'BEDSIDE_SLEEP' : 'DEEP_SLEEP');
     ApolloStore.setMode(targetMode);
     syncNightAudioLevel(true);
@@ -2654,7 +2611,8 @@ const VoiceEngine = (() => {
     await ensureMicAmplitude(true);
     if (!micStream || typeof MediaRecorder === 'undefined') {
       ApolloStore.setMicDiag('Blocked', 'Mic: Permission denied — click lock icon in browser bar to Allow Mic');
-      $('transcript-line').textContent = 'Allow microphone permission in browser bar';
+      const trEl = $('transcript-line');
+    if (trEl) trEl.textContent = 'Allow microphone permission in browser bar';
       return;
     }
     try {

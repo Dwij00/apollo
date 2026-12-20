@@ -419,7 +419,8 @@ const FlipClockRenderer = (() => {
     const dateStr = `${DAYS[now.getDay()]}<span class="date-sep">·</span>${MONTHS[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
     if (dateStr !== lastDateStr) {
       lastDateStr = dateStr;
-      $('clock-date-strip').innerHTML = dateStr;
+      const dateStripEl = $('clock-date-strip');
+    if (dateStripEl) dateStripEl.innerHTML = dateStr;
     }
 
     if (clockStyle === 'clocksaver') {
