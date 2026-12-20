@@ -114,7 +114,12 @@ const LS = {
   DAYLIGHT_PAPER_AUTO: 'apollo_daylight_paper_auto_v1',
   THINKING_STYLE: 'apollo_thinking_style_v1',
   CUSTOM_LAYOUT: 'apollo_custom_layout_v1',
-  CUSTOM_PRESETS: 'apollo_custom_presets_v1'
+  CUSTOM_PRESETS: 'apollo_custom_presets_v1',
+  DESK_MODE: 'apollo_desk_mode_v1',
+  SC_VOLUME: 'apollo_sc_volume_v1',
+  SC_FADE_MIN: 'apollo_sc_fade_min_v1',
+  STUDY_NUDGE: 'apollo_study_nudge_v1',
+  SUNRISE_WARMUP: 'apollo_sunrise_warmup_v1'
 };
 
 

@@ -373,9 +373,24 @@ const ApolloStore = (() => {
   let savedTimer = null;
   let savedPomodoro = null;
   let savedStopwatch = null;
-  try { tasks = JSON.parse(localStorage.getItem(LS.TASKS) || '[]'); } catch (_) {}
-  try { reminders = JSON.parse(localStorage.getItem(LS.REMINDERS) || '[]'); } catch (_) {}
-  try { alarms = JSON.parse(localStorage.getItem(LS.ALARMS) || '[]'); } catch (_) {}
+  try {
+    const rawTasks = JSON.parse(localStorage.getItem(LS.TASKS) || '[]');
+    if (Array.isArray(rawTasks)) tasks = rawTasks.filter((t) => t && typeof t === 'object');
+  } catch (_) {}
+  try {
+    const rawRems = JSON.parse(localStorage.getItem(LS.REMINDERS) || '[]');
+    if (Array.isArray(rawRems)) reminders = rawRems.filter((r) => r && typeof r === 'object');
+  } catch (_) {}
+  try {
+    const rawAlarms = JSON.parse(localStorage.getItem(LS.ALARMS) || '[]');
+    if (Array.isArray(rawAlarms)) alarms = rawAlarms.filter((a) => a && typeof a === 'object');
+  } catch (_) {}
+  let savedDeskMode = 'normal';
+  try {
+    const rawDm = String(localStorage.getItem(LS.DESK_MODE) || 'normal').toLowerCase();
+    if (rawDm === 'study' || rawDm === 'chill' || rawDm === 'normal') savedDeskMode = rawDm;
+    // Never auto-lock into sleep on boot from saved deskMode
+  } catch (_) {}
   try {
     const rawMem = JSON.parse(localStorage.getItem('apollo_master_memory_v1') || 'null');
     if (rawMem !== null && typeof rawMem === 'object') masterMemory = rawMem;
@@ -442,6 +457,7 @@ const ApolloStore = (() => {
   const state = {
     config,
     mode: 'AMBIENT_IDLE', // AMBIENT_IDLE | LISTENING | THINKING | SPEAKING | FOLLOW_UP | MUSIC_MODE | ALERT | BEDSIDE_SLEEP | DEEP_SLEEP | BLACKOUT_SLEEP
+    deskMode: savedDeskMode, // normal | study | chill | sleep
     tod: '',
     isMuted: false,
     audioLevel: 0,
@@ -494,7 +510,7 @@ const ApolloStore = (() => {
     ttsDiag: {
       level: (config.geminiKey || config.gatewayUrl) ? 'warn' : 'err',
       statusLine: config.geminiKey
-        ? `Voice: Ready (Gemini 3.8 ${ConfigLoader.activeVoiceName(config)} — tap Test Gemini TTS)`
+        ? `Voice: Ready (Gemini ${ConfigLoader.activeVoiceName(config)} — tap Test Gemini TTS)`
         : (config.gatewayUrl
           ? 'Voice: Edge Gateway linked (verifying /api/status…)'
           : 'Voice: No Gemini API key saved — will fall back to browser speechSynthesis'),
@@ -532,6 +548,14 @@ const ApolloStore = (() => {
       state.mode = nextMode;
       document.body.setAttribute('data-state', nextMode);
       this.emit('mode', prev);
+    },
+    setDeskMode(nextDeskMode) {
+      const valid = ['normal', 'study', 'chill', 'sleep'];
+      const clean = valid.indexOf(nextDeskMode) >= 0 ? nextDeskMode : 'normal';
+      state.deskMode = clean;
+      if (document.body) document.body.setAttribute('data-desk-mode', clean);
+      try { localStorage.setItem(LS.DESK_MODE, clean === 'sleep' ? 'normal' : clean); } catch (_) {}
+      this.emit('deskMode');
     },
     setTTSDiag(level, statusLine, attemptLog) {
       state.ttsDiag = {
@@ -1463,23 +1487,68 @@ const MasterMemoryEngine = (() => {
     return slug || `fact-${Math.abs(clean.length * 31)}`;
   }
 
+  const PROMPT_STOPWORDS = new Set([
+    'the','and','for','with','that','this','from','have','has','was','were','are','you','your',
+    'about','what','how','why','when','where','who','can','could','would','should','please',
+    'make','give','tell','help','into','some','more','also','just','like','want','need',
+    'draft','write','check','show','apollo','master','using','use','today','now','then'
+  ]);
+
+  function extractKeywords(text) {
+    const out = [];
+    const seen = {};
+    const toks = String(text || '').toLowerCase().split(/[^a-z0-9]+/);
+    for (let i = 0; i < toks.length; i++) {
+      const w = toks[i];
+      if (w.length < 3 || seen[w]) continue;
+      if (PROMPT_STOPWORDS.has(w)) continue;
+      seen[w] = true;
+      out.push(w);
+      if (out.length >= 10) break;
+    }
+    return out;
+  }
+
   function normalizeSections(rawSections) {
     const out = EMPTY_SECTIONS();
     if (!rawSections || typeof rawSections !== 'object') return out;
     for (const k of SECTION_KEYS) {
       const arr = Array.isArray(rawSections[k]) ? rawSections[k] : [];
-      out[k] = arr.filter((e) => e && e.value).map((e) => ({
-        id: e.id || (Date.now() + Math.floor(Math.random() * 1000)),
-        section: k,
-        topicKey: String(e.topicKey || extractTopicKey(e.value)).slice(0, 40),
-        value: String(e.value).trim().slice(0, 180),
-        source: String(e.source || 'voice'),
-        confidence: Number(e.confidence || 0.9),
-        updatedAt: Number(e.updatedAt || Date.now()),
-        deleted: Boolean(e.deleted)
-      })).slice(0, 35);
+      out[k] = arr.filter((e) => e && e.value).map((e) => {
+        const val = String(e.value).trim().slice(0, 180);
+        const ts = Number(e.updatedAt || e.timestamp || Date.now());
+        return {
+          id: e.id || (Date.now() + Math.floor(Math.random() * 1000)),
+          section: k,
+          topicKey: String(e.topicKey || extractTopicKey(val)).slice(0, 40),
+          value: val,
+          keywords: Array.isArray(e.keywords) && e.keywords.length ? e.keywords.slice(0, 10) : extractKeywords(val),
+          source: String(e.source || 'voice'),
+          confidence: Number(e.confidence || 0.9),
+          timestamp: ts,
+          updatedAt: ts,
+          deleted: Boolean(e.deleted)
+        };
+      }).slice(0, 35);
     }
     return out;
+  }
+
+  function enforceMemoryCap(maxEntries = 100) {
+    const active = [];
+    for (const k of SECTION_KEYS) {
+      const arr = mem.sections[k] || [];
+      for (let i = 0; i < arr.length; i++) {
+        if (!arr[i].deleted) active.push(arr[i]);
+      }
+    }
+    if (active.length <= maxEntries) return;
+    active.sort((a, b) => Number(a.updatedAt || 0) - Number(b.updatedAt || 0));
+    const excess = active.length - maxEntries;
+    for (let i = 0; i < excess; i++) {
+      active[i].deleted = true;
+      active[i].updatedAt = Date.now();
+    }
   }
 
   let mem = DEFAULT_MEM();
@@ -1537,6 +1606,7 @@ const MasterMemoryEngine = (() => {
 
   function persist(pushSync = true) {
     mem.version = 2;
+    enforceMemoryCap(100);
     mirrorLegacyFactsFromSections();
     try { localStorage.setItem(LS.MASTER_MEMORY, JSON.stringify(mem)); } catch (_) {}
     if (pushSync && typeof ApolloStore !== 'undefined' && ApolloStore.scheduleSyncPush) {
@@ -1567,8 +1637,10 @@ const MasterMemoryEngine = (() => {
     const existing = list.find((e) => e.topicKey === tKey || e.value.toLowerCase() === clean.toLowerCase());
     if (existing) {
       existing.value = clean;
+      existing.keywords = extractKeywords(clean);
       existing.source = opts.source || existing.source || 'voice';
       existing.confidence = Math.max(Number(existing.confidence || 0.8), Number(opts.confidence || 0.9));
+      existing.timestamp = now;
       existing.updatedAt = now;
       existing.deleted = false;
       persist(opts.pushSync !== false);
@@ -1579,13 +1651,15 @@ const MasterMemoryEngine = (() => {
       section: sec,
       topicKey: tKey,
       value: clean,
+      keywords: extractKeywords(clean),
       source: opts.source || 'voice',
       confidence: Number(opts.confidence || 0.9),
+      timestamp: now,
       updatedAt: now,
       deleted: false
     };
     list.unshift(item);
-    if (list.length > 30) mem.sections[sec] = list.slice(0, 30);
+    if (list.length > 35) mem.sections[sec] = list.slice(0, 35);
     persist(opts.pushSync !== false);
     return item;
   }
@@ -1841,13 +1915,6 @@ const MasterMemoryEngine = (() => {
     return { removedCount, finalChars: toMarkdown().length };
   }
 
-  const PROMPT_STOPWORDS = new Set([
-    'the','and','for','with','that','this','from','have','has','was','were','are','you','your',
-    'about','what','how','why','when','where','who','can','could','would','should','please',
-    'make','give','tell','help','into','some','more','also','just','like','want','need',
-    'draft','write','check','show','apollo','master','using','use','today','now','then'
-  ]);
-
   function getPromptSummary(query = '', declaredLinks = [], maxChars = 1350) {
     if (typeof PrivacyEngine !== 'undefined' && PrivacyEngine.isEnabled()) {
       return 'Privacy Mode active (personal memory hidden).';
@@ -1881,7 +1948,7 @@ const MasterMemoryEngine = (() => {
     }
     matchedAll.sort((a, b) => b.score - a.score);
     if (matchedAll.length) {
-      parts.push(`RELEVANT_MATCHED_FACTS: ${matchedAll.slice(0, 8).map((x) => x.text).join(' | ')}`);
+      parts.push(`RELEVANT_MATCHED_FACTS: ${matchedAll.slice(0, 3).map((x) => x.text).join(' | ')}`);
     }
 
     const alwaysRole = (mem.sections.roleGoals || []).filter((e) => !e.deleted).slice(0, 2).map((e) => e.value.slice(0, 120));
@@ -2052,12 +2119,43 @@ const MasterMemoryEngine = (() => {
     return changed;
   }
 
+  function recallByQuery(query, limit = 3) {
+    if (typeof PrivacyEngine !== 'undefined' && PrivacyEngine.isEnabled()) return [];
+    const raw = String(query || '').toLowerCase().trim();
+    if (!raw) return getAllActiveItems('all').slice(0, limit);
+    const qTokens = extractKeywords(raw);
+    const scored = [];
+    for (const k of SECTION_KEYS) {
+      for (const e of (mem.sections[k] || [])) {
+        if (e.deleted) continue;
+        const kws = Array.isArray(e.keywords) && e.keywords.length ? e.keywords : extractKeywords(e.value);
+        const hay = `${e.topicKey} ${e.value}`.toLowerCase();
+        let score = 0;
+        if (hay.indexOf(raw) >= 0) score += 5;
+        for (let i = 0; i < qTokens.length; i++) {
+          const tok = qTokens[i];
+          if (kws.indexOf(tok) >= 0) score += 4;
+          else if (hay.indexOf(tok) >= 0) score += 2;
+        }
+        if (score > 0) {
+          const ageDays = Math.max(0, (Date.now() - Number(e.updatedAt || 0)) / 86400000);
+          score += Math.max(0, 1.2 - (ageDays / 30));
+          scored.push({ score, item: e });
+        }
+      }
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, Math.max(1, limit)).map((x) => x.item);
+  }
+
   return {
     get: () => mem,
     SECTION_META,
     MemoryGuard,
     classifySection,
     extractTopicKey,
+    extractKeywords,
+    recallByQuery,
     setMasterName,
     upsertFact,
     addFact,
@@ -3029,8 +3127,9 @@ const LoopEngine = (() => {
 
 const SoundscapeEngine = (() => {
   const PRESETS = {
-    rain: { label: 'Gentle Rain', baseGain: 0.24 },
-    brown: { label: 'Brown Noise', baseGain: 0.22 },
+    brown: { label: 'Brown Noise', baseGain: 0.24 },
+    rain: { label: 'Soft Rain', baseGain: 0.22 },
+    hum: { label: 'Focus Hum', baseGain: 0.17 },
     lofi: { label: 'Soft Lo-Fi Drone', baseGain: 0.18 },
     fireplace: { label: 'Warm Fireplace', baseGain: 0.24 },
     cafe: { label: 'Study Cafe', baseGain: 0.18 }
@@ -3043,20 +3142,44 @@ const SoundscapeEngine = (() => {
   let fadeEndsAt = 0;
   let fadeTotalSec = 0;
   let fadeTickTimer = null;
+  let volumePct = 60;
+  let preferredFadeMin = 30;
+  try {
+    const savedVol = parseInt(localStorage.getItem(LS.SC_VOLUME) || '60', 10);
+    if (Number.isFinite(savedVol) && savedVol >= 10 && savedVol <= 100) volumePct = savedVol;
+  } catch (_) {}
+  try {
+    const savedFade = parseInt(localStorage.getItem(LS.SC_FADE_MIN) || '30', 10);
+    if ([0, 15, 30, 60].indexOf(savedFade) >= 0) preferredFadeMin = savedFade;
+  } catch (_) {}
 
-  function ensureNoiseBuffer(ctx, brown = false) {
+  function ensureNoiseBuffer(ctx, mode = 'white') {
     const len = ctx.sampleRate * 3;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
-    let lastOut = 0;
-    for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1;
-      if (brown) {
+    if (mode === true || mode === 'brown') {
+      let lastOut = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
         lastOut = (lastOut + 0.02 * white) / 1.02;
         data[i] = lastOut * 3.4;
-      } else {
-        data[i] = white;
       }
+    } else if (mode === 'pink') {
+      // Paul Kellet pink noise filter for soft, warm rain/sleep ambience
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.085;
+        b6 = white * 0.115926;
+      }
+    } else {
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
     return buf;
   }
@@ -3087,26 +3210,68 @@ const SoundscapeEngine = (() => {
 
   function updateGainTarget(ctx) {
     if (!scGain || !ctx || !activeKind) return;
-    const base = PRESETS[activeKind]?.baseGain || 0.2;
+    const base = (PRESETS[activeKind]?.baseGain || 0.2) * (volumePct / 100);
     let fadeScale = 1;
     if (fadeEndsAt > 0) {
       const remMs = fadeEndsAt - Date.now();
       if (remMs <= 0) { stop(); return; }
-      if (remMs < 60000) fadeScale = Math.max(0.001, remMs / 60000);
+      // Smoothly ramp volume down to 0 over the final 30 seconds
+      if (remMs < 30000) fadeScale = Math.max(0.0001, remMs / 30000);
     }
     const st = ApolloStore.get();
     const isNight = st.mode === 'BEDSIDE_SLEEP' || st.mode === 'DEEP_SLEEP' || st.tod === 'night' || st.config.todOverride === 'night';
-    const nightScale = isNight ? 0.45 : 1.0;
-    const target = (ducked ? base * 0.18 : base) * fadeScale * nightScale;
+    const nightScale = isNight ? 0.55 : 1.0;
+    // Automatically duck ambient volume by 75% whenever listening or speaking TTS
+    const target = (ducked ? base * 0.25 : base) * fadeScale * nightScale;
     try {
-      scGain.gain.setTargetAtTime(target, ctx.currentTime, 0.18);
+      scGain.gain.setTargetAtTime(target, ctx.currentTime, 0.2);
     } catch (_) {
       scGain.gain.value = target;
     }
   }
 
+  function setVolume(pct) {
+    const next = Math.max(10, Math.min(100, Math.round(Number(pct) || 60)));
+    volumePct = next;
+    try { localStorage.setItem(LS.SC_VOLUME, String(next)); } catch (_) {}
+    const ctx = typeof VoiceEngine !== 'undefined' && VoiceEngine.getAudioCtx ? VoiceEngine.getAudioCtx() : null;
+    if (ctx) updateGainTarget(ctx);
+    return volumePct;
+  }
+
+  function stepVolume(delta = 10) {
+    return setVolume(volumePct + Number(delta || 0));
+  }
+
+  function playChime(kind = 'soft') {
+    const ctx = typeof VoiceEngine !== 'undefined' && VoiceEngine.getAudioCtx ? VoiceEngine.getAudioCtx() : null;
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      const now = ctx.currentTime;
+      const seq = kind === 'nudge'
+        ? [523.25, 659.25]
+        : (kind === 'memory' ? [587.33, 783.99] : (kind === 'mode' ? [440, 554.37] : [493.88]));
+      seq.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+        g.gain.setValueAtTime(0.0001, now + idx * 0.11);
+        g.gain.linearRampToValueAtTime(0.06, now + idx * 0.11 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.34);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + idx * 0.11);
+        osc.stop(now + idx * 0.11 + 0.38);
+      });
+    } catch (_) {}
+  }
+
   function setFadeTimer(minutes = 0) {
     const mins = Math.max(0, Math.min(180, Math.round(Number(minutes) || 0)));
+    preferredFadeMin = mins;
+    try { localStorage.setItem(LS.SC_FADE_MIN, String(mins)); } catch (_) {}
     clearFadeTimer();
     if (!mins || !activeKind) {
       const ctx = typeof VoiceEngine !== 'undefined' && VoiceEngine.getAudioCtx ? VoiceEngine.getAudioCtx() : null;
@@ -3124,7 +3289,7 @@ const SoundscapeEngine = (() => {
       if (Date.now() >= fadeEndsAt) { stop(); return; }
       if (ctx) updateGainTarget(ctx);
       if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncControls();
-    }, 2000);
+    }, 1000);
     if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncControls();
     return mins;
   }
@@ -3134,7 +3299,7 @@ const SoundscapeEngine = (() => {
     return Math.max(0, Math.ceil((fadeEndsAt - Date.now()) / 60000));
   }
 
-  function start(kind = 'rain') {
+  function start(kind = 'rain', opts = {}) {
     const k = PRESETS[kind] ? kind : 'rain';
     const ctx = typeof VoiceEngine !== 'undefined' && VoiceEngine.getAudioCtx ? VoiceEngine.getAudioCtx() : null;
     if (!ctx) return false;
@@ -3145,7 +3310,25 @@ const SoundscapeEngine = (() => {
     scGain.gain.value = 0.001;
     scGain.connect(ctx.destination);
 
-    if (k === 'lofi') {
+    if (k === 'hum') {
+      // Calm Focus Hum: gentle warm low drone (zero harsh highs)
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 185;
+      lp.connect(scGain);
+      nodes.push(lp);
+      [65.41, 98.0, 130.81].forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = idx === 0 ? 'sine' : 'triangle';
+        osc.frequency.value = f;
+        g.gain.value = idx === 0 ? 0.42 : (idx === 1 ? 0.24 : 0.14);
+        osc.connect(g);
+        g.connect(lp);
+        osc.start();
+        nodes.push(osc, g);
+      });
+    } else if (k === 'lofi') {
       const freqs = [110, 164.81, 220, 277.18];
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
@@ -3164,13 +3347,13 @@ const SoundscapeEngine = (() => {
         nodes.push(osc, g);
       });
     } else {
-      const isBrown = k === 'brown' || k === 'fireplace';
+      const noiseMode = (k === 'brown' || k === 'fireplace') ? 'brown' : (k === 'rain' ? 'pink' : 'white');
       const src = ctx.createBufferSource();
-      src.buffer = ensureNoiseBuffer(ctx, isBrown);
+      src.buffer = ensureNoiseBuffer(ctx, noiseMode);
       src.loop = true;
       const filter = ctx.createBiquadFilter();
-      if (k === 'rain') { filter.type = 'bandpass'; filter.frequency.value = 1050; filter.Q.value = 0.55; }
-      else if (k === 'brown') { filter.type = 'lowpass'; filter.frequency.value = 340; }
+      if (k === 'rain') { filter.type = 'lowpass'; filter.frequency.value = 1450; filter.Q.value = 0.45; }
+      else if (k === 'brown') { filter.type = 'lowpass'; filter.frequency.value = 320; }
       else if (k === 'fireplace') { filter.type = 'lowpass'; filter.frequency.value = 480; }
       else { filter.type = 'bandpass'; filter.frequency.value = 680; filter.Q.value = 0.7; }
       src.connect(filter);
@@ -3196,6 +3379,9 @@ const SoundscapeEngine = (() => {
       }
     }
     updateGainTarget(ctx);
+    if ((!opts || !opts.skipFade) && preferredFadeMin > 0) {
+      setFadeTimer(preferredFadeMin);
+    }
     if (typeof GlanceRail !== 'undefined') GlanceRail.refresh();
     return true;
   }
@@ -3211,16 +3397,35 @@ const SoundscapeEngine = (() => {
     if (ctx) updateGainTarget(ctx);
   }
 
+  // Auto-duck by 75% whenever Apollo enters LISTENING, SPEAKING, or FOLLOW_UP
+  if (typeof ApolloStore !== 'undefined' && ApolloStore.subscribe) {
+    ApolloStore.subscribe((st, topic) => {
+      if (topic !== 'mode' && topic !== 'tod') return;
+      if (topic === 'mode') {
+        const shouldDuck = st.mode === 'LISTENING' || st.mode === 'SPEAKING' || st.mode === 'FOLLOW_UP';
+        duck(shouldDuck);
+      } else {
+        const ctx = typeof VoiceEngine !== 'undefined' && VoiceEngine.getAudioCtx ? VoiceEngine.getAudioCtx() : null;
+        if (ctx) updateGainTarget(ctx);
+      }
+    });
+  }
+
   return {
     PRESETS,
     start,
     stop,
     toggle,
     duck,
+    playChime,
+    getVolume: () => volumePct,
+    setVolume,
+    stepVolume,
+    getPreferredFadeMin: () => preferredFadeMin,
     setFadeTimer,
     getTimerRemainingMin,
     isPlaying: () => Boolean(activeKind),
-    getActive: () => activeKind ? { id: activeKind, label: PRESETS[activeKind]?.label || activeKind, remainingMin: getTimerRemainingMin() } : null
+    getActive: () => activeKind ? { id: activeKind, label: PRESETS[activeKind]?.label || activeKind, remainingMin: getTimerRemainingMin(), volumePct } : null
   };
 })();
 

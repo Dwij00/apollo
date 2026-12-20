@@ -360,20 +360,7 @@ const DiagnosticDrawer = (() => {
       $('diag-voice-grid')?.querySelectorAll('.diag-chip').forEach((b) => {
         b.classList.toggle('selected', b.dataset.voice === curVoice);
       });
-      if ($('diag-voice-grid') && !$('diag-voice-dsp-wrap')) {
-        const wrap = document.createElement('div');
-        wrap.id = 'diag-voice-dsp-wrap';
-        wrap.style.marginTop = '10px';
-        wrap.innerHTML =
-          '<div style="font-size:11px;opacity:.7;margin-bottom:6px;letter-spacing:.04em;text-transform:uppercase">Apollo Voice Character</div>' +
-          '<div id="diag-voice-dsp-grid" class="diag-chip-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));grid-gap:6px;">' +
-            '<button type="button" class="diag-chip" data-voice-dsp="studio">Apollo Studio</button>' +
-            '<button type="button" class="diag-chip" data-voice-dsp="deep">Deep Desk</button>' +
-            '<button type="button" class="diag-chip" data-voice-dsp="natural">Natural</button>' +
-          '</div>';
-        $('diag-voice-grid').insertAdjacentElement('afterend', wrap);
-      }
-      const curDsp = window.ApolloVoiceDSP ? window.ApolloVoiceDSP.getPresetId() : 'studio';
+      const curDsp = window.ApolloVoiceDSP ? window.ApolloVoiceDSP.getPresetId() : 'balanced';
       $('diag-voice-dsp-grid')?.querySelectorAll('[data-voice-dsp]').forEach((b) => {
         b.classList.toggle('selected', b.dataset.voiceDsp === curDsp);
       });
@@ -382,10 +369,26 @@ const DiagnosticDrawer = (() => {
           ? `Custom (${st.config.voiceId.slice(0, 10)}…)`
           : 'Custom ID (None)';
       }
+      const curSc = SoundscapeEngine.getActive();
+      const curScId = curSc ? curSc.id : 'off';
+      $('studio-sc-kind-grid')?.querySelectorAll('[data-sc-select]').forEach((b) => {
+        b.classList.toggle('selected', b.dataset.scSelect === curScId);
+      });
+      const volEl = $('studio-sc-vol-val');
+      if (volEl && SoundscapeEngine.getVolume) {
+        volEl.textContent = `${SoundscapeEngine.getVolume()}%`;
+      }
+      const curRem = curSc && SoundscapeEngine.getTimerRemainingMin ? SoundscapeEngine.getTimerRemainingMin() : 0;
+      const prefFade = SoundscapeEngine.getPreferredFadeMin ? SoundscapeEngine.getPreferredFadeMin() : 30;
+      const shownFade = curSc ? (curRem > 0 ? curRem : 0) : prefFade;
+      $('studio-sc-fade-grid')?.querySelectorAll('[data-sc-fade]').forEach((b) => {
+        const m = Number(b.dataset.scFade);
+        const on = (m === 0 && shownFade === 0) || (m > 0 && Math.abs(shownFade - m) <= 1);
+        b.classList.toggle('selected', on);
+      });
       const scBtn = $('btn-soundscape-diag');
       if (scBtn) {
-        const curSc = SoundscapeEngine.getActive();
-        scBtn.textContent = curSc ? `Rain Sound: ${curSc.label}` : 'Rain Sound: Off';
+        scBtn.textContent = curSc ? `Sound: ${curSc.label}` : 'Rain Sound: Off';
         scBtn.classList.toggle('selected', Boolean(curSc));
       }
       return;
@@ -475,6 +478,36 @@ const DiagnosticDrawer = (() => {
       const al = LoopEngine.isAutoLearn();
       alBtn.textContent = `Auto-Learn: ${al ? 'On' : 'Off'}`;
       setActive(alBtn, 'selected', al);
+    }
+    const snBtn = $('btn-study-nudge-toggle');
+    if (snBtn && typeof ApolloModes !== 'undefined' && ApolloModes.isStudyNudgeEnabled) {
+      const snOn = ApolloModes.isStudyNudgeEnabled();
+      snBtn.textContent = `Break Nudges: ${snOn ? 'On' : 'Off'}`;
+      setActive(snBtn, 'selected', snOn);
+    }
+    const swBtn = $('btn-sunrise-warmup-toggle');
+    if (swBtn && typeof ApolloModes !== 'undefined' && ApolloModes.isSunriseWarmupEnabled) {
+      const swOn = ApolloModes.isSunriseWarmupEnabled();
+      swBtn.textContent = `Sunrise Warm-Up: ${swOn ? 'On' : 'Off'}`;
+      setActive(swBtn, 'selected', swOn);
+    }
+    const memHead = $('studio-memory-heading');
+    const memListEl = $('studio-memory-viewer');
+    if (memListEl && typeof MasterMemoryEngine !== 'undefined' && MasterMemoryEngine.getAllActiveItems) {
+      const priv = typeof PrivacyEngine !== 'undefined' && PrivacyEngine.isEnabled();
+      const allMem = priv ? [] : MasterMemoryEngine.getAllActiveItems('all');
+      if (memHead) memHead.textContent = priv ? 'Saved Memories (Hidden · Privacy)' : `Saved Memories (${allMem.length}/100)`;
+      if (priv) {
+        memListEl.innerHTML = '<div class="studio-memory-empty mono">Privacy Mode is on.</div>';
+      } else if (!allMem.length) {
+        memListEl.innerHTML = '<div class="studio-memory-empty mono">No memories saved yet. Say "Remember that..." or "Yaad rakhna...".</div>';
+      } else {
+        memListEl.innerHTML = allMem.slice(0, 100).map((it) => `
+          <div class="studio-memory-item">
+            <div class="studio-memory-text">${escHTML(it.value)}<span class="studio-memory-meta mono">${escHTML(it.shortLabel || it.section || 'FACT')}</span></div>
+            <button class="diag-chip warn studio-memory-del" data-studio-mem-del="${escHTML(it.id)}" type="button">Delete</button>
+          </div>`).join('');
+      }
     }
   }
 
@@ -887,9 +920,83 @@ const DiagnosticDrawer = (() => {
       else showToast('Gateway offline — cannot sync memory');
     };
     if ($('btn-soundscape-diag')) $('btn-soundscape-diag').onclick = () => {
+      VoiceEngine.unlockAudio();
       SoundscapeEngine.toggle('rain');
       syncUI();
     };
+    const scKindGrid = $('studio-sc-kind-grid');
+    if (scKindGrid) {
+      scKindGrid.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('[data-sc-select]') : null;
+        if (!btn) return;
+        VoiceEngine.unlockAudio();
+        const kind = btn.dataset.scSelect;
+        if (kind === 'off') SoundscapeEngine.stop();
+        else SoundscapeEngine.start(kind);
+        syncUI();
+      });
+    }
+    const scVolDown = $('btn-sc-vol-down');
+    if (scVolDown) {
+      scVolDown.onclick = () => {
+        VoiceEngine.unlockAudio();
+        if (SoundscapeEngine.stepVolume) SoundscapeEngine.stepVolume(-10);
+        syncUI();
+      };
+    }
+    const scVolUp = $('btn-sc-vol-up');
+    if (scVolUp) {
+      scVolUp.onclick = () => {
+        VoiceEngine.unlockAudio();
+        if (SoundscapeEngine.stepVolume) SoundscapeEngine.stepVolume(10);
+        syncUI();
+      };
+    }
+    const scFadeGrid = $('studio-sc-fade-grid');
+    if (scFadeGrid) {
+      scFadeGrid.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('[data-sc-fade]') : null;
+        if (!btn) return;
+        VoiceEngine.unlockAudio();
+        const mins = Number(btn.dataset.scFade);
+        if (SoundscapeEngine.setFadeTimer) SoundscapeEngine.setFadeTimer(mins);
+        syncUI();
+        showToast(mins > 0 ? `Sleep fade timer: ${mins}m` : 'Sleep fade timer: Off');
+      });
+    }
+    const snToggle = $('btn-study-nudge-toggle');
+    if (snToggle) {
+      snToggle.onclick = () => {
+        if (typeof ApolloModes !== 'undefined' && ApolloModes.setStudyNudgeEnabled) {
+          const next = ApolloModes.setStudyNudgeEnabled(!ApolloModes.isStudyNudgeEnabled());
+          showToast(`Break Nudges: ${next ? 'On' : 'Off'}`);
+        }
+        syncUI();
+      };
+    }
+    const swToggle = $('btn-sunrise-warmup-toggle');
+    if (swToggle) {
+      swToggle.onclick = () => {
+        if (typeof ApolloModes !== 'undefined' && ApolloModes.setSunriseWarmupEnabled) {
+          const next = ApolloModes.setSunriseWarmupEnabled(!ApolloModes.isSunriseWarmupEnabled());
+          showToast(`Sunrise Warm-Up: ${next ? 'On (10m)' : 'Off'}`);
+        }
+        syncUI();
+      };
+    }
+    const memViewer = $('studio-memory-viewer');
+    if (memViewer) {
+      memViewer.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('[data-studio-mem-del]') : null;
+        if (!btn) return;
+        const id = Number(btn.dataset.studioMemDel);
+        if (Number.isFinite(id) && typeof MasterMemoryEngine !== 'undefined' && MasterMemoryEngine.removeFactById) {
+          MasterMemoryEngine.removeFactById(id);
+          showToast('Memory deleted');
+          syncUI();
+        }
+      });
+    }
     if ($('btn-privacy-diag')) $('btn-privacy-diag').onclick = () => {
       const on = PrivacyEngine.toggle();
       showToast(`Privacy Mode ${on ? 'On' : 'Off'}`);

@@ -65,9 +65,16 @@ window.ApolloInterruptController = ApolloInterruptController;
 var ApolloVoiceDSP = (function () {
   var LS_KEY = 'apollo_voice_dsp_v1';
   var PRESETS = {
-    studio: { id: 'studio', label: 'Apollo Studio', lowshelfGain: 2.5, peakingGain: -2.0, rate: 0.97, bypass: false },
-    deep: { id: 'deep', label: 'Deep Desk', lowshelfGain: 4.0, peakingGain: -2.5, rate: 0.94, bypass: false },
-    natural: { id: 'natural', label: 'Natural', lowshelfGain: 0, peakingGain: 0, rate: 1.0, bypass: true },
+    subtle: { id: 'subtle', label: 'Subtle', lowshelfGain: 1.0, peakingGain: -0.8, rate: 1.0, bypass: false },
+    balanced: { id: 'balanced', label: 'Balanced', lowshelfGain: 2.5, peakingGain: -2.0, rate: 0.97, bypass: false },
+    deep: { id: 'deep', label: 'Deep Studio', lowshelfGain: 4.5, peakingGain: -2.8, rate: 0.94, bypass: false }
+  };
+  var LEGACY_MAP = {
+    natural: 'subtle',
+    studio: 'balanced',
+    subtle: 'subtle',
+    balanced: 'balanced',
+    deep: 'deep'
   };
   var chainCtx = null;
   var chainDest = null;
@@ -79,13 +86,13 @@ var ApolloVoiceDSP = (function () {
   function getPresetId() {
     try {
       var saved = localStorage.getItem(LS_KEY);
-      if (saved && PRESETS[saved]) return saved;
+      if (saved && LEGACY_MAP[saved]) return LEGACY_MAP[saved];
     } catch (_) {}
-    return 'studio';
+    return 'balanced';
   }
 
   function getPreset() {
-    return PRESETS[getPresetId()];
+    return PRESETS[getPresetId()] || PRESETS.balanced;
   }
 
   function applyGains(p) {
@@ -95,7 +102,8 @@ var ApolloVoiceDSP = (function () {
   }
 
   function setPreset(id) {
-    var next = PRESETS[id] ? id : 'studio';
+    var mapped = LEGACY_MAP[id] || 'balanced';
+    var next = PRESETS[mapped] ? mapped : 'balanced';
     try { localStorage.setItem(LS_KEY, next); } catch (_) {}
     applyGains(PRESETS[next]);
     return PRESETS[next];
@@ -4733,9 +4741,19 @@ const VoiceEngine = (() => {
       await enterSleep('deep', false);
       return;
     }
-    if (/^(?:bedside mode|bedside sleep|bedtime|good ?night(?:\s+apollo)?|i'?m going to sleep|going to sleep|go to sleep|sleep mode|enter sleep(?: mode)?|sleep now|time for bed)[!.?]*$/.test(lower)) {
-      await enterSleep('bedside', false);
+    if (/^(?:bedside mode|bedside sleep|bedtime|good ?night(?:\s+apollo)?|i'?m going to sleep|going to sleep|go to sleep|sleep mode|enter sleep(?: mode)?|sleep now|time for bed|so\s+ja(?:o)?(?:\s+apollo)?)[!.?]*$/.test(lower)) {
+      if (typeof ApolloModes !== 'undefined' && ApolloModes.enter) {
+        await ApolloModes.enter('sleep', { speak: true });
+      } else {
+        await enterSleep('bedside', false);
+      }
       return;
+    }
+    if (/^(?:normal mode|wake mode|morning mode|daylight mode|subah ho gayi(?:\s+apollo)?|exit (?:study|chill|sleep)(?:\s+mode)?)[!.?]*$/.test(lower)) {
+      if (typeof ApolloModes !== 'undefined' && ApolloModes.enter) {
+        await ApolloModes.enter('normal', { speak: true, withBrief: /morning|subah/.test(lower) });
+        return;
+      }
     }
     if (/^(?:evening review|end of day|shutdown review|evening shutdown)[!.?]*$/.test(lower)) {
       await executeAction({ type: 'evening_review' }, null, myTurn);
@@ -4754,12 +4772,20 @@ const VoiceEngine = (() => {
       await runVoiceRoutine('brief_me', myTurn);
       return;
     }
-    if (/^(?:study mode|start study mode)[!.?]*$/.test(lower)) {
-      await runVoiceRoutine('study_mode', myTurn);
+    if (/^(?:study mode|start study mode|focus mode|start focus mode|padhai mode|aaj padhai karni hai|padhai karni hai|padhai start(?: karo)?)[!.?]*$/.test(lower)) {
+      if (typeof ApolloModes !== 'undefined' && ApolloModes.enter) {
+        await ApolloModes.enter('study', { speak: true });
+      } else {
+        await runVoiceRoutine('study_mode', myTurn);
+      }
       return;
     }
-    if (/^(?:break time|take a break)[!.?]*$/.test(lower)) {
-      await runVoiceRoutine('break_time', myTurn);
+    if (/^(?:chill mode|relax mode|break time|take a break|thoda rest|rest mode|thoda aaram)[!.?]*$/.test(lower)) {
+      if (typeof ApolloModes !== 'undefined' && ApolloModes.enter) {
+        await ApolloModes.enter('chill', { speak: true });
+      } else {
+        await runVoiceRoutine('break_time', myTurn);
+      }
       return;
     }
     const sleepSoundM = lower.match(/\b(?:play|start)\s+(rain|brown noise|lofi|lo-fi|fireplace|cafe)(?:\s+sounds?)?\s+for\s+(\d{1,3})\s*(?:min|minute|minutes|m)\b/)
@@ -4914,7 +4940,7 @@ const VoiceEngine = (() => {
       await speak(`Auto-Learn mode is now ${LoopEngine.isAutoLearn() ? 'on' : 'off'}, ${MasterMemoryEngine.getAddressName()}.`);
       return;
     }
-    const recallM = query.match(/^(?:what\s+did\s+we\s+decide\s+about|summarize\s+(?:my\s+)?last\s+session(?:\s+on)?|recall\s+(?:session|what\s+we\s+discussed)?(?:\s+about)?)\s*(.*)$/i);
+    const recallM = query.match(/^(?:what\s+did\s+we\s+decide\s+about|summarize\s+(?:my\s+)?last\s+session(?:\s+on)?|recall\s+(?:session|what\s+we\s+discussed)(?:\s+about)?)\s*(.*)$/i);
     if (recallM) {
       const topic = (recallM[1] || '').trim();
       const hits = SessionArchive.searchRecall(topic, 4);
@@ -4932,8 +4958,24 @@ const VoiceEngine = (() => {
       await executeAction({ type: 'forget_memory', query: forgetMatch[1].trim() }, null, myTurn);
       return;
     }
-    const rememberMatch = query.match(/^(?:please\s+)?remember\s+(?:that\s+)?(.+)/i);
+    const recallMatch = query.match(/^(?:what do you remember about|what did i tell you about|recall|kya yaad hai(?:\s+about)?)\s+(.+?)[?.!]*$/i);
+    if (recallMatch && recallMatch[1].trim() && !/^(me|my profile)$/i.test(recallMatch[1].trim())) {
+      const topic = recallMatch[1].trim();
+      const hits = MasterMemoryEngine.recallByQuery ? MasterMemoryEngine.recallByQuery(topic, 3) : [];
+      CardRenderer.show({ type: 'memory' });
+      if (hits && hits.length) {
+        const spokenList = hits.map((h) => h.value).join('. ');
+        await speak(`Here is what I remember about ${topic}: ${spokenList}.`, { enterFollowUp: false });
+      } else {
+        await speak(`I do not have anything saved about ${topic} yet, ${MasterMemoryEngine.getAddressName()}.`, { enterFollowUp: false });
+      }
+      return;
+    }
+    const rememberMatch = query.match(/^(?:please\s+)?(?:remember\s+(?:that\s+)?|yaad\s+rakh(?:na|o)\s+(?:ki\s+|that\s+)?)(.+)/i);
     if (rememberMatch && rememberMatch[1].trim() && !(/\b(?:at\s+\d|in\s+\d+\s*(?:min|hour))\b/i.test(rememberMatch[1]) || (/^to\s+/i.test(query.replace(/^(?:please\s+)?remember\s+/i, '')) && /\b(today|tomorrow|tonight|next\s+\w+)\b/i.test(rememberMatch[1])))) {
+      if (typeof SoundscapeEngine !== 'undefined' && SoundscapeEngine.playChime) {
+        SoundscapeEngine.playChime('memory');
+      }
       await executeAction({ type: 'save_memory', fact: rememberMatch[1].trim() }, null, myTurn);
       return;
     }

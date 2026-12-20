@@ -1364,6 +1364,7 @@ const AlarmEngine = (() => {
     NativeBridge.requestAudioFocus(true);
     st.ringingAlarm = alarm;
     ApolloStore.setMode('ALERT');
+    ApolloStore.emit('alarms');
 
     showRingOverlay(alarm, isUrgentReminder);
     RingAudio.startWakeRing();
@@ -1407,6 +1408,7 @@ const AlarmEngine = (() => {
     ringStartedAt = 0;
     hideRingOverlay();
     ApolloStore.get().ringingAlarm = null;
+    ApolloStore.emit('alarms');
   }
 
   function snooze(mins = 5) {
@@ -1439,6 +1441,8 @@ const AlarmEngine = (() => {
   function dismiss() {
     const st = ApolloStore.get();
     const al = st.ringingAlarm;
+    const isUrgentRem = Boolean(al && al._remId);
+    const isSnoozed = Boolean(al && /\(Snoozed\)$/i.test(String(al.label || '')));
     stopRinging();
     if (al && al._remId) {
       const rem = (st.reminders || []).find((x) => x.id === al._remId);
@@ -1448,7 +1452,7 @@ const AlarmEngine = (() => {
         ApolloStore.saveReminders();
         if (typeof renderWhisperRail === 'function') renderWhisperRail();
       }
-    } else if (al && /\(Snoozed\)$/i.test(String(al.label || ''))) {
+    } else if (isSnoozed) {
       remove(al.id);
     }
     if (st.morningInbox && st.morningInbox.length > 0) {
@@ -1460,6 +1464,17 @@ const AlarmEngine = (() => {
     }
     VoiceEngine.returnToIdle();
     showToast('Dismissed');
+    // Trigger Apollo's live Morning Brief 2 seconds after dismissing a morning alarm
+    if (!isUrgentRem && typeof SmartMorningBrief !== 'undefined' && SmartMorningBrief.trigger) {
+      const hr = new Date().getHours();
+      if (hr >= 4 && hr <= 11) {
+        setTimeout(() => {
+          const cur = ApolloStore.get();
+          if (cur.ringingAlarm) return;
+          SmartMorningBrief.trigger(false);
+        }, 2000);
+      }
+    }
   }
 
   function doesAlarmMatchDow(al, dow) {
@@ -1814,17 +1829,20 @@ const BedsideSleepEngine = (() => {
         }
       }
 
-      // 8-minute Sunrise Glow + 10-15 min Gentle Wake Window ([I'm Awake Early])
+      // 10-minute Sunrise Warm-Up Glow + 10-15 min Gentle Wake Window ([I'm Awake Early])
       const minsUntil = AlarmEngine.getMinutesUntilNext(now);
       const awakeEarlyBtn = $('btn-awake-early');
       if (awakeEarlyBtn) {
         awakeEarlyBtn.classList.toggle('visible', minsUntil !== null && minsUntil <= 15 && minsUntil >= 0);
       }
+      const sunriseOn = (typeof ApolloModes === 'undefined' || !ApolloModes.isSunriseWarmupEnabled)
+        ? true
+        : ApolloModes.isSunriseWarmupEnabled();
       let glowAlpha = 0;
-      if (minsUntil !== null && minsUntil <= 8 && minsUntil >= 0) {
-        if (minsUntil > 4) glowAlpha = 0.14 + ((8 - minsUntil) / 4) * 0.16;
-        else if (minsUntil > 1) glowAlpha = 0.30 + ((4 - minsUntil) / 3) * 0.28;
-        else glowAlpha = 0.58 + (1 - minsUntil) * 0.20;
+      if (sunriseOn && minsUntil !== null && minsUntil <= 10 && minsUntil >= 0) {
+        if (minsUntil > 5) glowAlpha = 0.12 + ((10 - minsUntil) / 5) * 0.18;
+        else if (minsUntil > 1.5) glowAlpha = 0.30 + ((5 - minsUntil) / 3.5) * 0.30;
+        else glowAlpha = 0.60 + ((1.5 - minsUntil) / 1.5) * 0.22;
         const basePct = st.mode === 'DEEP_SLEEP' ? 10 : 2;
         const boostPct = Math.round(basePct + glowAlpha * 75);
         if (NativeBridge.isAvailable()) {
@@ -2159,6 +2177,7 @@ const ReminderLifecycle = (() => {
 function checkReminders(now) {
   AlarmEngine.check(now);
   if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.tick(now);
+  if (typeof ApolloModes !== 'undefined' && ApolloModes.tick) ApolloModes.tick(now);
   if (typeof ProactiveAlerts !== 'undefined') ProactiveAlerts.check(now);
   const st = ApolloStore.get();
   if (!Array.isArray(st.reminders)) return;
@@ -2177,6 +2196,12 @@ function checkReminders(now) {
       if (r.priority === 'urgent') {
         changed = true;
         AlarmEngine.triggerUrgentReminder(r);
+      } else if (st.deskMode === 'study' && typeof ApolloModes !== 'undefined' && ApolloModes.holdReminder) {
+        // Hold non-urgent normal reminders until break / exiting Study Mode
+        r.status = 'held';
+        changed = true;
+        ApolloModes.holdReminder(r);
+        showToast(`Reminder held for break: ${String(r.text || '').slice(0, 28)}`);
       } else {
         r.status = 'overdue';
         changed = true;
@@ -3319,6 +3344,8 @@ const CardRenderer = (() => {
     } else if (card.type === 'soundscapes') {
       const cur = SoundscapeEngine.getActive();
       const curRem = SoundscapeEngine.getTimerRemainingMin ? SoundscapeEngine.getTimerRemainingMin() : 0;
+      const curVol = SoundscapeEngine.getVolume ? SoundscapeEngine.getVolume() : 60;
+      const primaryIds = ['brown', 'rain', 'hum'];
       mount.innerHTML = `
         <div class="apollo-card">
           <div class="card-header stagger-item stagger-1">
@@ -3326,26 +3353,48 @@ const CardRenderer = (() => {
             <button class="hw-btn" id="btn-card-dismiss" type="button">Minimize</button>
           </div>
           <div class="help-grid stagger-item stagger-2">
-            ${Object.entries(SoundscapeEngine.PRESETS).map(([id, p]) => `
-              <button class="help-pill ${cur?.id === id ? 'selected' : ''}" data-sc-id="${id}" type="button" style="${cur?.id === id ? 'border-color:var(--accent);' : ''}">
+            <button class="help-pill ${!cur ? 'selected' : ''}" data-sc-id="off" type="button" style="${!cur ? 'border-color:var(--accent);' : ''}">
+              <strong>Off</strong>
+              <span>${!cur ? 'Silent' : 'Tap to stop'}</span>
+            </button>
+            ${primaryIds.map((id) => {
+              const p = SoundscapeEngine.PRESETS[id];
+              return `
+              <button class="help-pill ${cur && cur.id === id ? 'selected' : ''}" data-sc-id="${id}" type="button" style="${cur && cur.id === id ? 'border-color:var(--accent);' : ''}">
                 <strong>${escHTML(p.label)}</strong>
-                <span>${cur?.id === id ? 'Playing (auto-ducks on voice)' : 'Tap to play'}</span>
-              </button>`).join('')}
+                <span>${cur && cur.id === id ? 'Playing (ducks 75% on voice)' : 'Tap to play'}</span>
+              </button>`;
+            }).join('')}
           </div>
-          ${cur ? `
-            <div class="alarm-days-row stagger-item stagger-2" style="margin-top:12px;">
-              <span class="mono" style="font-size:11px;color:var(--ink-secondary);margin-right:6px;">SLEEP FADE:</span>
-              ${[0, 15, 30, 45, 60].map((m) => `<button class="alarm-day-chip mono ${(m === 0 && !curRem) || (m > 0 && Math.abs(curRem - m) <= 1) ? 'on' : ''}" data-sc-timer="${m}" type="button">${m === 0 ? 'Continuous' : m + 'm'}</button>`).join('')}
+          <div class="sc-vol-stepper stagger-item stagger-2" style="margin-top:12px;">
+            <span class="mono sc-row-label">Ambient Volume</span>
+            <div class="sc-step-btns">
+              <button class="hw-btn sc-step-btn" id="btn-card-sc-down" type="button">−</button>
+              <span class="mono sc-vol-val" id="card-sc-vol-val">${curVol}%</span>
+              <button class="hw-btn sc-step-btn" id="btn-card-sc-up" type="button">+</button>
             </div>
-            <div class="card-actions stagger-item stagger-3"><button class="hw-btn danger" id="btn-sc-stop" type="button">Stop Soundscape</button></div>` : ''}
+          </div>
+          <div class="alarm-days-row stagger-item stagger-2" style="margin-top:12px;">
+            <span class="mono" style="font-size:11px;color:var(--ink-secondary);margin-right:6px;">SLEEP FADE:</span>
+            ${[0, 15, 30, 60].map((m) => `<button class="alarm-day-chip mono ${(m === 0 && !curRem) || (m > 0 && Math.abs(curRem - m) <= 1) ? 'on' : ''}" data-sc-timer="${m}" type="button">${m === 0 ? 'Off' : m + 'm'}</button>`).join('')}
+          </div>
         </div>`;
       mount.querySelectorAll('[data-sc-id]').forEach((b) => {
-        b.onclick = () => { SoundscapeEngine.toggle(b.dataset.scId); render(card); };
+        b.onclick = () => {
+          if (typeof VoiceEngine !== 'undefined' && VoiceEngine.unlockAudio) VoiceEngine.unlockAudio();
+          const id = b.dataset.scId;
+          if (id === 'off') SoundscapeEngine.stop();
+          else SoundscapeEngine.toggle(id);
+          render(card);
+        };
       });
+      const downBtn = $('btn-card-sc-down');
+      if (downBtn) downBtn.onclick = () => { SoundscapeEngine.stepVolume(-10); render(card); };
+      const upBtn = $('btn-card-sc-up');
+      if (upBtn) upBtn.onclick = () => { SoundscapeEngine.stepVolume(10); render(card); };
       mount.querySelectorAll('[data-sc-timer]').forEach((b) => {
         b.onclick = () => { SoundscapeEngine.setFadeTimer(Number(b.dataset.scTimer)); render(card); };
       });
-      if ($('btn-sc-stop')) $('btn-sc-stop').onclick = () => { SoundscapeEngine.stop(); render(card); };
     } else if (card.type === 'milestones') {
       const items = MilestoneEngine.getAll();
       mount.innerHTML = `
@@ -4058,13 +4107,17 @@ const QuickActionBar = (() => {
     const bar = $('quick-action-bar');
     if (!bar) return;
     bar.classList.add('visible');
+    const st = ApolloStore.get();
+    bar.querySelectorAll('[data-desk-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.deskMode === (st.deskMode || 'normal'));
+    });
     const rainBtn = $('qa-rain-btn');
     if (rainBtn && typeof SoundscapeEngine !== 'undefined') {
       rainBtn.classList.toggle('active', Boolean(SoundscapeEngine.getActive()));
     }
     const focusBtn = $('qa-focus-btn');
     if (focusBtn) {
-      const p = ApolloStore.get().pomodoro;
+      const p = st.pomodoro;
       focusBtn.textContent = (p && p.active) ? '+10m Focus' : 'Focus 25m';
     }
     resetHideTimer();
@@ -4102,6 +4155,29 @@ const QuickActionBar = (() => {
         else show();
       }
     });
+
+    const modeBar = $('apollo-mode-bar');
+    if (modeBar) {
+      modeBar.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('[data-desk-mode]') : null;
+        if (!btn) return;
+        if (typeof VoiceEngine !== 'undefined' && VoiceEngine.unlockAudio) VoiceEngine.unlockAudio();
+        const next = btn.dataset.deskMode;
+        if (typeof ApolloModes !== 'undefined' && ApolloModes.enter) {
+          ApolloModes.enter(next, { speak: next === 'sleep' });
+        }
+        hide();
+      });
+    }
+
+    const statusPill = $('mode-status-pill');
+    if (statusPill) {
+      statusPill.onclick = (e) => {
+        e.stopPropagation();
+        if (bar.classList.contains('visible')) hide();
+        else show();
+      };
+    }
 
     const focusBtn = $('qa-focus-btn');
     if (focusBtn) {
@@ -4198,32 +4274,33 @@ const SmartMorningBrief = (() => {
     const w = st.weather || {};
     const city = (st.config && st.config.city) || 'Ahmedabad';
     const tempVal = st.weather && st.weather.temp;
-    const temp = tempVal != null ? `${Math.round(tempVal)}°C` : '24°C';
+    const temp = tempVal != null ? `${Math.round(tempVal)}°C` : '--°C';
     const cond = w.condition || 'Clear';
     const hiVal = st.weather && st.weather.hi;
     const loVal = st.weather && st.weather.lo;
-    const hiLo = (hiVal != null && loVal != null) ? `High ${Math.round(hiVal)}° / Low ${Math.round(loVal)}°` : 'High 31° / Low 18°';
+    const hiLo = (hiVal != null && loVal != null) ? `High ${Math.round(hiVal)}° / Low ${Math.round(loVal)}°` : '';
     const aqiVal = st.air && st.air.naqi && st.air.naqi.value;
-    const aqi = aqiVal != null ? `AQI ${aqiVal}${w.aqiLabel ? ` (${w.aqiLabel})` : ''}` : 'AQI 78 (Satisfactory)';
-    const line1 = `${city} · ${temp} ${cond} · ${hiLo} · ${aqi}`;
-
-    const events = Array.isArray(st.calendarEvents) ? st.calendarEvents : [];
-    const nowMs = Date.now();
-    const nextEv = events.find((ev) => ev && (ev.startMs ? ev.startMs >= nowMs : true));
-    const line2 = nextEv
-      ? `${nextEv.title || 'Event'}${nextEv.timeLabel ? ` at ${nextEv.timeLabel}` : ''}`
-      : 'No calendar events scheduled today';
+    const aqi = aqiVal != null ? `AQI ${aqiVal}${w.aqiLabel ? ` (${w.aqiLabel})` : ''}` : 'AQI --';
+    const line1 = `${city} · ${temp} ${cond}${hiLo ? ` · ${hiLo}` : ''} · ${aqi}`;
 
     const tasks = Array.isArray(st.tasks) ? st.tasks : [];
-    const topTask = tasks.find((t) => t && !t.done && !t.completed);
-    const line3 = topTask ? (topTask.title || topTask.text || 'Top focus ready') : 'Ready to plan your day';
+    const pendingTasks = tasks.filter((t) => t && !t.done && !t.completed);
+    const topTask = pendingTasks[0] || null;
+    const line2 = topTask
+      ? `Today's Focus: ${topTask.title || topTask.text || 'Focus session'}`
+      : 'Today\'s Focus: Clear schedule';
 
-    const spokenTemp = tempVal != null ? `${Math.round(tempVal)} degrees` : '24 degrees';
-    const spokenAqi = w.aqiLabel ? ` with ${w.aqiLabel.toLowerCase()} air quality` : ' with satisfactory air quality';
-    const spokenEvent = nextEv
-      ? `Your first event is ${nextEv.title || 'scheduled'}${nextEv.timeLabel ? ` at ${nextEv.timeLabel}` : ''}.`
-      : 'You have no calendar events scheduled today.';
-    const spoken = `Good morning. It's ${spokenTemp} and ${cond.toLowerCase()} in ${city}${spokenAqi}. ${spokenEvent}`;
+    const nextAl = findNextChronologicalAlarm(st.alarms || []);
+    const line3 = nextAl
+      ? `Next alarm: ${nextAl.labelTime} · ${nextAl.label || 'Alarm'}`
+      : `${pendingTasks.length} pending focus ${pendingTasks.length === 1 ? 'task' : 'tasks'}`;
+
+    const spokenTemp = tempVal != null ? `${Math.round(tempVal)} degrees and ${cond.toLowerCase()}` : `${cond.toLowerCase()} skies`;
+    const spokenAqi = aqiVal != null ? ` with A Q I ${aqiVal}` : '';
+    const spokenFocus = topTask
+      ? ` Your top focus is ${topTask.title || topTask.text}.`
+      : ' Your focus list is clear.';
+    const spoken = `Good morning. It's ${spokenTemp} in ${city}${spokenAqi}.${spokenFocus}`;
 
     return { line1, line2, line3, spoken };
   }
@@ -4238,15 +4315,14 @@ const SmartMorningBrief = (() => {
 
     card = document.createElement('div');
     card.id = 'morning-brief-card';
-    card.style.cssText = 'position:fixed;left:50%;bottom:74px;transform:translateX(-50%);width:min(460px,90vw);padding:14px 16px;border-radius:12px;background:var(--surface-card);border:1px solid var(--hairline-strong);box-shadow:0 12px 32px rgba(0,0,0,0.32);z-index:44;color:var(--ink-primary);';
     card.innerHTML =
       '<div class="mono" style="font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:var(--accent);margin-bottom:8px;">MORNING BRIEF</div>' +
-      `<div style="font-size:13px;line-height:1.45;margin-bottom:4px;">${line1}</div>` +
-      `<div style="font-size:13px;line-height:1.45;margin-bottom:4px;color:var(--ink-secondary);">${line2}</div>` +
-      `<div style="font-size:13px;line-height:1.45;margin-bottom:12px;color:var(--ink-secondary);">${line3}</div>` +
-      '<div style="display:flex;align-items:center;justify-content:flex-end;">' +
+      `<div style="font-size:13px;line-height:1.45;margin-bottom:4px;">${escHTML(line1)}</div>` +
+      `<div style="font-size:13px;line-height:1.45;margin-bottom:4px;color:var(--ink-secondary);">${escHTML(line2)}</div>` +
+      `<div style="font-size:13px;line-height:1.45;margin-bottom:12px;color:var(--ink-secondary);">${escHTML(line3)}</div>` +
+      '<div class="mb-actions">' +
         '<button type="button" class="qa-pill mono" id="mb-focus-btn" style="height:30px;padding:0 12px;">Start Focus 25m</button>' +
-        '<button type="button" class="qa-pill mono" id="mb-dismiss-btn" style="height:30px;padding:0 12px;margin-left:8px;">Dismiss</button>' +
+        '<button type="button" class="qa-pill mono" id="mb-dismiss-btn" style="height:30px;padding:0 12px;">Dismiss</button>' +
       '</div>';
     document.body.appendChild(card);
 
@@ -4271,7 +4347,339 @@ const SmartMorningBrief = (() => {
     return true;
   }
 
-  return { trigger, dismiss, canTrigger };
+  return { trigger, dismiss, canTrigger, buildLines };
 })();
 window.SmartMorningBrief = SmartMorningBrief;
+
+/* =========================================================================
+   APOLLO DESK MODES MANAGER (NORMAL / STUDY / CHILL / SLEEP + NUDGES)
+   ========================================================================= */
+const ApolloModes = (() => {
+  const MODE_LABELS = {
+    normal: 'NORMAL',
+    study: 'STUDY',
+    chill: 'CHILL',
+    sleep: 'SLEEP'
+  };
+  const PRE_THEME_KEY = 'apollo_pre_mode_theme_v1';
+  let preModeTheme = { pack: '', tod: '' };
+  try {
+    const rawPre = JSON.parse(localStorage.getItem(PRE_THEME_KEY) || 'null');
+    if (rawPre && typeof rawPre === 'object') {
+      preModeTheme = {
+        pack: typeof rawPre.pack === 'string' ? rawPre.pack : '',
+        tod: typeof rawPre.tod === 'string' ? rawPre.tod : ''
+      };
+    }
+  } catch (_) {}
+  let heldReminders = [];
+  let studyStartedAt = 0;
+  let lastNudgeAt = 0;
+  let nudgeDismissTimer = null;
+  let studyNudgeEnabled = true;
+  let sunriseWarmupEnabled = true;
+
+  try {
+    const sn = localStorage.getItem(LS.STUDY_NUDGE);
+    if (sn === '0') studyNudgeEnabled = false;
+  } catch (_) {}
+  try {
+    const sw = localStorage.getItem(LS.SUNRISE_WARMUP);
+    if (sw === '0') sunriseWarmupEnabled = false;
+  } catch (_) {}
+
+  function syncModeUI() {
+    const st = ApolloStore.get();
+    const dm = st.deskMode || 'normal';
+    if (document.body) document.body.setAttribute('data-desk-mode', dm);
+    const pill = $('mode-status-pill');
+    if (pill) {
+      pill.textContent = MODE_LABELS[dm] || 'NORMAL';
+      pill.classList.remove('mode-study', 'mode-chill', 'mode-sleep');
+      if (dm === 'study' || dm === 'chill' || dm === 'sleep') {
+        pill.classList.add(`mode-${dm}`);
+      }
+    }
+    const bar = $('apollo-mode-bar');
+    if (bar) {
+      bar.querySelectorAll('[data-desk-mode]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.deskMode === dm);
+      });
+    }
+  }
+
+  function snapshotTheme() {
+    const st = ApolloStore.get();
+    let changed = false;
+    if (!preModeTheme.pack) {
+      preModeTheme.pack = (st.config && st.config.themePack) || 'daylight-paper';
+      changed = true;
+    }
+    if (!preModeTheme.tod) {
+      preModeTheme.tod = (st.config && st.config.todOverride) || 'auto';
+      changed = true;
+    }
+    if (changed) {
+      try { localStorage.setItem(PRE_THEME_KEY, JSON.stringify(preModeTheme)); } catch (_) {}
+    }
+  }
+
+  function restoreTheme() {
+    const st = ApolloStore.get();
+    if (typeof TimeThemeEngine !== 'undefined') {
+      if (preModeTheme.pack && TimeThemeEngine.setThemePack) {
+        TimeThemeEngine.setThemePack(preModeTheme.pack);
+      }
+      if (preModeTheme.tod && TimeThemeEngine.setOverride) {
+        TimeThemeEngine.setOverride(preModeTheme.tod);
+      } else if (st.config && st.config.todOverride === 'evening' && TimeThemeEngine.setOverride) {
+        TimeThemeEngine.setOverride('auto');
+      }
+    }
+    preModeTheme = { pack: '', tod: '' };
+    try { localStorage.removeItem(PRE_THEME_KEY); } catch (_) {}
+  }
+
+  function holdReminder(rem) {
+    if (!rem || !rem.id) return;
+    if (!heldReminders.some((x) => x.id === rem.id)) {
+      heldReminders.push(rem);
+    }
+  }
+
+  function flushHeldReminders() {
+    if (!heldReminders.length) return 0;
+    const st = ApolloStore.get();
+    const list = heldReminders.slice();
+    heldReminders = [];
+    const lines = [];
+    list.forEach((hr) => {
+      const target = (st.reminders || []).find((r) => r && r.id === hr.id);
+      if (target && target.status === 'held') {
+        target.status = 'overdue';
+        lines.push(target.text);
+      }
+    });
+    if (lines.length) {
+      ApolloStore.saveReminders();
+      if (typeof renderWhisperRail === 'function') renderWhisperRail();
+      showToast(`Held reminder${lines.length > 1 ? 's' : ''}: ${lines[0].slice(0, 32)}`);
+    }
+    return lines.length;
+  }
+
+  function dismissBreakNudge() {
+    clearTimeout(nudgeDismissTimer);
+    nudgeDismissTimer = null;
+    const el = $('study-nudge-card');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+
+  function showBreakNudge() {
+    dismissBreakNudge();
+    const st = ApolloStore.get();
+    if (st.ringingAlarm || st.mode === 'BEDSIDE_SLEEP' || st.mode === 'DEEP_SLEEP' || st.mode === 'BLACKOUT_SLEEP') return;
+    if (typeof SoundscapeEngine !== 'undefined' && SoundscapeEngine.playChime) {
+      SoundscapeEngine.playChime('nudge');
+    }
+    const card = document.createElement('div');
+    card.id = 'study-nudge-card';
+    card.innerHTML =
+      '<div class="mono" style="font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:#D4B06A;margin-bottom:6px;">50 MIN CONTINUOUS STUDY</div>' +
+      '<div style="font-size:13px;line-height:1.45;">Take a 5-minute hydration &amp; eye break to keep focus sharp.</div>' +
+      '<div class="nudge-actions">' +
+        '<button type="button" class="qa-pill mono" id="btn-nudge-break" style="height:30px;padding:0 12px;">5m Break</button>' +
+        '<button type="button" class="qa-pill mono" id="btn-nudge-dismiss" style="height:30px;padding:0 12px;">Keep Studying</button>' +
+      '</div>';
+    document.body.appendChild(card);
+
+    const brkBtn = $('btn-nudge-break');
+    if (brkBtn) {
+      brkBtn.onclick = () => {
+        dismissBreakNudge();
+        enter('chill', { speak: false, briefBreak: true });
+      };
+    }
+    const disBtn = $('btn-nudge-dismiss');
+    if (disBtn) {
+      disBtn.onclick = () => dismissBreakNudge();
+    }
+    nudgeDismissTimer = setTimeout(dismissBreakNudge, 18000);
+  }
+
+  function tick(now) {
+    const st = ApolloStore.get();
+    if (st.deskMode !== 'study') return;
+    if (!studyNudgeEnabled) return;
+    if (st.pomodoro && st.pomodoro.paused) return;
+    if (!studyStartedAt) { studyStartedAt = now.getTime(); return; }
+    const elapsedMs = now.getTime() - studyStartedAt;
+    const fiftyMinMs = 50 * 60 * 1000;
+    if (elapsedMs >= fiftyMinMs && (now.getTime() - lastNudgeAt) >= fiftyMinMs) {
+      lastNudgeAt = now.getTime();
+      showBreakNudge();
+    }
+  }
+
+  function findNextMorningAlarmLabel() {
+    const nextAl = findNextChronologicalAlarm(ApolloStore.get().alarms || []);
+    return nextAl ? nextAl.labelTime : '';
+  }
+
+  async function enter(mode, opts = {}) {
+    const st = ApolloStore.get();
+    const target = MODE_LABELS[mode] ? mode : 'normal';
+    const wantSpeak = opts.speak !== false;
+    const isSleepNow = st.mode === 'BEDSIDE_SLEEP' || st.mode === 'DEEP_SLEEP' || st.mode === 'BLACKOUT_SLEEP';
+
+    dismissBreakNudge();
+
+    if (target === 'study') {
+      snapshotTheme();
+      if (isSleepNow && typeof VoiceEngine !== 'undefined' && VoiceEngine.wakeFromDeepSleep) {
+        await VoiceEngine.wakeFromDeepSleep(true);
+      }
+      ApolloStore.setDeskMode('study');
+      studyStartedAt = Date.now();
+      lastNudgeAt = 0;
+      if (st.pomodoro && st.pomodoro.active && st.pomodoro.paused) {
+        PomodoroEngine.togglePause();
+      } else if (!st.pomodoro || !st.pomodoro.active) {
+        PomodoroEngine.start(25, 5, 4, 'Study Focus');
+      }
+      if (opts.withSound !== false && typeof SoundscapeEngine !== 'undefined' && !SoundscapeEngine.isPlaying()) {
+        SoundscapeEngine.start('brown', { skipFade: true });
+      }
+      if (typeof SoundscapeEngine !== 'undefined' && SoundscapeEngine.playChime) {
+        SoundscapeEngine.playChime('mode');
+      }
+      syncModeUI();
+      showToast('Study Mode · 25m focus');
+      if (wantSpeak && typeof VoiceEngine !== 'undefined' && VoiceEngine.speak) {
+        await VoiceEngine.speak('Study mode on. 25 minute focus started. Non-urgent reminders held until break.', { enterFollowUp: false });
+      }
+      return 'study';
+    }
+
+    if (target === 'chill') {
+      snapshotTheme();
+      if (isSleepNow && typeof VoiceEngine !== 'undefined' && VoiceEngine.wakeFromDeepSleep) {
+        await VoiceEngine.wakeFromDeepSleep(true);
+      }
+      ApolloStore.setDeskMode('chill');
+      studyStartedAt = 0;
+      if (typeof TimeThemeEngine !== 'undefined' && TimeThemeEngine.setOverride) {
+        TimeThemeEngine.setOverride('evening');
+      }
+      if (st.pomodoro && st.pomodoro.active && !st.pomodoro.paused) {
+        PomodoroEngine.togglePause();
+      }
+      if (opts.withSound !== false && typeof SoundscapeEngine !== 'undefined') {
+        const curSc = SoundscapeEngine.getActive();
+        if (!curSc || curSc.id === 'brown') {
+          SoundscapeEngine.start('rain');
+        }
+      }
+      if (typeof SoundscapeEngine !== 'undefined' && SoundscapeEngine.playChime) {
+        SoundscapeEngine.playChime('soft');
+      }
+      flushHeldReminders();
+      syncModeUI();
+      showToast(opts.briefBreak ? '5m Break · Soft Rain' : 'Chill Mode · Low glare');
+      if (wantSpeak && typeof VoiceEngine !== 'undefined' && VoiceEngine.speak) {
+        await VoiceEngine.speak('Chill mode on. Focus paused and soft ambience ready.', { enterFollowUp: false });
+      }
+      return 'chill';
+    }
+
+    if (target === 'sleep') {
+      studyStartedAt = 0;
+      ApolloStore.setDeskMode('sleep');
+      if (opts.withSound !== false && typeof SoundscapeEngine !== 'undefined') {
+        const prefFade = SoundscapeEngine.getPreferredFadeMin ? SoundscapeEngine.getPreferredFadeMin() : 30;
+        if (!SoundscapeEngine.isPlaying()) {
+          SoundscapeEngine.start('rain', { skipFade: true });
+        }
+        if (prefFade > 0 && (!SoundscapeEngine.getTimerRemainingMin || SoundscapeEngine.getTimerRemainingMin() <= 0)) {
+          SoundscapeEngine.setFadeTimer(prefFade);
+        }
+      }
+      syncModeUI();
+      if (typeof VoiceEngine !== 'undefined' && VoiceEngine.enterBedsideSleep) {
+        await VoiceEngine.enterBedsideSleep(true);
+      }
+      if (wantSpeak && typeof VoiceEngine !== 'undefined' && VoiceEngine.speak) {
+        const alLabel = findNextMorningAlarmLabel();
+        const msg = alLabel
+          ? `Goodnight. Your ${alLabel} alarm is set.`
+          : 'Goodnight. No morning alarm is set yet.';
+        await VoiceEngine.speak(msg, { allowWhisper: true, keepMode: true, hideTranscript: true, enterFollowUp: false });
+      }
+      return 'sleep';
+    }
+
+    // Normal / Daylight mode
+    studyStartedAt = 0;
+    if (isSleepNow && typeof VoiceEngine !== 'undefined' && VoiceEngine.wakeFromDeepSleep) {
+      await VoiceEngine.wakeFromDeepSleep(true);
+    }
+    ApolloStore.setDeskMode('normal');
+    restoreTheme();
+    if (typeof SoundscapeEngine !== 'undefined') SoundscapeEngine.stop();
+    flushHeldReminders();
+    syncModeUI();
+    showToast('Normal Mode · Daylight restored');
+    if (wantSpeak && opts.withBrief && typeof SmartMorningBrief !== 'undefined' && SmartMorningBrief.buildLines) {
+      const { spoken } = SmartMorningBrief.buildLines();
+      if (typeof VoiceEngine !== 'undefined' && VoiceEngine.speak) {
+        await VoiceEngine.speak(spoken, { enterFollowUp: false });
+      }
+    } else if (wantSpeak && typeof VoiceEngine !== 'undefined' && VoiceEngine.speak) {
+      await VoiceEngine.speak('Normal mode restored. Ready whenever you are.', { enterFollowUp: false });
+    }
+    return 'normal';
+  }
+
+  function setStudyNudgeEnabled(flag) {
+    studyNudgeEnabled = Boolean(flag);
+    try { localStorage.setItem(LS.STUDY_NUDGE, studyNudgeEnabled ? '1' : '0'); } catch (_) {}
+    if (!studyNudgeEnabled) dismissBreakNudge();
+    return studyNudgeEnabled;
+  }
+
+  function setSunriseWarmupEnabled(flag) {
+    sunriseWarmupEnabled = Boolean(flag);
+    try { localStorage.setItem(LS.SUNRISE_WARMUP, sunriseWarmupEnabled ? '1' : '0'); } catch (_) {}
+    return sunriseWarmupEnabled;
+  }
+
+  function init() {
+    syncModeUI();
+    ApolloStore.subscribe((_, topic) => {
+      if (topic === 'deskMode') syncModeUI();
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  return {
+    enter,
+    tick,
+    holdReminder,
+    flushHeldReminders,
+    getHeldCount: () => heldReminders.length,
+    isStudyNudgeEnabled: () => studyNudgeEnabled,
+    setStudyNudgeEnabled,
+    isSunriseWarmupEnabled: () => sunriseWarmupEnabled,
+    setSunriseWarmupEnabled,
+    showBreakNudge,
+    dismissBreakNudge,
+    syncModeUI
+  };
+})();
+window.ApolloModes = ApolloModes;
 

@@ -65,6 +65,7 @@
               <span class="presence-dot" id="presence-dot"></span>
               <span id="presence-label">APOLLO READY</span>
             </div>
+            <button class="mode-status-pill mono" id="mode-status-pill" type="button" title="Switch Apollo Desk Mode">NORMAL</button>
             <div class="glance-pill mono" id="glance-pill" role="button" title="Smart Context Glance"></div>
             <div class="workflow-pill mono" id="workflow-pill" role="button" title="Active Local Workflow Context"></div>
             <div class="battery-pill mono" id="battery-pill" title="Device Battery"></div>
@@ -409,6 +410,13 @@
   </section>
 
   <div id="quick-action-bar" aria-label="Quick Actions">
+    <div class="apollo-mode-bar" id="apollo-mode-bar" role="group" aria-label="Apollo Desk Modes">
+      <button type="button" class="qa-pill mode-pill mono active" data-desk-mode="normal">Normal</button>
+      <button type="button" class="qa-pill mode-pill mono" data-desk-mode="study">Study</button>
+      <button type="button" class="qa-pill mode-pill mono" data-desk-mode="chill">Chill</button>
+      <button type="button" class="qa-pill mode-pill mono" data-desk-mode="sleep">Sleep</button>
+    </div>
+    <div class="qa-divider" aria-hidden="true"></div>
     <button type="button" class="qa-pill mono" id="qa-focus-btn">Focus 25m</button>
     <button type="button" class="qa-pill mono" id="qa-today-btn">Today</button>
     <button type="button" class="qa-pill mono" id="qa-rain-btn">Rain</button>
@@ -602,6 +610,38 @@
             <button class="diag-chip" data-voice="custom" id="btn-voice-custom" type="button">Custom ID</button>
           </div>
         </div>
+        <div class="diag-section" id="diag-voice-dsp-wrap">
+          <div class="diag-label mono">Apollo Voice DSP Intensity</div>
+          <div class="diag-grid" id="diag-voice-dsp-grid" style="grid-template-columns:repeat(3,1fr);">
+            <button class="diag-chip" data-voice-dsp="subtle" type="button">Subtle</button>
+            <button class="diag-chip" data-voice-dsp="balanced" type="button">Balanced</button>
+            <button class="diag-chip" data-voice-dsp="deep" type="button">Deep Studio</button>
+          </div>
+        </div>
+        <div class="diag-section" id="diag-soundscape-panel">
+          <div class="diag-label mono">Focus Soundscape (100% Offline)</div>
+          <div class="diag-grid" id="studio-sc-kind-grid" style="grid-template-columns:repeat(2,1fr);">
+            <button class="diag-chip" data-sc-select="off" type="button">Off</button>
+            <button class="diag-chip" data-sc-select="brown" type="button">Brown Noise</button>
+            <button class="diag-chip" data-sc-select="rain" type="button">Soft Rain</button>
+            <button class="diag-chip" data-sc-select="hum" type="button">Focus Hum</button>
+          </div>
+          <div class="sc-vol-stepper" id="studio-sc-vol-row">
+            <span class="mono sc-row-label">Volume</span>
+            <div class="sc-step-btns">
+              <button class="diag-chip sc-step-btn" id="btn-sc-vol-down" type="button" aria-label="Lower soundscape volume">−</button>
+              <span class="mono sc-vol-val" id="studio-sc-vol-val">60%</span>
+              <button class="diag-chip sc-step-btn" id="btn-sc-vol-up" type="button" aria-label="Raise soundscape volume">+</button>
+            </div>
+          </div>
+          <div class="diag-label mono" style="margin-top:8px;">Sleep Fade-Out Timer</div>
+          <div class="diag-grid" id="studio-sc-fade-grid" style="grid-template-columns:repeat(4,1fr);">
+            <button class="diag-chip" data-sc-fade="0" type="button">Off</button>
+            <button class="diag-chip" data-sc-fade="15" type="button">15m</button>
+            <button class="diag-chip" data-sc-fade="30" type="button">30m</button>
+            <button class="diag-chip" data-sc-fade="60" type="button">60m</button>
+          </div>
+        </div>
         <div class="diag-section">
           <div class="diag-label mono">Mic, Soundscape &amp; Voice Tests</div>
           <div class="diag-grid">
@@ -634,7 +674,13 @@
             <button class="diag-chip" id="btn-fk-bridge" type="button">FK Sleep Dimmer: On</button>
             <button class="diag-chip" id="btn-privacy-diag" type="button">Privacy Mode: Off</button>
             <button class="diag-chip" id="btn-auto-learn-diag" type="button">Auto-Learn: Off</button>
+            <button class="diag-chip" id="btn-study-nudge-toggle" type="button">Break Nudges: On</button>
+            <button class="diag-chip" id="btn-sunrise-warmup-toggle" type="button">Sunrise Warm-Up: On</button>
           </div>
+        </div>
+        <div class="diag-section" id="studio-memory-section">
+          <div class="diag-label mono" id="studio-memory-heading">Saved Memories (0/100)</div>
+          <div class="studio-memory-list" id="studio-memory-viewer"></div>
         </div>
         <div class="diag-section">
           <div class="diag-label mono">Omni-Router, Providers &amp; MCP Host</div>

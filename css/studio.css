@@ -619,6 +619,185 @@ body[data-theme="daylight-paper"] .focus-horizon-track {
   border-color: var(--accent);
   color: var(--accent);
 }
+.mode-status-pill {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink-secondary);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mode-status-pill.mode-study {
+  border-color: rgba(198, 166, 98, 0.72);
+  color: #D4B06A;
+}
+.mode-status-pill.mode-chill {
+  border-color: rgba(196, 134, 92, 0.65);
+  color: #D39B72;
+}
+.mode-status-pill.mode-sleep {
+  border-color: rgba(180, 96, 68, 0.65);
+  color: #C47A5E;
+}
+.apollo-mode-bar {
+  display: flex;
+  align-items: center;
+}
+.apollo-mode-bar > button + button {
+  margin-left: 6px;
+}
+.qa-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--hairline-strong);
+  margin: 0 8px;
+  flex-shrink: 0;
+}
+.qa-pill.mode-pill {
+  height: 34px;
+  padding: 0 11px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+body[data-desk-mode="chill"] #studio-backdrop {
+  filter: saturate(0.86) brightness(0.92);
+}
+body[data-desk-mode="chill"] #tod-ambient-glow {
+  opacity: 0.72;
+}
+body[data-desk-mode="study"] .clock-stage {
+  transition: opacity 0.3s ease;
+}
+.sc-vol-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-card);
+}
+.sc-row-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+.sc-step-btns {
+  display: flex;
+  align-items: center;
+}
+.sc-step-btn {
+  min-width: 34px;
+  min-height: 30px;
+  padding: 0 8px;
+  font-size: 15px;
+  line-height: 1;
+}
+.sc-vol-val {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-primary);
+  margin: 0 6px;
+}
+.studio-memory-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 190px;
+  overflow-y: auto;
+}
+.studio-memory-list > .studio-memory-item + .studio-memory-item {
+  margin-top: 6px;
+}
+.studio-memory-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-card);
+}
+.studio-memory-text {
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: var(--ink-primary);
+  padding-right: 8px;
+  word-break: break-word;
+}
+.studio-memory-meta {
+  display: block;
+  font-size: 9.5px;
+  color: var(--ink-whisper);
+  margin-top: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.studio-memory-del {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.studio-memory-empty {
+  font-size: 11px;
+  color: var(--ink-whisper);
+  padding: 6px 2px;
+}
+#study-nudge-card {
+  position: fixed;
+  left: 50%;
+  bottom: 76px;
+  transform: translateX(-50%);
+  width: 420px;
+  max-width: 90vw;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: var(--surface-card);
+  border: 1px solid rgba(198, 166, 98, 0.55);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+  z-index: 44;
+  color: var(--ink-primary);
+}
+#study-nudge-card .nudge-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+#study-nudge-card .nudge-actions > button + button {
+  margin-left: 8px;
+}
+#morning-brief-card {
+  position: fixed;
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%);
+  width: 460px;
+  max-width: 90vw;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  z-index: 44;
+  color: var(--ink-primary);
+}
+#morning-brief-card .mb-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+#morning-brief-card .mb-actions > button + button {
+  margin-left: 8px;
+}
 
 /* =========================================================================
    6. MUSIC MODE (100% VOICE-DRIVEN, ZERO TYPING, LRCLIB + ROOM BEAT SYNC)

@@ -151,7 +151,7 @@ const ThinkingAnimEngine = (() => {
    ========================================================================= */
 const SingularityRenderer = (() => {
   const canvas = $('singularity-canvas');
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas ? canvas.getContext('2d') : null;
   let rafId = null;
   let width = window.innerWidth;
   let height = window.innerHeight;
@@ -214,12 +214,96 @@ const SingularityRenderer = (() => {
     if (v) cachedAccentRGB = v;
   }
   function shouldRun(st, sCfg) {
-    if (document.hidden) return false;
+    if (document.hidden || !canvas || !ctx) return false;
     const m = st && st.mode;
     if (!m) return false;
+    if (st && st.ringingAlarm) return true;
+    if (m === 'ALERT') return true;
     if (m === 'BEDSIDE_SLEEP' || m === 'DEEP_SLEEP' || m === 'BLACKOUT_SLEEP') return false;
     if (m === 'AMBIENT_IDLE' || m === 'STANDBY') return Boolean(sCfg && sCfg.idleMode === 'ambient');
     return true;
+  }
+
+  function lerpRgb(a, b, f) {
+    const t = Math.max(0, Math.min(1, f));
+    return `${Math.round(a[0] + (b[0] - a[0]) * t)}, ${Math.round(a[1] + (b[1] - a[1]) * t)}, ${Math.round(a[2] + (b[2] - a[2]) * t)}`;
+  }
+
+  function resolveCoreState(st, sCfg, t) {
+    const deskMode = (st && st.deskMode) || 'normal';
+    const m = (st && st.mode) || 'AMBIENT_IDLE';
+    const baseRgb = getAccentRGB(sCfg);
+    const defaultWarm = (sCfg.colorMode && sCfg.colorMode !== 'accent')
+      ? baseRgb
+      : (st.tod === 'night' ? '201, 138, 75' : '246, 214, 154');
+
+    // ALARM / URGENT: warm sunrise gold -> coral/crimson rhythmic pulse
+    if ((st && st.ringingAlarm) || m === 'ALERT') {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 4.4);
+      return {
+        tag: 'ALARM',
+        rgb: lerpRgb([244, 178, 72], [222, 82, 68], pulse),
+        warmRGB: lerpRgb([255, 212, 128], [238, 98, 82], pulse),
+        speedMult: 1.85 + pulse * 0.45,
+        alphaScale: 0.92 + pulse * 0.12,
+        shimmer: pulse * 0.18
+      };
+    }
+    // THINKING / SEARCH: crisp electric cyan / theme-accent accelerated orbit
+    if (m === 'THINKING') {
+      return {
+        tag: 'THINKING',
+        rgb: (sCfg.colorMode && sCfg.colorMode !== 'accent') ? baseRgb : '88, 214, 240',
+        warmRGB: baseRgb,
+        speedMult: 2.65,
+        alphaScale: 1.0,
+        shimmer: 0.08
+      };
+    }
+    // LISTENING: responsive voice-reactive shimmer
+    if (m === 'LISTENING') {
+      return {
+        tag: 'LISTENING',
+        rgb: baseRgb,
+        warmRGB: defaultWarm,
+        speedMult: 1.32,
+        alphaScale: 0.96,
+        shimmer: 0.14 + Math.min(0.4, smoothAudio * 0.55)
+      };
+    }
+    // STUDY: calm warm amber / sage steady orbit
+    if (deskMode === 'study') {
+      const sageMix = 0.5 + 0.5 * Math.sin(t * 0.55);
+      return {
+        tag: 'STUDY',
+        rgb: lerpRgb([118, 180, 143], [198, 166, 98], sageMix),
+        warmRGB: '214, 178, 108',
+        speedMult: m === 'SPEAKING' ? 1.15 : 0.78,
+        alphaScale: 0.84,
+        shimmer: 0.03
+      };
+    }
+    // CHILL / SLEEP: slow, dim, low-contrast breathing glow
+    if (deskMode === 'chill' || deskMode === 'sleep') {
+      const breathe = 0.5 + 0.5 * Math.sin(t * 0.85);
+      return {
+        tag: 'CHILL',
+        rgb: '176, 134, 96',
+        warmRGB: '148, 108, 76',
+        speedMult: m === 'SPEAKING' ? 0.65 : 0.42,
+        alphaScale: 0.42 + breathe * 0.14,
+        shimmer: 0.02
+      };
+    }
+    // Default active speaking / follow-up / ambient
+    return {
+      tag: m,
+      rgb: baseRgb,
+      warmRGB: defaultWarm,
+      speedMult: m === 'SPEAKING' ? 1.55 : (m === 'FOLLOW_UP' ? 0.65 : 0.55),
+      alphaScale: m === 'FOLLOW_UP' ? 0.72 : 1.0,
+      shimmer: 0
+    };
   }
 
   function startLoop() {
@@ -234,8 +318,8 @@ const SingularityRenderer = (() => {
   }
 
   ApolloStore.subscribe((st, topic) => {
-    if (topic === 'mode' || topic === 'tod') refreshAccentRGB();
-    if (topic === 'mode' || topic === 'layout' || topic === 'singularity' || topic === 'preview') {
+    if (topic === 'mode' || topic === 'tod' || topic === 'deskMode') refreshAccentRGB();
+    if (topic === 'mode' || topic === 'deskMode' || topic === 'alarms' || topic === 'layout' || topic === 'singularity' || topic === 'preview') {
       if (shouldRun(st || ApolloStore.get(), getSingConfig())) {
         if (!rafId) startLoop();
       } else {
@@ -341,13 +425,13 @@ const SingularityRenderer = (() => {
     targetAudio = Math.min(1.25, targetAudio);
     smoothAudio += (targetAudio - smoothAudio) * 0.18;
 
-    const liveBreath = 0.065 * Math.sin(t * 2.1) + 0.035 * Math.sin(t * 3.7);
-    const energy = Math.max(0.08, smoothAudio + Math.abs(liveBreath) * 1.2);
+    const coreState = resolveCoreState(st, sCfg, t);
+    const liveBreath = (coreState.tag === 'CHILL' ? 0.045 : 0.065) * Math.sin(t * (coreState.tag === 'CHILL' ? 1.15 : 2.1))
+      + 0.035 * Math.sin(t * 3.7)
+      + (coreState.shimmer ? coreState.shimmer * Math.sin(t * 7.5) * 0.28 : 0);
+    const energy = Math.max(0.08, (smoothAudio + Math.abs(liveBreath) * 1.2) * (coreState.tag === 'CHILL' ? 0.65 : 1.0));
     const baseSpeed = Math.max(0.4, Math.min(2.0, Number(sCfg.speed) || 1.0));
-    const speedMult = baseSpeed * (st.mode === 'THINKING' ? 2.55
-      : (st.mode === 'SPEAKING' ? 1.55
-      : (st.mode === 'LISTENING' ? 1.25
-      : (st.mode === 'FOLLOW_UP' ? 0.65 : (isIdleAmbient ? 0.55 : 1.0)))));
+    const speedMult = baseSpeed * coreState.speedMult;
     phase += 0.018 * speedMult * dtScale;
 
     ctx.clearRect(0, 0, width, height);
@@ -375,8 +459,9 @@ const SingularityRenderer = (() => {
       }
     }
 
-    const rgb = getAccentRGB(sCfg);
-    const warmRGB = (sCfg.colorMode && sCfg.colorMode !== 'accent') ? rgb : (st.tod === 'night' ? '201, 138, 75' : '246, 214, 154');
+    const rgb = coreState.rgb;
+    const warmRGB = coreState.warmRGB;
+    const stateAlphaScale = coreState.alphaScale || 1.0;
     const bloom = Math.max(0.001, Math.min(1, threadBloom));
 
     if (bloom < 0.97 && !isIdleAmbient) {
@@ -419,7 +504,7 @@ const SingularityRenderer = (() => {
     const haloRy = haloRx * ryRatio;
     ctx.save();
     ctx.globalCompositeOperation = compOp;
-    ctx.globalAlpha = Math.max(0.38, Math.min(1.0, 0.55 + energy * 0.45));
+    ctx.globalAlpha = Math.max(0.24, Math.min(1.0, (0.55 + energy * 0.45) * stateAlphaScale));
     ctx.drawImage(sprite, cx - haloRx, cy - haloRy, haloRx * 2, haloRy * 2);
     ctx.restore();
 
@@ -470,8 +555,8 @@ const SingularityRenderer = (() => {
         const py = Math.sin(a) * (spiral + wob);
         if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
-      const alpha = (st.mode === 'FOLLOW_UP' ? 0.18 : 0.34) + energy * 0.28;
-      ctx.strokeStyle = `rgba(${f.warm ? warmRGB : rgb}, ${Math.min(0.85, alpha).toFixed(3)})`;
+      const alpha = ((st.mode === 'FOLLOW_UP' ? 0.18 : 0.34) + energy * 0.28) * stateAlphaScale;
+      ctx.strokeStyle = `rgba(${f.warm ? warmRGB : rgb}, ${Math.min(0.88, alpha).toFixed(3)})`;
       ctx.lineWidth = 1.4 + smoothAudio * 1.2;
       ctx.lineCap = 'round';
       ctx.stroke();
@@ -499,7 +584,7 @@ const SingularityRenderer = (() => {
       const mx = cx + Math.cos(m.angle) * md;
       const my = cy + Math.sin(m.angle) * md * ryRatio * (0.55 + m.tilt * 0.45);
       const col = m.warm ? warmRGB : rgb;
-      const al = 0.25 + energy * 0.55;
+      const al = (0.25 + energy * 0.55) * stateAlphaScale;
       if (m.prevX !== null && Math.hypot(mx - m.prevX, my - m.prevY) < 28) {
         ctx.strokeStyle = `rgba(${col}, ${(al * 0.55).toFixed(3)})`;
         ctx.lineWidth = m.size * 0.75;
