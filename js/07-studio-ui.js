@@ -810,7 +810,7 @@ const DiagnosticDrawer = (() => {
     $('btn-fk-bridge').onclick = () => {
       const cfg = ApolloStore.get().config;
       cfg.fkBridge = !cfg.fkBridge;
-      localStorage.setItem(LS.FK_BRIDGE, cfg.fkBridge ? '1' : '0');
+      lsSet(LS.FK_BRIDGE, cfg.fkBridge ? '1' : '0');
       syncUI();
       showToast(`FreeKiosk Sleep Dimmer ${cfg.fkBridge ? 'On' : 'Off'}`);
     };
@@ -842,7 +842,7 @@ const DiagnosticDrawer = (() => {
     };
 
     $('btn-clear-keys').onclick = () => {
-      [LS.GEMINI_KEY, LS.OPENROUTER_KEY, LS.NIM_KEY, LS.CF_ACCOUNT, LS.CF_TOKEN, LS.ZAI_KEY, LS.COHERE_KEY, LS.TAVILY_KEY, LS.EXA_KEY, LS.FIRECRAWL_KEY, LS.GATEWAY_URL, LS.GATEWAY_TOKEN, LS.VOICE_ID].forEach((k) => { if (k) localStorage.removeItem(k); });
+      [LS.GEMINI_KEY, LS.OPENROUTER_KEY, LS.NIM_KEY, LS.CF_ACCOUNT, LS.CF_TOKEN, LS.ZAI_KEY, LS.COHERE_KEY, LS.TAVILY_KEY, LS.EXA_KEY, LS.FIRECRAWL_KEY, LS.GATEWAY_URL, LS.GATEWAY_TOKEN, LS.VOICE_ID].forEach((k) => { if (k) lsRemove(k); });
       const cfg = ApolloStore.get().config;
       cfg.geminiKey = ''; cfg.groqKey = ''; cfg.openrouterKey = ''; cfg.nimKey = '';
       cfg.cfAccount = ''; cfg.cfToken = ''; cfg.zaiKey = ''; cfg.cohereKey = '';
@@ -979,8 +979,8 @@ const DiagnosticDrawer = (() => {
       } else {
         cfg.voicePreset = v;
         cfg.voiceId = '';
-        localStorage.setItem(LS.VOICE_PRESET, v);
-        localStorage.removeItem(LS.VOICE_ID);
+        lsSet(LS.VOICE_PRESET, v);
+        lsRemove(LS.VOICE_ID);
       }
       VoiceEngine.invalidateWakeCache();
       syncUI();
@@ -1457,7 +1457,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // Never auto-lock into Bedside/Sleep on boot when opened via #link or during the first 60s
   let lastActivityAt = Date.now();
   ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => { lastActivityAt = Date.now(); }, { passive: true }));
-  const savedSleepState = localStorage.getItem(LS.DEEP_SLEEP);
+  const savedSleepState = lsGet(LS.DEEP_SLEEP);
   if (ConfigLoader.bootedViaLink) {
     try { localStorage.removeItem(LS.DEEP_SLEEP); } catch (_) {}
   } else if (savedSleepState) {

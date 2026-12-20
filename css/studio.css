@@ -1113,37 +1113,49 @@ script, style, template, head, meta, link, title {
   border-radius: 12px;
   padding: 6px 10px;
   margin: -6px -10px;
-  transition: background-color 0.2s ease, opacity 0.2s ease;
+  transition: background-color 0.18s ease, opacity 0.18s ease, transform 0.12s ease;
 }
 #whisper-alarm-slot:active {
-  background: rgba(var(--accent-rgb), 0.12);
+  background: rgba(var(--accent-rgb), 0.14);
+  transform: scale(0.97);
 }
 
 #alarm-ring-overlay {
   position: fixed;
   top: 0; right: 0; bottom: 0; left: 0;
   z-index: 9500;
-  display: none;
+  display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
   box-sizing: border-box;
-  background: var(--bg-primary, #0b0d12);
+  background: radial-gradient(ellipse at 50% 42%, rgba(var(--accent-rgb), 0.16) 0%, var(--bg-vignette-center, var(--bg-base)) 48%, var(--bg-vignette-edge, var(--bg-base)) 100%);
   color: var(--ink-primary);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
 }
 #alarm-ring-overlay.active {
-  display: flex;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 .alarm-ring-inner {
   width: 100%;
   max-width: 540px;
   background: var(--surface-card);
-  border: 1px solid rgba(var(--accent-rgb), 0.45);
-  border-radius: 24px;
-  padding: 28px 24px;
+  border: 1px solid rgba(var(--accent-rgb), 0.42);
+  border-radius: 26px;
+  padding: 32px 28px;
   box-sizing: border-box;
   text-align: center;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+  transform: scale(0.96) translateY(10px);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease;
+}
+#alarm-ring-overlay.active .alarm-ring-inner {
+  transform: scale(1) translateY(0);
 }
 .alarm-ring-kicker {
   display: inline-flex;
@@ -1159,14 +1171,15 @@ script, style, template, head, meta, link, title {
   background: var(--accent);
 }
 .alarm-ring-time {
-  margin-top: 12px;
+  margin-top: 14px;
   font-size: 72px;
   line-height: 1.02;
   font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--ink-primary);
 }
 .alarm-ring-label {
-  margin-top: 8px;
+  margin-top: 10px;
   font-size: 22px;
   font-weight: 600;
   color: var(--ink-primary);
@@ -1181,7 +1194,7 @@ script, style, template, head, meta, link, title {
 .alarm-ring-snooze-row {
   display: flex;
   align-items: stretch;
-  margin-top: 22px;
+  margin-top: 24px;
 }
 .alarm-ring-snooze-row > * + * { margin-left: 12px; }
 .alarm-ring-snooze-row .alarm-snooze-hero {
@@ -1189,6 +1202,10 @@ script, style, template, head, meta, link, title {
   min-height: 62px;
   font-size: 14px;
   letter-spacing: 0.1em;
+  transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+.alarm-ring-snooze-row .alarm-snooze-hero:active {
+  transform: scale(0.97);
 }
 .alarm-ring-snooze-row .alarm-snooze-hero.alt {
   background: var(--surface-elevated);
@@ -1199,6 +1216,10 @@ script, style, template, head, meta, link, title {
   margin-top: 14px;
   width: 100%;
   min-height: 56px;
+  transition: transform 0.12s ease, border-color 0.18s ease;
+}
+#alarm-ring-overlay .alarm-hold-btn:active {
+  transform: scale(0.985);
 }
 
 /* Unified Alarms & Reminders Panel */
@@ -1238,8 +1259,12 @@ script, style, template, head, meta, link, title {
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease;
 }
-.alarm-stepper-btn:active { transform: scale(0.95); }
+.alarm-stepper-btn:active {
+  transform: scale(0.94);
+  border-color: var(--accent);
+}
 .alarm-stepper-val {
   min-width: 36px;
   text-align: center;
@@ -1251,6 +1276,10 @@ script, style, template, head, meta, link, title {
   min-width: 32px;
   padding: 5px 8px;
   font-size: 11px;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+.alarm-day-chip.mini:active {
+  transform: scale(0.95);
 }
 .alarm-section-head {
   display: flex;

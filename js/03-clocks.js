@@ -32,14 +32,14 @@ const FlipClockRenderer = (() => {
     return 'fliqlo';
   }
 
-  let precisionMode = localStorage.getItem('apollo_clock_precision') || 'hm'; // 'hm' | 'hms' | 'hmsms'
-  let clockStyle = normalizeStyle(localStorage.getItem(LS.CLOCK_STYLE) || 'fliqlo');
-  let clockSizePreset = localStorage.getItem(LS.CLOCK_SIZE) || 'balanced'; // 'compact' | 'balanced' | 'large'
-  let clockFormat = localStorage.getItem(LS.CLOCK_FORMAT) === '24h' ? '24h' : '12h';
-  let clockDimmer = localStorage.getItem(LS.CLOCK_DIMMER) || '100'; // '100' | '75' | '45' | '20' | 'auto'
-  let clockFlaps = localStorage.getItem(LS.CLOCK_FLAPS) === 'off' ? 'off' : 'on';
-  let polarColor = localStorage.getItem(LS.POLAR_COLOR) === 'spectrum' ? 'spectrum' : 'harmony';
-  let digital7Color = localStorage.getItem(LS.DIGITAL7_COLOR) || 'theme'; // 'theme' | 'emerald' | 'amber' | 'red'
+  let precisionMode = lsGet('apollo_clock_precision') || 'hm'; // 'hm' | 'hms' | 'hmsms'
+  let clockStyle = normalizeStyle(lsGet(LS.CLOCK_STYLE) || 'fliqlo');
+  let clockSizePreset = lsGet(LS.CLOCK_SIZE) || 'balanced'; // 'compact' | 'balanced' | 'large'
+  let clockFormat = lsGet(LS.CLOCK_FORMAT) === '24h' ? '24h' : '12h';
+  let clockDimmer = lsGet(LS.CLOCK_DIMMER) || '100'; // '100' | '75' | '45' | '20' | 'auto'
+  let clockFlaps = lsGet(LS.CLOCK_FLAPS) === 'off' ? 'off' : 'on';
+  let polarColor = lsGet(LS.POLAR_COLOR) === 'spectrum' ? 'spectrum' : 'harmony';
+  let digital7Color = lsGet(LS.DIGITAL7_COLOR) || 'theme'; // 'theme' | 'emerald' | 'amber' | 'red'
   let d7HideSec = precisionMode === 'hm';
   let msRafId = null;
   let lastDateStr = '';

@@ -15,6 +15,9 @@ window.APOLLO_BUILD = APOLLO_BUILD;
    ========================================================================= */
 const $ = (id) => document.getElementById(id);
 const escHTML = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function lsGet(k, fallback = '') { try { const v = localStorage.getItem(k); return v !== null ? v : fallback; } catch (_) { return fallback; } }
+function lsSet(k, v) { try { localStorage.setItem(k, String(v)); return true; } catch (_) { return false; } }
+function lsRemove(k) { try { localStorage.removeItem(k); return true; } catch (_) { return false; } }
 
 function isValidBridgeUrl(raw) {
   if (!raw) return false;
@@ -152,37 +155,37 @@ const ConfigLoader = {
     this.lastError = '';
     this.bootedAt = Date.now();
     this.bootedViaLink = Boolean(location.hash && location.hash.length > 1);
-    const storedGwRaw = (localStorage.getItem(LS.GATEWAY_URL) || '').trim();
+    const storedGwRaw = (lsGet(LS.GATEWAY_URL) || '').trim();
     const storedGwNorm = this.normalizeGatewayUrl(storedGwRaw);
     if (storedGwNorm && storedGwNorm !== storedGwRaw && isValidBridgeUrl(storedGwNorm)) {
-      try { localStorage.setItem(LS.GATEWAY_URL, storedGwNorm); } catch (_) {}
+      lsSet(LS.GATEWAY_URL, storedGwNorm);
     }
     const cfg = {
-      geminiKey: (localStorage.getItem(LS.GEMINI_KEY) || '').trim(),
-      openrouterKey: (localStorage.getItem(LS.OPENROUTER_KEY) || '').trim(),
-      nimKey: (localStorage.getItem(LS.NIM_KEY) || '').trim(),
-      cfAccount: (localStorage.getItem(LS.CF_ACCOUNT) || '').trim(),
-      cfToken: (localStorage.getItem(LS.CF_TOKEN) || '').trim(),
-      zaiKey: (localStorage.getItem(LS.ZAI_KEY) || '').trim(),
-      cohereKey: (localStorage.getItem(LS.COHERE_KEY) || '').trim(),
-      tavilyKey: (localStorage.getItem(LS.TAVILY_KEY) || '').trim(),
-      exaKey: (localStorage.getItem(LS.EXA_KEY) || '').trim(),
-      firecrawlKey: (localStorage.getItem(LS.FIRECRAWL_KEY) || '').trim(),
+      geminiKey: lsGet(LS.GEMINI_KEY).trim(),
+      openrouterKey: lsGet(LS.OPENROUTER_KEY).trim(),
+      nimKey: lsGet(LS.NIM_KEY).trim(),
+      cfAccount: lsGet(LS.CF_ACCOUNT).trim(),
+      cfToken: lsGet(LS.CF_TOKEN).trim(),
+      zaiKey: lsGet(LS.ZAI_KEY).trim(),
+      cohereKey: lsGet(LS.COHERE_KEY).trim(),
+      tavilyKey: lsGet(LS.TAVILY_KEY).trim(),
+      exaKey: lsGet(LS.EXA_KEY).trim(),
+      firecrawlKey: lsGet(LS.FIRECRAWL_KEY).trim(),
       gatewayUrl: isValidBridgeUrl(storedGwNorm) ? storedGwNorm : '',
-      gatewayToken: (localStorage.getItem(LS.GATEWAY_TOKEN) || '').trim(),
-      voiceId: (localStorage.getItem(LS.VOICE_ID) || '').trim(),
-      voicePreset: localStorage.getItem(LS.VOICE_PRESET) || 'Charon',
-      city: localStorage.getItem(LS.CITY) || 'Ahmedabad',
-      lat: parseFloat(localStorage.getItem(LS.LAT)) || 23.0225,
-      lon: parseFloat(localStorage.getItem(LS.LON)) || 72.5714,
-      todOverride: localStorage.getItem(LS.TOD_OVERRIDE) || 'auto',
-      fkBridge: localStorage.getItem(LS.FK_BRIDGE) !== '0',
-      fkPort: parseInt(localStorage.getItem(LS.FK_PORT), 10) || 8080,
-      fkKey: (localStorage.getItem(LS.FK_KEY) || '').trim(),
-      brainMode: localStorage.getItem(LS.BRAIN_MODE) || 'auto', // 'auto' (Cloud -> Ollama backup) | 'ollama' (Ollama -> Cloud)
-      themePack: localStorage.getItem(LS.THEME_PACK) || 'daylight-paper',
-      daylightPaperAuto: localStorage.getItem(LS.DAYLIGHT_PAPER_AUTO) === '1',
-      thinkingStyle: localStorage.getItem(LS.THINKING_STYLE) || 'scramble'
+      gatewayToken: lsGet(LS.GATEWAY_TOKEN).trim(),
+      voiceId: lsGet(LS.VOICE_ID).trim(),
+      voicePreset: lsGet(LS.VOICE_PRESET) || 'Charon',
+      city: lsGet(LS.CITY) || 'Ahmedabad',
+      lat: parseFloat(lsGet(LS.LAT)) || 23.0225,
+      lon: parseFloat(lsGet(LS.LON)) || 72.5714,
+      todOverride: lsGet(LS.TOD_OVERRIDE) || 'auto',
+      fkBridge: lsGet(LS.FK_BRIDGE) !== '0',
+      fkPort: parseInt(lsGet(LS.FK_PORT), 10) || 8080,
+      fkKey: lsGet(LS.FK_KEY).trim(),
+      brainMode: lsGet(LS.BRAIN_MODE) || 'auto', // 'auto' (Cloud -> Ollama backup) | 'ollama' (Ollama -> Cloud)
+      themePack: lsGet(LS.THEME_PACK) || 'daylight-paper',
+      daylightPaperAuto: lsGet(LS.DAYLIGHT_PAPER_AUTO) === '1',
+      thinkingStyle: lsGet(LS.THINKING_STYLE) || 'scramble'
     };
     this.consumeHash(cfg, () => setTimeout(() => showToast('Configuration saved & URL scrubbed'), 400));
     try {
@@ -210,32 +213,32 @@ const ConfigLoader = {
     let changed = false;
     if (!str.includes('=') && (/^AIza[0-9A-Za-z_-]{20,}$/.test(str) || /^AQ\.[0-9A-Za-z._-]{15,}$/.test(str))) {
       cfg.geminiKey = str;
-      localStorage.setItem(LS.GEMINI_KEY, str);
+      lsSet(LS.GEMINI_KEY, str);
       return true;
     }
     if (!str.includes('=') && /^sk-or-v1-[0-9A-Za-z_-]{20,}$/.test(str)) {
       cfg.openrouterKey = str;
-      localStorage.setItem(LS.OPENROUTER_KEY, str);
+      lsSet(LS.OPENROUTER_KEY, str);
       return true;
     }
     if (!str.includes('=') && /^nvapi-[0-9A-Za-z_-]{20,}$/.test(str)) {
       cfg.nimKey = str;
-      localStorage.setItem(LS.NIM_KEY, str);
+      lsSet(LS.NIM_KEY, str);
       return true;
     }
     if (!str.includes('=') && /^tvly-[0-9A-Za-z_-]{16,}$/.test(str)) {
       cfg.tavilyKey = str;
-      localStorage.setItem(LS.TAVILY_KEY, str);
+      lsSet(LS.TAVILY_KEY, str);
       return true;
     }
     if (!str.includes('=') && /^fc-[0-9A-Za-z_-]{16,}$/.test(str)) {
       cfg.firecrawlKey = str;
-      localStorage.setItem(LS.FIRECRAWL_KEY, str);
+      lsSet(LS.FIRECRAWL_KEY, str);
       return true;
     }
     if (!str.includes('=') && /^voice(key)?_[0-9A-Za-z_-]+$/.test(str)) {
       cfg.voiceId = str;
-      localStorage.setItem(LS.VOICE_ID, str);
+      lsSet(LS.VOICE_ID, str);
       return true;
     }
 
@@ -262,36 +265,36 @@ const ConfigLoader = {
     const brain = (params.get('brain') || '').trim().toLowerCase();
     const theme = (params.get('theme') || '').trim().toLowerCase();
 
-    if (key) { cfg.geminiKey = key; localStorage.setItem(LS.GEMINI_KEY, key); changed = true; }
-    if (openrouter) { cfg.openrouterKey = openrouter; localStorage.setItem(LS.OPENROUTER_KEY, openrouter); changed = true; }
-    if (nim) { cfg.nimKey = nim; localStorage.setItem(LS.NIM_KEY, nim); changed = true; }
-    if (cfAccount) { cfg.cfAccount = cfAccount; localStorage.setItem(LS.CF_ACCOUNT, cfAccount); changed = true; }
-    if (cfToken) { cfg.cfToken = cfToken; localStorage.setItem(LS.CF_TOKEN, cfToken); changed = true; }
-    if (zai) { cfg.zaiKey = zai; localStorage.setItem(LS.ZAI_KEY, zai); changed = true; }
-    if (cohere) { cfg.cohereKey = cohere; localStorage.setItem(LS.COHERE_KEY, cohere); changed = true; }
-    if (tavily) { cfg.tavilyKey = tavily; localStorage.setItem(LS.TAVILY_KEY, tavily); changed = true; }
-    if (exa) { cfg.exaKey = exa; localStorage.setItem(LS.EXA_KEY, exa); changed = true; }
-    if (firecrawl) { cfg.firecrawlKey = firecrawl; localStorage.setItem(LS.FIRECRAWL_KEY, firecrawl); changed = true; }
-    if (gateway && isValidBridgeUrl(gateway)) { cfg.gatewayUrl = gateway; localStorage.setItem(LS.GATEWAY_URL, gateway); changed = true; }
+    if (key) { cfg.geminiKey = key; lsSet(LS.GEMINI_KEY, key); changed = true; }
+    if (openrouter) { cfg.openrouterKey = openrouter; lsSet(LS.OPENROUTER_KEY, openrouter); changed = true; }
+    if (nim) { cfg.nimKey = nim; lsSet(LS.NIM_KEY, nim); changed = true; }
+    if (cfAccount) { cfg.cfAccount = cfAccount; lsSet(LS.CF_ACCOUNT, cfAccount); changed = true; }
+    if (cfToken) { cfg.cfToken = cfToken; lsSet(LS.CF_TOKEN, cfToken); changed = true; }
+    if (zai) { cfg.zaiKey = zai; lsSet(LS.ZAI_KEY, zai); changed = true; }
+    if (cohere) { cfg.cohereKey = cohere; lsSet(LS.COHERE_KEY, cohere); changed = true; }
+    if (tavily) { cfg.tavilyKey = tavily; lsSet(LS.TAVILY_KEY, tavily); changed = true; }
+    if (exa) { cfg.exaKey = exa; lsSet(LS.EXA_KEY, exa); changed = true; }
+    if (firecrawl) { cfg.firecrawlKey = firecrawl; lsSet(LS.FIRECRAWL_KEY, firecrawl); changed = true; }
+    if (gateway && isValidBridgeUrl(gateway)) { cfg.gatewayUrl = gateway; lsSet(LS.GATEWAY_URL, gateway); changed = true; }
     else if (rawGw) { this.lastError = `Invalid gateway URL (${rawGw.slice(0, 48)})`; }
-    if (gwtoken) { cfg.gatewayToken = gwtoken; localStorage.setItem(LS.GATEWAY_TOKEN, gwtoken); changed = true; }
+    if (gwtoken) { cfg.gatewayToken = gwtoken; lsSet(LS.GATEWAY_TOKEN, gwtoken); changed = true; }
     if (voice) {
       if (/^voice(key)?_/i.test(voice)) {
-        cfg.voiceId = voice; localStorage.setItem(LS.VOICE_ID, voice);
+        cfg.voiceId = voice; lsSet(LS.VOICE_ID, voice);
       } else {
         cfg.voicePreset = voice; cfg.voiceId = '';
-        localStorage.setItem(LS.VOICE_PRESET, voice); localStorage.removeItem(LS.VOICE_ID);
+        lsSet(LS.VOICE_PRESET, voice); lsRemove(LS.VOICE_ID);
       }
       changed = true;
     }
-    if (city) { cfg.city = city; localStorage.setItem(LS.CITY, city); changed = true; }
-    if (lat && !isNaN(parseFloat(lat))) { cfg.lat = parseFloat(lat); localStorage.setItem(LS.LAT, String(cfg.lat)); changed = true; }
-    if (lon && !isNaN(parseFloat(lon))) { cfg.lon = parseFloat(lon); localStorage.setItem(LS.LON, String(cfg.lon)); changed = true; }
-    if (fkport && !isNaN(parseInt(fkport, 10))) { cfg.fkPort = parseInt(fkport, 10); localStorage.setItem(LS.FK_PORT, String(cfg.fkPort)); changed = true; }
-    if (fkkey) { cfg.fkKey = fkkey; localStorage.setItem(LS.FK_KEY, fkkey); changed = true; }
-    if (brain === 'auto' || brain === 'ollama') { cfg.brainMode = brain; localStorage.setItem(LS.BRAIN_MODE, brain); changed = true; }
+    if (city) { cfg.city = city; lsSet(LS.CITY, city); changed = true; }
+    if (lat && !isNaN(parseFloat(lat))) { cfg.lat = parseFloat(lat); lsSet(LS.LAT, String(cfg.lat)); changed = true; }
+    if (lon && !isNaN(parseFloat(lon))) { cfg.lon = parseFloat(lon); lsSet(LS.LON, String(cfg.lon)); changed = true; }
+    if (fkport && !isNaN(parseInt(fkport, 10))) { cfg.fkPort = parseInt(fkport, 10); lsSet(LS.FK_PORT, String(cfg.fkPort)); changed = true; }
+    if (fkkey) { cfg.fkKey = fkkey; lsSet(LS.FK_KEY, fkkey); changed = true; }
+    if (brain === 'auto' || brain === 'ollama') { cfg.brainMode = brain; lsSet(LS.BRAIN_MODE, brain); changed = true; }
     if (['braun', 'flexoki-dark', 'leica', 'espresso', 'daylight-paper'].includes(theme)) {
-      cfg.themePack = theme; localStorage.setItem(LS.THEME_PACK, theme); changed = true;
+      cfg.themePack = theme; lsSet(LS.THEME_PACK, theme); changed = true;
     }
     return changed;
   },
@@ -416,10 +419,10 @@ const LocationEngine = (() => {
           cfg.lat = Number(j.lat.toFixed(2));
           cfg.lon = Number(j.lon.toFixed(2));
           if (j.city) cfg.city = String(j.city);
-          localStorage.setItem(LS.LAT, String(cfg.lat));
-          localStorage.setItem(LS.LON, String(cfg.lon));
-          if (j.city) localStorage.setItem(LS.CITY, cfg.city);
-          localStorage.setItem(LS.LOCATION_CACHE, JSON.stringify({ lat2: cfg.lat, lon2: cfg.lon, city: cfg.city, ts: Date.now() }));
+          lsSet(LS.LAT, String(cfg.lat));
+          lsSet(LS.LON, String(cfg.lon));
+          if (j.city) lsSet(LS.CITY, cfg.city);
+          lsSet(LS.LOCATION_CACHE, JSON.stringify({ lat2: cfg.lat, lon2: cfg.lon, city: cfg.city, ts: Date.now() }));
           return true;
         }
       }
@@ -1115,14 +1118,14 @@ const DeviceControlEngine = (() => {
   };
 
   function getMacroUrl() {
-    return (localStorage.getItem(LS.MACRO_WEBHOOK) || '').trim();
+    return lsGet(LS.MACRO_WEBHOOK).trim();
   }
 
   function setMacroUrl(url) {
     const clean = String(url || '').trim();
-    if (!clean) { localStorage.removeItem(LS.MACRO_WEBHOOK); return ''; }
+    if (!clean) { lsRemove(LS.MACRO_WEBHOOK); return ''; }
     if (!isValidBridgeUrl(clean)) return null;
-    localStorage.setItem(LS.MACRO_WEBHOOK, clean);
+    lsSet(LS.MACRO_WEBHOOK, clean);
     return clean;
   }
 
@@ -1243,7 +1246,7 @@ const CloudGateway = (() => {
     }
     ApolloStore.emit('gateway');
     if (!quiet) showToast(isGuest ? `Edge Gateway GUEST (${st.gateway.providers.length} secrets · memory isolated)` : `Edge Gateway online (${st.gateway.providers.length} secrets)`);
-    if (!isGuest && d?.home_city && !localStorage.getItem(LS.CITY) && typeof WeatherPollutionService !== 'undefined') {
+    if (!isGuest && d?.home_city && !lsGet(LS.CITY) && typeof WeatherPollutionService !== 'undefined') {
       WeatherPollutionService.setCityByName(d.home_city).catch(() => {});
     }
     if (st.gateway.calendarEnabled && typeof CalendarFeedService !== 'undefined') {
@@ -1440,13 +1443,13 @@ const CloudGateway = (() => {
               StudyStats.importData(d.studyStats);
             }
             if (d.vaultPrefs && typeof d.vaultPrefs === 'object') {
-              if (d.vaultPrefs.city && !localStorage.getItem(LS.CITY)) {
+              if (d.vaultPrefs.city && !lsGet(LS.CITY)) {
                 st.config.city = String(d.vaultPrefs.city);
-                localStorage.setItem(LS.CITY, st.config.city);
+                lsSet(LS.CITY, st.config.city);
               }
-              if (d.vaultPrefs.voicePreset && !localStorage.getItem(LS.VOICE_PRESET)) {
+              if (d.vaultPrefs.voicePreset && !lsGet(LS.VOICE_PRESET)) {
                 st.config.voicePreset = String(d.vaultPrefs.voicePreset);
-                localStorage.setItem(LS.VOICE_PRESET, st.config.voicePreset);
+                lsSet(LS.VOICE_PRESET, st.config.voicePreset);
               }
             }
           } finally {

@@ -431,29 +431,36 @@ const WeatherPollutionService = (() => {
     const w = st.weather;
     const a = st.air;
     const sky = resolveSkyType();
-    $('wx-svg-slot').innerHTML = iconSVG(sky);
+    const svgSlot = $('wx-svg-slot');
+    if (svgSlot) svgSlot.innerHTML = iconSVG(sky);
     const cityUpper = (st.config.city || 'AHMEDABAD').toUpperCase();
-    $('wx-city-tag').textContent = (w && cachedAt) ? `${cityUpper} · CACHED` : cityUpper;
+    const cityTag = $('wx-city-tag');
+    if (cityTag) cityTag.textContent = (w && cachedAt) ? `${cityUpper} · CACHED` : cityUpper;
 
+    const tempVal = $('wx-temp-val');
+    const condText = $('wx-cond-text');
+    const hlText = $('wx-hl-text');
     if (w) {
-      $('wx-temp-val').textContent = `${Math.round(w.temp)}°`;
-      $('wx-cond-text').textContent = w.condition || 'Clear';
+      if (tempVal) tempVal.textContent = `${Math.round(w.temp)}°`;
+      if (condText) condText.textContent = w.condition || 'Clear';
       const sunBit = w.isDay && w.radiation > 40 ? ` · ${Math.round(w.radiation)}W` : '';
-      $('wx-hl-text').textContent = `H ${Math.round(w.hi)}° · L ${Math.round(w.lo)}°${sunBit}`;
+      if (hlText) hlText.textContent = `H ${Math.round(w.hi)}° · L ${Math.round(w.lo)}°${sunBit}`;
     } else if (lastFetchFailed || (typeof ApolloConnectivity !== 'undefined' && ApolloConnectivity.isOffline())) {
-      $('wx-temp-val').textContent = '--°';
-      $('wx-cond-text').textContent = 'Weather offline';
-      $('wx-hl-text').textContent = 'Tap to retry';
+      if (tempVal) tempVal.textContent = '--°';
+      if (condText) condText.textContent = 'Weather offline';
+      if (hlText) hlText.textContent = 'Tap to retry';
     } else {
-      $('wx-temp-val').textContent = '--°';
-      $('wx-cond-text').textContent = 'Loading…';
-      $('wx-hl-text').textContent = 'H --° · L --°';
+      if (tempVal) tempVal.textContent = '--°';
+      if (condText) condText.textContent = 'Loading…';
+      if (hlText) hlText.textContent = 'H --° · L --°';
     }
+    const aqiDot = $('wx-aqi-dot');
+    const aqiLabel = $('wx-aqi-label');
     if (a && a.naqi) {
-      $('wx-aqi-dot').style.background = a.naqi.color;
-      $('wx-aqi-label').textContent = `AQI ${a.naqi.value} · ${a.naqi.category}`;
+      if (aqiDot) aqiDot.style.background = a.naqi.color;
+      if (aqiLabel) aqiLabel.textContent = `AQI ${a.naqi.value} · ${a.naqi.category}`;
     } else {
-      $('wx-aqi-label').textContent = 'AQI --';
+      if (aqiLabel) aqiLabel.textContent = 'AQI --';
     }
   }
 
@@ -566,9 +573,9 @@ const WeatherPollutionService = (() => {
         st.config.city = loc.name;
         st.config.lat = loc.latitude;
         st.config.lon = loc.longitude;
-        localStorage.setItem(LS.CITY, loc.name);
-        localStorage.setItem(LS.LAT, String(loc.latitude));
-        localStorage.setItem(LS.LON, String(loc.longitude));
+        lsSet(LS.CITY, loc.name);
+        lsSet(LS.LAT, String(loc.latitude));
+        lsSet(LS.LON, String(loc.longitude));
         await fetchAll();
         return loc.name;
       }
@@ -648,8 +655,10 @@ function syncMiniChip() {
       const tag = st.pomodoro.phase === 'focus' ? 'FOCUS' : 'BREAK';
       const totalSec = Math.max(1, Number(st.pomodoro.phase === 'focus' ? st.pomodoro.focusSec : st.pomodoro.breakSec) || 1500);
       const frac = Math.max(0, Math.min(1, st.pomodoro.remainSec / totalSec));
-      $('lw-pomo-kicker').textContent = `POMODORO · ${tag} ${st.pomodoro.cycle}/${st.pomodoro.totalCycles}`;
-      $('mini-pomo-val').textContent = formatMMSS(st.pomodoro.remainSec);
+      const pomoKicker = $('lw-pomo-kicker');
+      if (pomoKicker) pomoKicker.textContent = `POMODORO · ${tag} ${st.pomodoro.cycle}/${st.pomodoro.totalCycles}`;
+      const pomoVal = $('mini-pomo-val');
+      if (pomoVal) pomoVal.textContent = formatMMSS(st.pomodoro.remainSec);
       const ring = $('lw-pomo-ring');
       if (ring) ring.style.strokeDashoffset = (LW_CIRC * (1 - frac)).toFixed(2);
       const pct = $('lw-pomo-pct');
@@ -665,8 +674,10 @@ function syncMiniChip() {
     timerChip.classList.toggle('paused', Boolean(st.timer.paused));
     if (on) {
       const frac = st.timer.totalSec > 0 ? Math.max(0, Math.min(1, st.timer.remainSec / st.timer.totalSec)) : 1;
-      $('lw-timer-kicker').textContent = (st.timer.label || 'TIMER').toUpperCase();
-      $('mini-timer-val').textContent = formatMMSS(st.timer.remainSec);
+      const timerKicker = $('lw-timer-kicker');
+      if (timerKicker) timerKicker.textContent = (st.timer.label || 'TIMER').toUpperCase();
+      const timerVal = $('mini-timer-val');
+      if (timerVal) timerVal.textContent = formatMMSS(st.timer.remainSec);
       const ring = $('lw-timer-ring');
       if (ring) ring.style.strokeDashoffset = (LW_CIRC * (1 - frac)).toFixed(2);
       const pct = $('lw-timer-pct');
@@ -683,8 +694,10 @@ function syncMiniChip() {
     if (swOn) {
       const ms = StopwatchEngine.getElapsedMs();
       const frac = ((ms / 1000) % 60) / 60;
-      $('lw-sw-kicker').textContent = st.stopwatch.running ? 'STOPWATCH · LIVE' : 'STOPWATCH · PAUSED';
-      $('mini-sw-val').textContent = formatStopwatch(ms).slice(0, 7);
+      const swKicker = $('lw-sw-kicker');
+      if (swKicker) swKicker.textContent = st.stopwatch.running ? 'STOPWATCH · LIVE' : 'STOPWATCH · PAUSED';
+      const swVal = $('mini-sw-val');
+      if (swVal) swVal.textContent = formatStopwatch(ms).slice(0, 7);
       const ring = $('lw-sw-ring');
       if (ring) ring.style.strokeDashoffset = (LW_CIRC * (1 - frac)).toFixed(2);
       const btn = $('btn-lw-sw-toggle');
@@ -1643,7 +1656,7 @@ const OvernightMaintenanceEngine = (() => {
         if (typeof ApolloVaultDB !== 'undefined' && ApolloVaultDB.saveEncryptedSnapshot) {
           await ApolloVaultDB.saveEncryptedSnapshot(`rem_${dayKey}`, { snapPreview: snap.slice(0, 12000), remDiffLog: remRes.remDiffLog }).catch(() => false);
         }
-        localStorage.setItem(LS.OVERNIGHT_MAINT, JSON.stringify({
+        lsSet(LS.OVERNIGHT_MAINT, JSON.stringify({
           dayKey,
           ts: now.getTime(),
           bytes: snapLen,

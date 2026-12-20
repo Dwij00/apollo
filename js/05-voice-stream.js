@@ -229,7 +229,7 @@ const VoiceEngine = (() => {
   let speechMutedSince = 0;
   let speechStartFails = 0;
   let speechEverStarted = false;
-  let appVolume = Math.max(0, Math.min(1, (parseFloat(localStorage.getItem('apollo_volume')) || 100) / 100));
+  let appVolume = Math.max(0, Math.min(1, (parseFloat(lsGet('apollo_volume')) || 100) / 100));
   let preNightMediaVol = Math.max(60, Math.round(appVolume * 100));
   let manualNightVolumeOverride = false;
   const ALARM_TONES = {
@@ -276,7 +276,7 @@ const VoiceEngine = (() => {
       notes: [587.33, 739.99, 880.00, 1174.66, 1479.98, 880.00]
     }
   };
-  const savedTone = localStorage.getItem(LS.ALARM_TONE) || 'morning_flower';
+  const savedTone = lsGet(LS.ALARM_TONE) || 'morning_flower';
   let alarmToneId = ALARM_TONES[savedTone] ? savedTone : 'morning_flower';
   let cachedAlarmWavUrl = '';
 
@@ -1815,7 +1815,7 @@ const VoiceEngine = (() => {
         returnToIdle(false);
       });
     }
-    const anchor = document.getElementById('singularity-wrap') || document.getElementById('transcript-line')?.parentNode || document.body;
+    const anchor = document.getElementById('transcript-line')?.parentNode || document.body;
     anchor.appendChild(pill);
     return pill;
   }
@@ -2458,9 +2458,9 @@ const VoiceEngine = (() => {
 
   // Universal Mic Engine: Mutual exclusion between WebSpeech & MediaRecorder on Android!
   const isAndroidDevice = /android/i.test(navigator.userAgent);
-  const savedMicPref = localStorage.getItem('apollo_mic_mode') || 'auto';
+  const savedMicPref = lsGet('apollo_mic_mode') || 'auto';
   let useRecorderFallback = savedMicPref === 'recorder' ? true : (savedMicPref === 'webspeech' ? false : !SpeechRec);
-  let micSensitivity = localStorage.getItem('apollo_mic_sens') || 'high'; // 'normal' | 'high' | 'max'
+  let micSensitivity = lsGet('apollo_mic_sens') || 'high'; // 'normal' | 'high' | 'max'
   if (!['normal', 'high', 'max'].includes(micSensitivity)) micSensitivity = 'high';
   function getMicSensConfig() {
     if (micSensitivity === 'max') return { gain: 9.5, vadMin: 0.018, vadMult: 1.35, recMin: 0.015, recMult: 1.3 };
@@ -6433,6 +6433,20 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
           }, effSig);
           const win = watcher.finalize('gateway', `Edge Gateway (${gwProv})`, startedAt);
           if (win) return win;
+          // Stream ended empty/malformed: retry once non-streaming
+          const fallbackRes = await CloudGateway.ask({
+            prompt: (reqOpts && reqOpts.prompt) ? reqOpts.prompt : prompt,
+            system: (reqOpts && reqOpts.system) ? reqOpts.system : buildSys(),
+            lane: reqOpts?.system ? 'fast' : lane.key,
+            max_tokens: maxTok,
+            needs_live: reqOpts ? false : needsLive,
+            stream: false
+          }, isHard ? 26000 : 18000, effSig);
+          if (fallbackRes && fallbackRes.ok) {
+            const fj = await fallbackRes.json().catch(() => null);
+            const fout = fj?.text || fj?.speak ? (fj.text || JSON.stringify(fj)) : '';
+            if (fout) return recordWin('gateway', `Edge Gateway (${fj.provider || 'worker'})`, parseStructuredAI(fout), startedAt);
+          }
         } else {
           const j = await res.json().catch(() => null);
           const out = j?.text || j?.speak ? (j.text || JSON.stringify(j)) : '';
@@ -6444,6 +6458,9 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
       } else if (res.status === 401 || res.status === 403) {
         authFailed.add('Gateway');
         ProviderHealth.recordFailure('gateway', 'auth');
+      } else {
+        lastCloudErr = `Gateway HTTP ${res.status}`;
+        ProviderHealth.recordFailure('gateway', res.status >= 500 ? '5xx' : 'err', lastCloudErr);
       }
       return null;
     };

@@ -566,12 +566,12 @@ async function callOpenAICompat(url, apiKey, model, system, prompt, maxTokens, t
     max_tokens: maxTokens,
     temperature,
   };
-  if (jsonMode) body.response_format = { type: "json_object" };
+  if (jsonMode && /\bjson\b/i.test(`${system}\n${prompt}`)) body.response_format = { type: "json_object" };
   const res = await fetchWithTimeout(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify(body),
-  }, 6000);
+  }, 12000);
   if (!res.ok) return { ok: false, status: res.status };
   const j = await res.json();
   const text = j?.choices?.[0]?.message?.content;
@@ -660,13 +660,16 @@ async function handleAsk(payload, env) {
       let gemErr = "empty";
       for (const model of gemModels) {
         try {
+          const genCfg = { maxOutputTokens: maxTokens };
+          if (route !== "deep") genCfg.thinkingConfig = { thinkingBudget: 0 };
+          else if (model === "gemini-2.5-flash") genCfg.thinkingConfig = { thinkingBudget: 512 };
           const body = {
             systemInstruction: { parts: [{ text: system }] },
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { maxOutputTokens: maxTokens },
+            generationConfig: genCfg,
           };
           if (payload.needs_live && model !== "gemini-2.0-flash-lite") body.tools = [{ google_search: {} }];
-          else body.generationConfig.responseMimeType = "application/json";
+          else if (/\bjson\b/i.test(`${system}\n${prompt}`)) body.generationConfig.responseMimeType = "application/json";
           const gemEp = wantStream
             ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`
             : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -674,7 +677,7 @@ async function handleAsk(payload, env) {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
             body: JSON.stringify(body),
-          }, 6000);
+          }, 12000);
           if (res.status === 404) { gemErr = "404"; continue; }
           if (res.ok) {
             const ctype = (res.headers.get("content-type") || "").toLowerCase();
@@ -711,28 +714,32 @@ async function handleAsk(payload, env) {
         ? ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
         : ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"];
       let groqErr = "empty";
+      const groqJsonMode = /\bjson\b/i.test(`${system}\n${prompt}`);
       for (const model of groqTryModels) {
+        let skipJsonMode = !groqJsonMode;
         if (wantStream) {
           try {
+            const sBody = {
+              model,
+              stream: true,
+              messages: [
+                { role: "system", content: system },
+                { role: "user", content: prompt },
+              ],
+              max_tokens: maxTokens,
+              temperature: isHard ? 0.35 : 0.45,
+            };
+            if (!skipJsonMode) sBody.response_format = { type: "json_object" };
             const sRes = await fetchWithTimeout("https://api.groq.com/openai/v1/chat/completions", {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GROQ_API_KEY}` },
-              body: JSON.stringify({
-                model,
-                stream: true,
-                messages: [
-                  { role: "system", content: system },
-                  { role: "user", content: prompt },
-                ],
-                max_tokens: maxTokens,
-                temperature: isHard ? 0.35 : 0.45,
-                response_format: { type: "json_object" },
-              }),
-            }, 6000);
+              body: JSON.stringify(sBody),
+            }, 12000);
             if (sRes.ok && (sRes.headers.get("content-type") || "").toLowerCase().includes("text/event-stream") && sRes.body) {
               return sseResponse(sRes, `groq:${model}`);
             }
             if (!sRes.ok) groqErr = `${sRes.status}`;
+            if (sRes.status === 400) skipJsonMode = true;
             if (sRes.status === 429 || sRes.status >= 500) {
               markCooldown("groq", `HTTP ${sRes.status}`);
               break;
@@ -753,7 +760,7 @@ async function handleAsk(payload, env) {
             prompt,
             maxTokens,
             isHard ? 0.35 : 0.45,
-            true
+            !skipJsonMode
           );
           if (r.ok && isUsableReplyText(r.text)) return askJson(`groq:${model}`, r.text);
           groqErr = r.ok ? "empty" : `${r.status}`;
@@ -761,6 +768,7 @@ async function handleAsk(payload, env) {
             markCooldown("groq", `HTTP ${r.status}`);
             break;
           }
+          if (r.status === 401 || r.status === 403) break;
         } catch (err) {
           groqErr = err?.name === "AbortError" ? "timeout" : (err?.name || "error");
           markCooldown("groq", err?.name || "error");
@@ -835,7 +843,7 @@ async function handleAsk(payload, env) {
           ],
           max_tokens: maxTokens,
         });
-        const text = aiRes?.response || "";
+        const text = String(aiRes?.response || aiRes?.result?.response || aiRes?.choices?.[0]?.message?.content || "").trim();
         if (isUsableReplyText(text)) return askJson(`cf:${cfModel}`, text);
         providerErrors.push("cf: empty");
       } catch (err) {

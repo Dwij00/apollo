@@ -85,16 +85,16 @@ const CustomLayoutEngine = (() => {
     cfg = mergeDefaults(DEFAULT_CUSTOM_CONFIG, raw);
     if (!raw) {
       // Seed seamlessly from legacy per-key settings when upgrading
-      const stStyle = localStorage.getItem(LS.CLOCK_STYLE);
+      const stStyle = lsGet(LS.CLOCK_STYLE);
       if (stStyle) cfg.clock.style = stStyle;
-      if (localStorage.getItem(LS.CLOCK_FORMAT) === '24h') cfg.clock.format24 = true;
-      if (localStorage.getItem(LS.CLOCK_FLAPS) === 'off') cfg.clock.showFlaps = false;
-      const prec = localStorage.getItem('apollo_clock_precision');
+      if (lsGet(LS.CLOCK_FORMAT) === '24h') cfg.clock.format24 = true;
+      if (lsGet(LS.CLOCK_FLAPS) === 'off') cfg.clock.showFlaps = false;
+      const prec = lsGet('apollo_clock_precision');
       if (prec && prec !== 'hm') cfg.clock.showSeconds = true;
-      const dim = localStorage.getItem(LS.CLOCK_DIMMER);
+      const dim = lsGet(LS.CLOCK_DIMMER);
       if (dim === 'auto') cfg.clock.dimAuto = true;
       else if (dim && !isNaN(Number(dim))) cfg.clock.dimOpacity = Math.max(0.2, Math.min(1, Number(dim) / 100));
-      const ts = localStorage.getItem(LS.THINKING_STYLE);
+      const ts = lsGet(LS.THINKING_STYLE);
       if (ts === 'vustrip' || ts === 'escapement' || ts === 'scramble') {
         cfg.singularity.mode = ts === 'vustrip' ? 'vustrip' : (ts === 'escapement' ? 'escapement' : 'core');
       }
@@ -467,7 +467,7 @@ const ApolloStore = (() => {
     connectivity: { state: 'ONLINE_CLOUD', cloudOk: true, lanOk: false, lastProbeAt: 0 },
     sleep: {
       active: false,
-      tier: localStorage.getItem(LS.SLEEP_MODE_TIER) || 'deep',
+      tier: lsGet(LS.SLEEP_MODE_TIER) || 'deep',
       silentOutput: false,
       enteredAt: 0,
       workingSilently: false,
@@ -2886,7 +2886,7 @@ const SessionArchive = (() => {
 
 const LoopEngine = (() => {
   const PAT_STORE_KEY = 'apollo_pattern_counts_v1';
-  let autoLearn = localStorage.getItem(LS.AUTO_LEARN) !== '0';
+  let autoLearn = lsGet(LS.AUTO_LEARN) !== '0';
   let pendingSuggestions = [];
   let patternCounts = {};
   try {
@@ -3464,7 +3464,7 @@ const QuizEngine = (() => {
 })();
 
 const PrivacyEngine = (() => {
-  let enabled = localStorage.getItem(LS.PRIVACY_MODE) === '1';
+  let enabled = lsGet(LS.PRIVACY_MODE) === '1';
 
   function apply() {
     document.body.setAttribute('data-privacy', enabled ? 'true' : 'false');
@@ -4135,7 +4135,7 @@ const TimeThemeEngine = (() => {
     const st = ApolloStore.get();
     const prevNight = st.tod === 'night' || st.config.todOverride === 'night';
     st.config.todOverride = val;
-    localStorage.setItem(LS.TOD_OVERRIDE, val);
+    lsSet(LS.TOD_OVERRIDE, val);
     apply(true);
     const nowNight = st.tod === 'night' || val === 'night';
     if (typeof VoiceEngine !== 'undefined' && VoiceEngine.syncNightAudioLevel && prevNight !== nowNight) {
