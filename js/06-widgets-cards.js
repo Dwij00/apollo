@@ -1649,9 +1649,15 @@ const YouTubeStreamer = {
         });
         if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncAgentIndicator();
       } else {
-        NativeBridge.requestAudioFocus(true);
-        CardRenderer.show({ type: 'reminder', data: r });
-        VoiceEngine.speak(`Reminder, master: ${r.text}.`);
+        try {
+          NativeBridge.requestAudioFocus(true);
+          CardRenderer.show({ type: 'reminder', data: r });
+          VoiceEngine.speak(`Reminder, master: ${r.text}.`);
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[Apollo] checkReminders error:', err);
+          }
+        }
       }
     }
   }
@@ -1712,12 +1718,14 @@ function renderWhisperRail() {
   const remSlot = $('whisper-alarm-slot');
   const taskSlot = $('whisper-tasks-slot');
   const remLine = $('whisper-rem-text');
+  const alarmKicker = $('whisper-alarm-kicker');
+  const alarmText = $('whisper-alarm-text');
 
   if (nextAlarm) {
-    remSlot.classList.remove('hidden-slot');
+    if (remSlot) remSlot.classList.remove('hidden-slot');
     const cdStr = (showCountdown && nextAlarm.deltaMin) ? ` · ${formatDeltaCountdown(nextAlarm.deltaMin)}` : '';
-    $('whisper-alarm-kicker').textContent = `NEXT ALARM · ${nextAlarm.labelTime}${cdStr}`;
-    $('whisper-alarm-text').textContent = nextAlarm.label;
+    if (alarmKicker) alarmKicker.textContent = `NEXT ALARM · ${nextAlarm.labelTime}${cdStr}`;
+    if (alarmText) alarmText.textContent = nextAlarm.label;
     if (remLine) {
       if (nextRem) {
         remLine.textContent = `REMINDER · ${nextRem.time}: ${nextRem.text}`;
@@ -1727,17 +1735,17 @@ function renderWhisperRail() {
       }
     }
   } else if (nextRem) {
-    remSlot.classList.remove('hidden-slot');
-    $('whisper-alarm-kicker').textContent = `NEXT REMINDER · ${nextRem.time}`;
-    $('whisper-alarm-text').textContent = nextRem.text;
+    if (remSlot) remSlot.classList.remove('hidden-slot');
+    if (alarmKicker) alarmKicker.textContent = `NEXT REMINDER · ${nextRem.time}`;
+    if (alarmText) alarmText.textContent = nextRem.text;
     if (remLine) remLine.style.display = 'none';
   } else {
-    remSlot.classList.add('hidden-slot');
+    if (remSlot) remSlot.classList.add('hidden-slot');
     if (remLine) remLine.style.display = 'none';
   }
 
   if (focusItems.length > 0) {
-    taskSlot.classList.remove('hidden-slot');
+    if (taskSlot) taskSlot.classList.remove('hidden-slot');
     for (let idx = 1; idx <= 4; idx++) {
       const lineEl = $(`whisper-task-${idx}`);
       if (!lineEl) continue;
@@ -1750,13 +1758,13 @@ function renderWhisperRail() {
       }
     }
   } else {
-    taskSlot.classList.add('hidden-slot');
+    if (taskSlot) taskSlot.classList.add('hidden-slot');
   }
 
   const rail = $('whisper-rail');
-  const wasEmpty = rail.classList.contains('empty');
+  const wasEmpty = rail ? rail.classList.contains('empty') : true;
   const isEmpty = !nextAlarm && !nextRem && focusItems.length === 0;
-  rail.classList.toggle('empty', isEmpty);
+  if (rail) rail.classList.toggle('empty', isEmpty);
   if (wasEmpty !== isEmpty && FlipClockRenderer.fitStandbyClock) {
     FlipClockRenderer.fitStandbyClock();
   }
@@ -1881,6 +1889,7 @@ const CardRenderer = (() => {
 
   function render(card) {
     const mount = $('card-mount');
+    if (!mount) return;
     if (!card) {
       clearTimeout(autoDismissTimer);
       autoDismissTimer = null;

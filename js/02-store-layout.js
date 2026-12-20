@@ -132,6 +132,7 @@ const CustomLayoutEngine = (() => {
     b.setAttribute(key, val);
   }
   function setClass(b, cls, flag) {
+    if (!b || !b.classList) return;
     const bool = Boolean(flag);
     if (cachedClasses[cls] === bool) return;
     cachedClasses[cls] = bool;
@@ -722,7 +723,7 @@ const UIMotion = (() => {
     const isCanvasMode = sMode === 'core' || sMode === 'halo';
     const isVu = sMode === 'vustrip';
     const idleAmbient = isIdle && sCfg.idleMode === 'ambient' && isCanvasMode;
-    document.body.classList.toggle('has-active-card', hasCard);
+    if (document.body) document.body.classList.toggle('has-active-card', hasCard);
     ambientOpacity.setTarget(isIdle ? 1 : ((isMusic || isSleep || isYT) ? 0 : (hasCard ? 0.08 : 0.14)));
     ambientScale.setTarget(isIdle ? 1 : 0.92);
     singOpacity.setTarget((isSleep || isYT || !isCanvasMode) ? 0 : (isIdle ? (idleAmbient ? 0.42 : 0) : (isMusic ? 0.52 : 1)));
@@ -741,9 +742,12 @@ const UIMotion = (() => {
       }
     }
     if (!isSleep && typeof syncScreenDimmer === 'function') syncScreenDimmer();
-    $('music-layer').classList.toggle('active', isMusic);
-    $('sleep-curtain').classList.toggle('active', isSleep);
-    $('youtube-layer').classList.toggle('active', isYT);
+    const musicLayerEl = $('music-layer');
+    if (musicLayerEl) musicLayerEl.classList.toggle('active', isMusic);
+    const sleepCurtainEl = $('sleep-curtain');
+    if (sleepCurtainEl) sleepCurtainEl.classList.toggle('active', isSleep);
+    const youtubeLayerEl = $('youtube-layer');
+    if (youtubeLayerEl) youtubeLayerEl.classList.toggle('active', isYT);
     WeatherPollutionService.setPaused(st.mode === 'BLACKOUT_SLEEP' || isYT);
 
     if (isSleep || isYT || !isCanvasMode) SingularityRenderer.stop();
