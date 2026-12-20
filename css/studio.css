@@ -1104,3 +1104,187 @@ script, style, template, head, meta, link, title {
   display: none !important;
   visibility: hidden !important;
 }
+
+/* =========================================================================
+   8. ALARM RING OVERLAY & UNIFIED ALARMS/REMINDERS PANEL (CHROME 80-83 SAFE)
+   ========================================================================= */
+#whisper-alarm-slot {
+  cursor: pointer;
+  border-radius: 12px;
+  padding: 6px 10px;
+  margin: -6px -10px;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+#whisper-alarm-slot:active {
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
+#alarm-ring-overlay {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 9500;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--bg-primary, #0b0d12);
+  color: var(--ink-primary);
+}
+#alarm-ring-overlay.active {
+  display: flex;
+}
+.alarm-ring-inner {
+  width: 100%;
+  max-width: 540px;
+  background: var(--surface-card);
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  border-radius: 24px;
+  padding: 28px 24px;
+  box-sizing: border-box;
+  text-align: center;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+.alarm-ring-kicker {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.alarm-ring-kicker > * + * { margin-left: 8px; }
+.alarm-ring-kicker .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent);
+}
+.alarm-ring-time {
+  margin-top: 12px;
+  font-size: 72px;
+  line-height: 1.02;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+.alarm-ring-label {
+  margin-top: 8px;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.alarm-ring-meta {
+  margin-top: 8px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+.alarm-ring-snooze-row {
+  display: flex;
+  align-items: stretch;
+  margin-top: 22px;
+}
+.alarm-ring-snooze-row > * + * { margin-left: 12px; }
+.alarm-ring-snooze-row .alarm-snooze-hero {
+  flex: 1 1 0;
+  min-height: 62px;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+}
+.alarm-ring-snooze-row .alarm-snooze-hero.alt {
+  background: var(--surface-elevated);
+  color: var(--ink-primary);
+  border: 1px solid var(--hairline-strong);
+}
+#alarm-ring-overlay .alarm-hold-btn {
+  margin-top: 14px;
+  width: 100%;
+  min-height: 56px;
+}
+
+/* Unified Alarms & Reminders Panel */
+.alarm-panel-tabs {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.alarm-panel-tabs > * + * { margin-left: 8px; }
+.alarm-stepper-bar {
+  background: var(--surface-elevated);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.alarm-stepper-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.alarm-stepper-group {
+  display: inline-flex;
+  align-items: center;
+  margin: 4px 8px 4px 0;
+}
+.alarm-stepper-group > * + * { margin-left: 6px; }
+.alarm-stepper-btn {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.alarm-stepper-btn:active { transform: scale(0.95); }
+.alarm-stepper-val {
+  min-width: 36px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+.alarm-day-chip.mini {
+  min-width: 32px;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+.alarm-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  margin: 12px 0 6px;
+}
+.rem-badge-urgent, .rem-badge-overdue {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.rem-badge-urgent {
+  background: rgba(var(--accent-rgb), 0.16);
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  color: var(--accent);
+}
+.rem-badge-overdue {
+  background: rgba(194, 67, 56, 0.16);
+  border: 1px solid rgba(194, 67, 56, 0.45);
+  color: #C24338;
+}
+.rem-card-actions {
+  display: flex;
+  align-items: center;
+  margin-top: 14px;
+}
+.rem-card-actions > * + * { margin-left: 10px; }

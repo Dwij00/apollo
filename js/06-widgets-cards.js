@@ -865,8 +865,155 @@ const StopwatchEngine = (() => {
 })();
 
 const AlarmEngine = (() => {
-  let chimeLoop = null;
+  let autoSnoozeTimer = null;
   let ringStartedAt = 0;
+  let normalizedOnce = false;
+  let ringHoldBound = false;
+
+  const RingAudio = (() => {
+    let actx = null;
+    let rampGain = null;
+    let phraseTimer = null;
+    let fallbackTimer = null;
+    let activeNodes = [];
+
+    function getCtx() {
+      if (actx) return actx;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) actx = new Ctx();
+      } catch (_) {
+        actx = null;
+      }
+      return actx;
+    }
+
+    function unlock() {
+      const ctx = getCtx();
+      if (!ctx) return false;
+      try {
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          const p = ctx.resume();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function playNote(ctx, dest, freq, startTime, dur, type = 'sine', vol = 0.22) {
+      try {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, startTime);
+        g.gain.setValueAtTime(0.0001, startTime);
+        g.gain.linearRampToValueAtTime(vol, startTime + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(startTime);
+        osc.stop(startTime + dur + 0.03);
+        activeNodes.push(osc, g);
+        if (activeNodes.length > 64) activeNodes = activeNodes.slice(-32);
+      } catch (_) {}
+    }
+
+    function stopWakeRing() {
+      if (phraseTimer) { clearInterval(phraseTimer); phraseTimer = null; }
+      if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
+      for (let i = 0; i < activeNodes.length; i++) {
+        const n = activeNodes[i];
+        try { if (typeof n.stop === 'function') n.stop(); } catch (_) {}
+        try { if (typeof n.disconnect === 'function') n.disconnect(); } catch (_) {}
+      }
+      activeNodes = [];
+      if (rampGain) {
+        try { rampGain.disconnect(); } catch (_) {}
+        rampGain = null;
+      }
+    }
+
+    function startWakeRing() {
+      stopWakeRing();
+      const ctx = getCtx();
+      const unlocked = unlock();
+      if (!ctx || !unlocked) {
+        if (typeof VoiceEngine !== 'undefined' && VoiceEngine.playAlarmPattern) {
+          VoiceEngine.playAlarmPattern(0.25);
+          fallbackTimer = setInterval(() => {
+            if (!ApolloStore.get().ringingAlarm) { stopWakeRing(); return; }
+            VoiceEngine.playAlarmPattern(computeRamp());
+          }, 2286);
+        }
+        return;
+      }
+      try {
+        rampGain = ctx.createGain();
+        const nowT = ctx.currentTime;
+        rampGain.gain.setValueAtTime(0.05, nowT);
+        rampGain.gain.linearRampToValueAtTime(1.0, nowT + 45);
+        rampGain.connect(ctx.destination);
+
+        // ~105 BPM (1 beat = 0.5714s, 8th note = 0.2857s)
+        const stepSec = 60 / 105 / 2;
+        const melody = [523.25, 659.25, 783.99, 987.77, 880.0, 783.99, 659.25, 587.33];
+        const schedulePhrase = () => {
+          if (!ApolloStore.get().ringingAlarm || !rampGain) { stopWakeRing(); return; }
+          if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+            try { ctx.resume().catch(() => {}); } catch (_) {}
+          }
+          const baseT = ctx.currentTime + 0.03;
+          for (let i = 0; i < melody.length; i++) {
+            const t = baseT + i * stepSec;
+            playNote(ctx, rampGain, melody[i], t, stepSec * 0.92, 'triangle', 0.22);
+            playNote(ctx, rampGain, melody[i] * 2, t, stepSec * 0.65, 'sine', 0.07);
+          }
+        };
+        schedulePhrase();
+        phraseTimer = setInterval(schedulePhrase, Math.round(stepSec * melody.length * 1000));
+      } catch (_) {
+        if (typeof VoiceEngine !== 'undefined' && VoiceEngine.playAlarmPattern) {
+          VoiceEngine.playAlarmPattern(0.35);
+        }
+      }
+    }
+
+    function playGentleChime() {
+      const ctx = getCtx();
+      const unlocked = unlock();
+      if (!ctx || !unlocked) {
+        if (typeof VoiceEngine !== 'undefined' && VoiceEngine.playHarmonicChime) {
+          try { VoiceEngine.playHarmonicChime(); } catch (_) {}
+        }
+        return;
+      }
+      try {
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.18, ctx.currentTime);
+        master.connect(ctx.destination);
+        const notes = [523.25, 659.25, 783.99];
+        const baseT = ctx.currentTime + 0.02;
+        for (let i = 0; i < notes.length; i++) {
+          playNote(ctx, master, notes[i], baseT + i * 0.16, 0.48, 'sine', 0.30);
+        }
+      } catch (_) {
+        if (typeof VoiceEngine !== 'undefined' && VoiceEngine.playHarmonicChime) {
+          try { VoiceEngine.playHarmonicChime(); } catch (_) {}
+        }
+      }
+    }
+
+    return { unlock, startWakeRing, stopWakeRing, playGentleChime };
+  })();
+
+  function toDateKey(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
 
   function parseAlarmTime(raw) {
     const m = String(raw || '').trim().match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
@@ -883,49 +1030,190 @@ const AlarmEngine = (() => {
     return { hhmm, labelTime };
   }
 
-  function add(rawTime, label = 'Alarm', oneShot = false, days = null) {
+  function deriveRepeat(al) {
+    if (!al) return 'once';
+    if (al.repeat === 'once' || al.repeat === 'daily' || al.repeat === 'weekdays' || al.repeat === 'weekends' || al.repeat === 'custom') {
+      return al.repeat;
+    }
+    if (al.oneShot === true) return 'once';
+    if (Array.isArray(al.days)) {
+      if (al.days.length === 0 || al.days.length === 7) return 'daily';
+      const sorted = Array.from(new Set(al.days)).sort((a, b) => a - b).join(',');
+      if (sorted === '1,2,3,4,5') return 'weekdays';
+      if (sorted === '0,6') return 'weekends';
+      return 'custom';
+    }
+    if (al.oneShot === false) return 'daily';
+    return 'once';
+  }
+
+  function cleanupStaleReminders(now = new Date()) {
+    const st = ApolloStore.get();
+    if (!Array.isArray(st.reminders)) { st.reminders = []; return false; }
+    const todayKey = toDateKey(now);
+    const before = st.reminders.length;
+    st.reminders = st.reminders.filter((r) => {
+      if (!r) return false;
+      const isDoneOrOverdue = r.status === 'done' || r.status === 'overdue' || r.fired === true;
+      if (isDoneOrOverdue && r.dateKey && r.dateKey < todayKey) return false;
+      return true;
+    });
+    if (st.reminders.length !== before) {
+      ApolloStore.saveReminders();
+      return true;
+    }
+    return false;
+  }
+
+  function normalizeState() {
+    const st = ApolloStore.get();
+    let alarmsDirty = false;
+    let remsDirty = false;
+
+    if (!Array.isArray(st.alarms)) { st.alarms = []; alarmsDirty = true; }
+    for (let i = 0; i < st.alarms.length; i++) {
+      const al = st.alarms[i];
+      if (!al || typeof al !== 'object') continue;
+      if (!al.hhmm && al.labelTime) {
+        const p = parseAlarmTime(al.labelTime);
+        if (p) { al.hhmm = p.hhmm; al.labelTime = p.labelTime; alarmsDirty = true; }
+      }
+      if (!al.labelTime && al.hhmm) {
+        const p = parseAlarmTime(al.hhmm);
+        if (p) { al.labelTime = p.labelTime; alarmsDirty = true; }
+      }
+      if (!al.label) { al.label = 'Alarm'; alarmsDirty = true; }
+      if (typeof al.enabled !== 'boolean') { al.enabled = true; alarmsDirty = true; }
+      const rep = deriveRepeat(al);
+      if (al.repeat !== rep) { al.repeat = rep; alarmsDirty = true; }
+      const shouldOneShot = rep === 'once';
+      if (al.oneShot !== shouldOneShot) { al.oneShot = shouldOneShot; alarmsDirty = true; }
+      if (al.lastFiredDate === undefined) {
+        al.lastFiredDate = null;
+        alarmsDirty = true;
+      }
+      if (Array.isArray(al.days)) {
+        const cleanDays = al.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+        if (cleanDays.length !== al.days.length) { al.days = cleanDays; alarmsDirty = true; }
+      } else if (al.days !== null) {
+        al.days = null;
+        alarmsDirty = true;
+      }
+    }
+
+    if (!Array.isArray(st.reminders)) { st.reminders = []; remsDirty = true; }
+    const todayKey = toDateKey(new Date());
+    for (let i = 0; i < st.reminders.length; i++) {
+      const r = st.reminders[i];
+      if (!r || typeof r !== 'object') continue;
+      if (r.priority !== 'normal' && r.priority !== 'urgent') {
+        r.priority = 'normal';
+        remsDirty = true;
+      }
+      if (r.status !== 'pending' && r.status !== 'overdue' && r.status !== 'done') {
+        r.status = r.fired ? 'done' : 'pending';
+        remsDirty = true;
+      }
+      const syncFired = r.status === 'done';
+      if (r.fired !== syncFired) {
+        r.fired = syncFired;
+        remsDirty = true;
+      }
+      if (r.notifiedAt === undefined) {
+        r.notifiedAt = null;
+        remsDirty = true;
+      }
+      if (!r.dateKey) {
+        r.dateKey = r.dueAt ? toDateKey(new Date(r.dueAt)) : todayKey;
+        remsDirty = true;
+      }
+    }
+
+    if (alarmsDirty) ApolloStore.saveAlarms();
+    if (remsDirty) ApolloStore.saveReminders();
+    cleanupStaleReminders(new Date());
+    normalizedOnce = true;
+  }
+
+  function onDayRollover(now = new Date()) {
+    normalizeState();
+    cleanupStaleReminders(now);
+  }
+
+  function add(rawTime, label = 'Alarm', oneShot = false, days = null, repeat = null) {
     const parsed = parseAlarmTime(rawTime);
     if (!parsed) return null;
+    const rep = repeat || (oneShot ? 'once' : (Array.isArray(days) ? deriveRepeat({ oneShot: false, days }) : 'daily'));
+    const cleanDays = rep === 'weekdays' ? [1, 2, 3, 4, 5]
+      : rep === 'weekends' ? [0, 6]
+      : rep === 'custom' && Array.isArray(days) ? Array.from(new Set(days)).sort((a, b) => a - b)
+      : null;
     const item = {
       id: Date.now() + Math.floor(Math.random() * 1000),
       hhmm: parsed.hhmm,
       labelTime: parsed.labelTime,
       label: label || 'Alarm',
       enabled: true,
-      oneShot: Boolean(oneShot),
-      days: Array.isArray(days) ? days.slice(0, 7) : null,
+      repeat: rep,
+      oneShot: rep === 'once',
+      days: cleanDays,
       createdAt: Date.now(),
-      lastFiredDay: ''
+      lastFiredDate: null
     };
     const st = ApolloStore.get();
     st.alarms.push(item);
-    st.alarms.sort((a, b) => a.hhmm.localeCompare(b.hhmm));
+    st.alarms.sort((a, b) => String(a.hhmm || '').localeCompare(String(b.hhmm || '')));
     ApolloStore.saveAlarms();
     NativeBridge.scheduleExactAlarm(item);
     if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncAll();
+    if (typeof renderWhisperRail === 'function') renderWhisperRail();
     return item;
   }
 
-  function setDays(id, days, oneShot = false) {
+  function setDays(id, days, oneShot = false, repeat = null) {
     const st = ApolloStore.get();
     const al = st.alarms.find((x) => x.id === id);
     if (!al) return;
-    al.days = Array.isArray(days) ? days.slice(0, 7) : null;
+    al.days = Array.isArray(days) ? Array.from(new Set(days)).sort((a, b) => a - b) : null;
     al.oneShot = Boolean(oneShot);
+    al.repeat = repeat || deriveRepeat({ oneShot: al.oneShot, days: al.days });
+    if (al.repeat === 'once') al.oneShot = true;
     ApolloStore.saveAlarms();
     if (al.enabled) NativeBridge.scheduleExactAlarm(al);
     if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncAll();
+    if (typeof renderWhisperRail === 'function') renderWhisperRail();
+  }
+
+  function toggleDay(id, dow) {
+    const st = ApolloStore.get();
+    const al = st.alarms.find((x) => x.id === id);
+    if (!al) return;
+    let cur = [];
+    if (al.repeat === 'daily') cur = [0, 1, 2, 3, 4, 5, 6];
+    else if (al.repeat === 'weekdays') cur = [1, 2, 3, 4, 5];
+    else if (al.repeat === 'weekends') cur = [0, 6];
+    else if (Array.isArray(al.days)) cur = al.days.slice();
+    const idx = cur.indexOf(dow);
+    if (idx >= 0) cur.splice(idx, 1);
+    else cur.push(dow);
+    cur.sort((a, b) => a - b);
+    if (cur.length === 0) setDays(id, null, true, 'once');
+    else if (cur.length === 7) setDays(id, null, false, 'daily');
+    else if (cur.join(',') === '1,2,3,4,5') setDays(id, cur, false, 'weekdays');
+    else if (cur.join(',') === '0,6') setDays(id, cur, false, 'weekends');
+    else setDays(id, cur, false, 'custom');
   }
 
   function formatDaysLabel(al) {
     if (!al) return '';
-    if (al.oneShot) return 'Once';
-    if (!Array.isArray(al.days) || al.days.length === 0 || al.days.length === 7) return 'Every Day';
-    const sorted = [...new Set(al.days)].sort((a, b) => a - b).join(',');
-    if (sorted === '1,2,3,4,5') return 'Weekdays';
-    if (sorted === '0,6') return 'Weekends';
+    const rep = deriveRepeat(al);
+    if (rep === 'once') return 'Once';
+    if (rep === 'daily') return 'Daily';
+    if (rep === 'weekdays') return 'Weekdays';
+    if (rep === 'weekends') return 'Weekends';
     const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    return [...new Set(al.days)].sort((a, b) => a - b).map((d) => names[d] || '').join(' ');
+    const days = Array.isArray(al.days) ? Array.from(new Set(al.days)).sort((a, b) => a - b) : [];
+    return days.length ? days.map((d) => names[d] || '').join(' ') : 'Once';
   }
 
   function toggle(id) {
@@ -933,10 +1221,12 @@ const AlarmEngine = (() => {
     const al = st.alarms.find((x) => x.id === id);
     if (al) {
       al.enabled = !al.enabled;
+      if (al.enabled) al.lastFiredDate = null;
       ApolloStore.saveAlarms();
       if (al.enabled) NativeBridge.scheduleExactAlarm(al);
       else NativeBridge.cancelExactAlarm(al.id);
       if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncAll();
+      if (typeof renderWhisperRail === 'function') renderWhisperRail();
     }
   }
 
@@ -946,6 +1236,7 @@ const AlarmEngine = (() => {
     ApolloStore.saveAlarms();
     NativeBridge.cancelExactAlarm(id);
     if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncAll();
+    if (typeof renderWhisperRail === 'function') renderWhisperRail();
   }
 
   function removeByQuery(q) {
@@ -960,11 +1251,86 @@ const AlarmEngine = (() => {
 
   function computeRamp() {
     const elapsed = Math.max(0, Date.now() - ringStartedAt);
-    return Math.min(1, 0.20 + 0.80 * (elapsed / 35000));
+    return Math.min(1, 0.05 + 0.95 * (elapsed / 45000));
   }
 
-  function trigger(alarm) {
+  function bindRingOverlayControls() {
+    if (ringHoldBound) return;
+    const s5 = $('btn-ring-snooze-5');
+    const s9 = $('btn-ring-snooze-9');
+    const dismissBtn = $('btn-ring-dismiss');
+    const fillEl = $('ring-dismiss-fill');
+    const lblEl = $('ring-dismiss-label');
+    if (s5) s5.onclick = () => snooze(5);
+    if (s9) s9.onclick = () => snooze(9);
+    if (dismissBtn) {
+      ringHoldBound = true;
+      let holdRaf = null;
+      let holdStart = 0;
+      const cancelHold = () => {
+        if (holdRaf) cancelAnimationFrame(holdRaf);
+        holdRaf = null;
+        holdStart = 0;
+        if (fillEl) fillEl.style.width = '0%';
+        if (lblEl) lblEl.textContent = 'HOLD 2S TO DISMISS';
+      };
+      dismissBtn.addEventListener('contextmenu', (ev) => ev.preventDefault());
+      dismissBtn.addEventListener('pointerdown', (ev) => {
+        ev.stopPropagation();
+        cancelHold();
+        holdStart = Date.now();
+        if (lblEl) lblEl.textContent = 'KEEP HOLDING TO DISMISS…';
+        const step = () => {
+          if (!holdStart) return;
+          const pct = Math.min(100, ((Date.now() - holdStart) / 2000) * 100);
+          if (fillEl) fillEl.style.width = pct.toFixed(1) + '%';
+          if (pct >= 100) {
+            cancelHold();
+            dismiss();
+            return;
+          }
+          holdRaf = requestAnimationFrame(step);
+        };
+        holdRaf = requestAnimationFrame(step);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+        dismissBtn.addEventListener(ev, cancelHold);
+      });
+    }
+  }
+
+  function showRingOverlay(alarm, isUrgentReminder = false) {
+    bindRingOverlayControls();
+    const ov = $('alarm-ring-overlay');
+    const kickerEl = $('alarm-ring-kicker');
+    const timeEl = $('alarm-ring-time');
+    const labelEl = $('alarm-ring-label');
+    const metaEl = $('alarm-ring-meta');
+    const fillEl = $('ring-dismiss-fill');
+    const lblEl = $('ring-dismiss-label');
+    if (kickerEl) kickerEl.textContent = isUrgentReminder ? 'URGENT REMINDER' : 'ALARM RINGING';
+    if (timeEl) timeEl.textContent = alarm.labelTime || 'NOW';
+    if (labelEl) labelEl.textContent = alarm.label || 'Alarm';
+    if (metaEl) metaEl.textContent = 'RAMPING VOLUME · AUTO-SNOOZE IN 5M';
+    if (fillEl) fillEl.style.width = '0%';
+    if (lblEl) lblEl.textContent = 'HOLD 2S TO DISMISS';
+    if (ov) {
+      ov.classList.add('active');
+      ov.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  function hideRingOverlay() {
+    const ov = $('alarm-ring-overlay');
+    if (ov) {
+      ov.classList.remove('active');
+      ov.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function trigger(alarm, opts = {}) {
     const st = ApolloStore.get();
+    const isUrgentReminder = Boolean(opts.isUrgentReminder);
     ringStartedAt = Date.now();
     if (st.mode === 'BEDSIDE_SLEEP' || st.mode === 'DEEP_SLEEP' || st.mode === 'BLACKOUT_SLEEP') {
       VoiceEngine.wakeFromDeepSleep(true);
@@ -985,50 +1351,93 @@ const AlarmEngine = (() => {
     NativeBridge.requestAudioFocus(true);
     st.ringingAlarm = alarm;
     ApolloStore.setMode('ALERT');
-    CardRenderer.show({ type: 'alarm_ringing', data: alarm });
 
-    VoiceEngine.playAlarmPattern(computeRamp());
-    clearInterval(chimeLoop);
-    chimeLoop = setInterval(() => {
-      if (!ApolloStore.get().ringingAlarm) { clearInterval(chimeLoop); return; }
-      VoiceEngine.playAlarmPattern(computeRamp());
-    }, 2400);
+    showRingOverlay(alarm, isUrgentReminder);
+    RingAudio.startWakeRing();
+
+    clearTimeout(autoSnoozeTimer);
+    autoSnoozeTimer = setTimeout(() => {
+      if (ApolloStore.get().ringingAlarm) {
+        snooze(9);
+        showToast('Alarm auto-snoozed for 9 minutes');
+      }
+    }, 5 * 60000);
+
     setTimeout(() => {
       if (ApolloStore.get().ringingAlarm) {
-        VoiceEngine.speak(`Alarm, master: ${alarm.label}.`, { keepMode: true, enterFollowUp: false, isAlarm: true });
+        const prefix = isUrgentReminder ? 'Urgent reminder, master:' : 'Alarm, master:';
+        VoiceEngine.speak(`${prefix} ${alarm.label}.`, { keepMode: true, enterFollowUp: false, isAlarm: true });
       }
     }, 900);
   }
 
+  function triggerUrgentReminder(rem) {
+    if (!rem) return;
+    trigger({
+      id: rem.id,
+      hhmm: rem.hhmm || '',
+      labelTime: rem.time || 'NOW',
+      label: rem.text || 'Urgent Reminder',
+      oneShot: true,
+      _remId: rem.id
+    }, { isUrgentReminder: true });
+  }
+
   function testRing() {
-    trigger({ id: Date.now(), hhmm: '07:00', labelTime: 'TEST ALARM', label: 'Wake Ramp Verification', oneShot: true });
+    trigger({ id: Date.now(), hhmm: '07:00', labelTime: 'TEST ALARM', label: 'Wake Ramp Verification', oneShot: true, repeat: 'once' });
   }
 
   function stopRinging() {
-    const al = ApolloStore.get().ringingAlarm;
-    clearInterval(chimeLoop);
-    chimeLoop = null;
+    RingAudio.stopWakeRing();
+    clearTimeout(autoSnoozeTimer);
+    autoSnoozeTimer = null;
     ringStartedAt = 0;
+    hideRingOverlay();
     ApolloStore.get().ringingAlarm = null;
-    if (al && al.oneShot && (ApolloStore.get().alarms || []).some((x) => x.id === al.id)) remove(al.id);
   }
 
   function snooze(mins = 5) {
-    const al = ApolloStore.get().ringingAlarm;
+    const st = ApolloStore.get();
+    const al = st.ringingAlarm;
     stopRinging();
-    if (al) {
+    if (al && al._remId) {
+      const rem = (st.reminders || []).find((x) => x.id === al._remId);
+      if (rem) {
+        const due = new Date(Date.now() + mins * 60000);
+        rem.dueAt = due.getTime();
+        rem.time = `${(due.getHours() % 12) || 12}:${String(due.getMinutes()).padStart(2, '0')} ${due.getHours() >= 12 ? 'PM' : 'AM'}`;
+        rem.dateKey = toDateKey(due);
+        rem.status = 'pending';
+        rem.fired = false;
+        rem.notifiedAt = null;
+        ApolloStore.saveReminders();
+        if (typeof renderWhisperRail === 'function') renderWhisperRail();
+      }
+    } else if (al) {
       const due = new Date(Date.now() + mins * 60000);
       const hhmm = `${String(due.getHours()).padStart(2, '0')}:${String(due.getMinutes()).padStart(2, '0')}`;
       const baseLabel = String(al.label || 'Alarm').replace(/\s*\(Snoozed\)$/i, '');
-      add(hhmm, `${baseLabel} (Snoozed)`, true);
+      add(hhmm, `${baseLabel} (Snoozed)`, true, null, 'once');
     }
     VoiceEngine.returnToIdle();
-    showToast(`Alarm snoozed for ${mins} minutes`);
+    showToast(`Snoozed for ${mins} minutes`);
   }
 
   function dismiss() {
-    stopRinging();
     const st = ApolloStore.get();
+    const al = st.ringingAlarm;
+    stopRinging();
+    if (al && al._remId) {
+      const rem = (st.reminders || []).find((x) => x.id === al._remId);
+      if (rem) {
+        rem.status = 'done';
+        rem.fired = true;
+        ApolloStore.saveReminders();
+        if (typeof renderWhisperRail === 'function') renderWhisperRail();
+      }
+    } else if (al && /\(Snoozed\)$/i.test(String(al.label || ''))) {
+      remove(al.id);
+    }
     if (st.morningInbox && st.morningInbox.length > 0) {
       const cnt = st.morningInbox.length;
       ApolloStore.setMode('SPEAKING');
@@ -1037,23 +1446,33 @@ const AlarmEngine = (() => {
       return;
     }
     VoiceEngine.returnToIdle();
-    showToast('Alarm dismissed');
+    showToast('Dismissed');
+  }
+
+  function doesAlarmMatchDow(al, dow) {
+    const rep = deriveRepeat(al);
+    if (rep === 'once' || rep === 'daily') return true;
+    if (rep === 'weekdays') return dow >= 1 && dow <= 5;
+    if (rep === 'weekends') return dow === 0 || dow === 6;
+    if (Array.isArray(al.days) && al.days.length) return al.days.includes(dow);
+    return true;
   }
 
   function getMinutesUntilNext(now = new Date()) {
+    if (!normalizedOnce) normalizeState();
     const st = ApolloStore.get();
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const nowSec = now.getSeconds();
     const dow = now.getDay();
-    const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+    const todayKey = toDateKey(now);
     let best = Infinity;
     for (const al of (st.alarms || [])) {
       if (!al.enabled || typeof al.hhmm !== 'string' || !al.hhmm.includes(':')) continue;
-      if (al.lastFiredDay === dayKey) continue;
-      if (Array.isArray(al.days) && al.days.length && !al.days.includes(dow)) continue;
+      if (al.lastFiredDate === todayKey) continue;
+      if (!doesAlarmMatchDow(al, dow)) continue;
       const p = al.hhmm.split(':');
       const alMin = (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
-      let delta = (alMin - nowMin) - (nowSec / 60);
+      const delta = (alMin - nowMin) - (nowSec / 60);
       if (delta < 0) continue;
       if (delta < best) best = delta;
     }
@@ -1061,44 +1480,62 @@ const AlarmEngine = (() => {
   }
 
   function check(now) {
+    if (!normalizedOnce) normalizeState();
     const st = ApolloStore.get();
     if (st.ringingAlarm) return;
-    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const nowMs = now.getTime();
     const dow = now.getDay();
-    const prevDow = (dow + 6) % 7;
-    const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+    const todayKey = toDateKey(now);
 
     // T-1m pre-alarm WebAudio warm-up
     const nextMin = getMinutesUntilNext(now);
     if (nextMin !== null && nextMin <= 1.2) {
-      VoiceEngine.unlockAudio();
+      RingAudio.unlock();
+      if (typeof VoiceEngine !== 'undefined' && VoiceEngine.unlockAudio) VoiceEngine.unlockAudio();
     }
 
     for (const al of st.alarms) {
-      if (!al.enabled || typeof al.hhmm !== 'string' || !al.hhmm.includes(':')) continue;
-      if (al.lastFiredDay === dayKey) continue;
+      if (!al || !al.enabled || typeof al.hhmm !== 'string' || !al.hhmm.includes(':')) continue;
       const parts = al.hhmm.split(':');
-      const alMin = (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
-      let diff = nowMin - alMin;
+      const h = parseInt(parts[0], 10) || 0;
+      const m = parseInt(parts[1], 10) || 0;
+
+      let triggerDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+      let fireKey = todayKey;
       let matchDow = dow;
-      if (diff < 0 && nowMin < 15 && alMin >= 1425) {
-        diff = (1440 - alMin) + nowMin;
-        matchDow = prevDow;
+      let elapsedMs = nowMs - triggerDate.getTime();
+
+      // Handle midnight rollover for 23:59 alarms within 60s window
+      if (elapsedMs < 0 && now.getHours() === 0 && now.getMinutes() === 0 && h === 23 && m === 59) {
+        const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59, 0, 0);
+        elapsedMs = nowMs - yest.getTime();
+        triggerDate = yest;
+        fireKey = toDateKey(yest);
+        matchDow = (dow + 6) % 7;
       }
-      if (diff < 0 || diff > 15) continue;
-      if (Array.isArray(al.days) && al.days.length && !al.days.includes(matchDow)) continue;
-      // Prevent accidental immediate ring when user sets an earlier clock time for tomorrow
-      if (diff > 0 && al.createdAt && (now.getTime() - al.createdAt) < (diff * 60000 + 60000)) {
-        continue;
+
+      if (elapsedMs < 0 || elapsedMs > 60000) continue;
+      if (al.lastFiredDate === fireKey) continue;
+      if (!doesAlarmMatchDow(al, matchDow)) continue;
+      if (al.createdAt && al.createdAt > triggerDate.getTime() + 1000) continue;
+
+      al.lastFiredDate = fireKey;
+      if (deriveRepeat(al) === 'once' || al.oneShot) {
+        al.enabled = false;
       }
-      al.lastFiredDay = dayKey;
       ApolloStore.saveAlarms();
+      if (typeof renderWhisperRail === 'function') renderWhisperRail();
       trigger(al);
       break;
     }
   }
 
-  return { add, setDays, formatDaysLabel, toggle, remove, removeByQuery, trigger, testRing, stopRinging, snooze, dismiss, getMinutesUntilNext, check };
+  return {
+    add, setDays, toggleDay, formatDaysLabel, toggle, remove, removeByQuery,
+    trigger, triggerUrgentReminder, testRing, stopRinging, snooze, dismiss,
+    getMinutesUntilNext, check, normalizeState, cleanupStaleReminders, onDayRollover,
+    toDateKey, RingAudio
+  };
 })();
 
 const OvernightMaintenanceEngine = (() => {
@@ -1626,63 +2063,159 @@ const YouTubeStreamer = {
   resolveVideoId: async () => ({ id: '', title: '' })
 };
 
-  function checkReminders(now) {
+const ReminderLifecycle = (() => {
+  function formatTime12(d) {
+    const h = (d.getHours() % 12) || 12;
+    const m = String(d.getMinutes()).padStart(2, '0');
+    return `${h}:${m} ${d.getHours() >= 12 ? 'PM' : 'AM'}`;
+  }
+
+  function add(hhmm, text, priority = 'normal') {
+    const st = ApolloStore.get();
+    const parts = String(hhmm || '').split(':');
+    const h = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const now = new Date();
+    const due = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number.isFinite(h) ? h : now.getHours(), Number.isFinite(m) ? m : now.getMinutes(), 0, 0);
+    if (due.getTime() <= now.getTime()) due.setDate(due.getDate() + 1);
+    const item = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      text: String(text || 'Reminder').trim() || 'Reminder',
+      hhmm: `${String(due.getHours()).padStart(2, '0')}:${String(due.getMinutes()).padStart(2, '0')}`,
+      time: formatTime12(due),
+      dueAt: due.getTime(),
+      dateKey: AlarmEngine.toDateKey(due),
+      priority: priority === 'urgent' ? 'urgent' : 'normal',
+      status: 'pending',
+      fired: false,
+      notifiedAt: null
+    };
+    if (!Array.isArray(st.reminders)) st.reminders = [];
+    st.reminders.unshift(item);
+    ApolloStore.saveReminders();
+    if (typeof renderWhisperRail === 'function') renderWhisperRail();
+    return item;
+  }
+
+  function markDone(id) {
+    const st = ApolloStore.get();
+    const r = (st.reminders || []).find((x) => x.id === id);
+    if (!r) return;
+    r.status = 'done';
+    r.fired = true;
+    ApolloStore.saveReminders();
+    if (typeof renderWhisperRail === 'function') renderWhisperRail();
+  }
+
+  function snooze(id, mins = 10) {
+    const st = ApolloStore.get();
+    const r = (st.reminders || []).find((x) => x.id === id);
+    if (!r) return;
+    const due = new Date(Date.now() + mins * 60000);
+    r.dueAt = due.getTime();
+    r.hhmm = `${String(due.getHours()).padStart(2, '0')}:${String(due.getMinutes()).padStart(2, '0')}`;
+    r.time = formatTime12(due);
+    r.dateKey = AlarmEngine.toDateKey(due);
+    r.status = 'pending';
+    r.fired = false;
+    r.notifiedAt = null;
+    ApolloStore.saveReminders();
+    if (typeof renderWhisperRail === 'function') renderWhisperRail();
+    showToast(`Reminder snoozed for ${mins} minutes`);
+  }
+
+  function togglePriority(id) {
+    const st = ApolloStore.get();
+    const r = (st.reminders || []).find((x) => x.id === id);
+    if (!r) return;
+    r.priority = r.priority === 'urgent' ? 'normal' : 'urgent';
+    ApolloStore.saveReminders();
+    if (typeof renderWhisperRail === 'function') renderWhisperRail();
+  }
+
+  function remove(id) {
+    const st = ApolloStore.get();
+    st.reminders = (st.reminders || []).filter((x) => x.id !== id);
+    ApolloStore.saveReminders();
+    if (typeof renderWhisperRail === 'function') renderWhisperRail();
+  }
+
+  return { add, markDone, snooze, togglePriority, remove };
+})();
+
+function checkReminders(now) {
   AlarmEngine.check(now);
   if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.tick(now);
   if (typeof ProactiveAlerts !== 'undefined') ProactiveAlerts.check(now);
   const st = ApolloStore.get();
+  if (!Array.isArray(st.reminders)) return;
   const nowMs = now.getTime();
   const hhmm24 = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   let changed = false;
   for (const r of st.reminders) {
+    if (!r || r.status === 'done' || r.fired) continue;
+    if (r.status === 'overdue' && r.notifiedAt) continue;
+    if (r.notifiedAt && (nowMs - r.notifiedAt) < 60000) continue;
     const dueTriggered = (typeof r.dueAt === 'number' && r.dueAt > 0 && nowMs >= r.dueAt);
     const legacyTriggered = (!r.dueAt && r.time === hhmm24);
-    if (!r.fired && (dueTriggered || legacyTriggered)) {
-      r.fired = true; changed = true;
-      if (st.sleep?.silentOutput || st.mode === 'BEDSIDE_SLEEP' || st.mode === 'DEEP_SLEEP') {
-        ApolloStore.pushMorningInbox({
-          ts: nowMs,
-          kind: 'reminder',
-          query: `Reminder (${r.time || 'Overnight'})`,
-          speak: `Overnight reminder: ${r.text}.`,
-          display: r.text
-        });
-        if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncAgentIndicator();
+    if (r.status === 'pending' && (dueTriggered || legacyTriggered)) {
+      r.notifiedAt = nowMs;
+      if (!r.dateKey) r.dateKey = AlarmEngine.toDateKey(now);
+      if (r.priority === 'urgent') {
+        changed = true;
+        AlarmEngine.triggerUrgentReminder(r);
       } else {
-        try {
-          NativeBridge.requestAudioFocus(true);
-          CardRenderer.show({ type: 'reminder', data: r });
-          VoiceEngine.speak(`Reminder, master: ${r.text}.`);
-        } catch (err) {
-          if (typeof console !== 'undefined' && console.warn) {
-            console.warn('[Apollo] checkReminders error:', err);
+        r.status = 'overdue';
+        changed = true;
+        if (st.sleep?.silentOutput || st.mode === 'BEDSIDE_SLEEP' || st.mode === 'DEEP_SLEEP') {
+          ApolloStore.pushMorningInbox({
+            ts: nowMs,
+            kind: 'reminder',
+            query: `Reminder (${r.time || 'Overnight'})`,
+            speak: `Overnight reminder: ${r.text}.`,
+            display: r.text
+          });
+          if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncAgentIndicator();
+        } else {
+          try {
+            NativeBridge.requestAudioFocus(true);
+            AlarmEngine.RingAudio.playGentleChime();
+            CardRenderer.show({ type: 'reminder', data: r });
+            VoiceEngine.speak(`Reminder, master: ${r.text}.`);
+          } catch (err) {
+            if (typeof console !== 'undefined' && console.warn) {
+              console.warn('[Apollo] checkReminders error:', err);
+            }
           }
         }
       }
     }
   }
-  const cutoff = nowMs - 24 * 3600 * 1000;
-  const beforeLen = st.reminders.length;
-  st.reminders = st.reminders.filter((r) => !r.fired || (r.dueAt && r.dueAt > cutoff));
-  if (changed || st.reminders.length !== beforeLen) {
+  if (changed) {
     ApolloStore.saveReminders();
     renderWhisperRail();
   }
 }
 
 function findNextChronologicalAlarm(alarms) {
-  const enabled = (alarms || []).filter((a) => a.enabled && typeof a.hhmm === 'string' && a.hhmm.includes(':'));
+  const enabled = (alarms || []).filter((a) => a && a.enabled && typeof a.hhmm === 'string' && a.hhmm.includes(':'));
   if (!enabled.length) return null;
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const todayDow = now.getDay();
+  const todayKey = AlarmEngine.toDateKey(now);
   let best = null;
   let bestDelta = Infinity;
   for (const al of enabled) {
     const parts = al.hhmm.split(':');
     const alMin = (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
-    const days = Array.isArray(al.days) && al.days.length ? al.days : null;
+    const rep = al.repeat || (al.oneShot ? 'once' : 'daily');
+    const days = rep === 'weekdays' ? [1, 2, 3, 4, 5]
+      : rep === 'weekends' ? [0, 6]
+      : rep === 'custom' && Array.isArray(al.days) && al.days.length ? al.days
+      : null;
     for (let offset = 0; offset <= 7; offset++) {
+      if (offset === 0 && al.lastFiredDate === todayKey) continue;
       const checkDow = (todayDow + offset) % 7;
       if (days && !days.includes(checkDow)) continue;
       const delta = offset * 1440 + (alMin - nowMin);
@@ -1707,12 +2240,13 @@ function renderWhisperRail() {
   const st = ApolloStore.get();
   const wCfg = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().widgets : null;
   const maxFocus = Math.max(1, Math.min(4, Number(wCfg?.focus?.maxItems) || 2));
-  const showBadges = wCfg ? wCfg.focus.showTimeBadges !== false : true;
   const showCountdown = wCfg ? wCfg.alarm.showCountdown !== false : true;
 
   const nextAlarm = findNextChronologicalAlarm(st.alarms);
-  const nextRem = st.reminders.find((r) => !r.fired);
-  const pendingTasks = st.tasks.filter((t) => !t.done).slice(0, maxFocus);
+  const activeRems = (st.reminders || []).filter((r) => r && r.status !== 'done' && !r.fired);
+  const overdueRem = activeRems.find((r) => r.status === 'overdue');
+  const nextRem = overdueRem || activeRems[0] || null;
+  const pendingTasks = (st.tasks || []).filter((t) => !t.done).slice(0, maxFocus);
   const focusItems = [...pendingTasks];
 
   const remSlot = $('whisper-alarm-slot');
@@ -1728,7 +2262,8 @@ function renderWhisperRail() {
     if (alarmText) alarmText.textContent = nextAlarm.label;
     if (remLine) {
       if (nextRem) {
-        remLine.textContent = `REMINDER · ${nextRem.time}: ${nextRem.text}`;
+        const tag = nextRem.status === 'overdue' ? 'OVERDUE' : 'REMINDER';
+        remLine.textContent = `${tag} · ${nextRem.time}: ${nextRem.text}`;
         remLine.style.display = 'block';
       } else {
         remLine.style.display = 'none';
@@ -1736,7 +2271,8 @@ function renderWhisperRail() {
     }
   } else if (nextRem) {
     if (remSlot) remSlot.classList.remove('hidden-slot');
-    if (alarmKicker) alarmKicker.textContent = `NEXT REMINDER · ${nextRem.time}`;
+    const tag = nextRem.status === 'overdue' ? 'OVERDUE REMINDER' : 'NEXT REMINDER';
+    if (alarmKicker) alarmKicker.textContent = `${tag} · ${nextRem.time}`;
     if (alarmText) alarmText.textContent = nextRem.text;
     if (remLine) remLine.style.display = 'none';
   } else {
@@ -1769,6 +2305,24 @@ function renderWhisperRail() {
     FlipClockRenderer.fitStandbyClock();
   }
 }
+
+(function bindWhisperRailTap() {
+  const wire = () => {
+    const slot = $('whisper-alarm-slot');
+    const rail = $('whisper-rail');
+    const openPanel = (ev) => {
+      if (ev && ev.target && ev.target.closest && ev.target.closest('#whisper-tasks-slot')) return;
+      if (typeof CardRenderer !== 'undefined') CardRenderer.show({ type: 'alarms' });
+    };
+    if (slot) slot.onclick = openPanel;
+    if (rail) rail.addEventListener('click', openPanel);
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', wire);
+  } else {
+    wire();
+  }
+})();
 
 const CardRenderer = (() => {
   function renderQuickChips(card) {
@@ -2031,27 +2585,95 @@ const CardRenderer = (() => {
       };
       $('btn-sw-lap').onclick = () => StopwatchEngine.lap();
       $('btn-sw-reset').onclick = () => StopwatchEngine.reset();
-    } else if (card.type === 'alarms') {
-      const list = st.alarms || [];
+    } else if (card.type === 'alarms' || card.type === 'reminders') {
+      AlarmEngine.normalizeState();
+      if (!card._draft) {
+        const nowD = new Date();
+        const nextMin = Math.ceil(nowD.getMinutes() / 5) * 5;
+        const dH = (nowD.getHours() + (nextMin >= 60 ? 1 : 0)) % 24;
+        const dM = nextMin % 60;
+        card._draft = {
+          mode: card.type === 'reminders' ? 'reminder' : 'alarm',
+          hour12: (dH % 12) || 12,
+          minute: dM,
+          ampm: dH >= 12 ? 'PM' : 'AM',
+          repeat: 'once',
+          days: [1, 2, 3, 4, 5],
+          urgent: false,
+          label: card.type === 'reminders' ? 'Hydrate' : 'Morning Alarm'
+        };
+      }
+      const dr = card._draft;
+      const alarmsList = st.alarms || [];
+      const activeRems = PrivacyEngine.isEnabled() ? [] : (st.reminders || []).filter((r) => r && r.status !== 'done' && !r.fired);
       const curTone = VoiceEngine.getAlarmTone ? VoiceEngine.getAlarmTone() : 'morning_flower';
       const toneList = VoiceEngine.getAlarmTones ? VoiceEngine.getAlarmTones() : [];
+      const dayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+      const quickLabels = dr.mode === 'alarm'
+        ? ['Morning Alarm', 'Wake Up', 'Focus', 'Stretch']
+        : ['Hydrate', 'Stretch', 'Break', 'Meds'];
       const isSameDays = (al, key) => {
-        if (key === 'once') return Boolean(al.oneShot);
-        if (al.oneShot) return false;
-        const s = Array.isArray(al.days) ? [...al.days].sort((a, b) => a - b).join(',') : '';
-        if (key === 'weekdays') return s === '1,2,3,4,5';
-        if (key === 'weekends') return s === '0,6';
-        if (key === 'every') return !al.days || al.days.length === 0 || al.days.length === 7;
+        const rep = al.repeat || (al.oneShot ? 'once' : 'daily');
+        if (key === 'once') return rep === 'once';
+        if (key === 'weekdays') return rep === 'weekdays';
+        if (key === 'weekends') return rep === 'weekends';
+        if (key === 'every') return rep === 'daily';
+        return false;
+      };
+      const hasAlDay = (al, dow) => {
+        const rep = al.repeat || (al.oneShot ? 'once' : 'daily');
+        if (rep === 'daily') return true;
+        if (rep === 'weekdays') return dow >= 1 && dow <= 5;
+        if (rep === 'weekends') return dow === 0 || dow === 6;
+        if (rep === 'custom' && Array.isArray(al.days)) return al.days.includes(dow);
         return false;
       };
       mount.innerHTML = `
         <div class="apollo-card">
           <div class="card-header stagger-item stagger-1">
-            <div class="card-kicker mono"><span class="dot"></span><span>ALARMS · BULLETPROOF ENGINE</span></div>
+            <div class="card-kicker mono"><span class="dot"></span><span>ALARMS &amp; REMINDERS</span></div>
             <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
           </div>
+
+          <div class="alarm-stepper-bar stagger-item stagger-1">
+            <div class="alarm-panel-tabs">
+              <button class="alarm-day-chip mono ${dr.mode === 'alarm' ? 'on' : ''}" data-draft-mode="alarm" type="button">New Alarm</button>
+              <button class="alarm-day-chip mono ${dr.mode === 'reminder' ? 'on' : ''}" data-draft-mode="reminder" type="button">New Reminder</button>
+              ${dr.mode === 'reminder'
+                ? `<button class="alarm-day-chip mono ${dr.urgent ? 'on' : ''}" id="btn-draft-urgent" type="button">${dr.urgent ? 'URGENT: ON' : 'Urgent: Off'}</button>`
+                : ''}
+            </div>
+            <div class="alarm-stepper-top">
+              <div class="alarm-stepper-group">
+                <button class="alarm-stepper-btn mono" data-step="hr:-1" type="button">-</button>
+                <span class="alarm-stepper-val tabular" id="draft-hr">${String(dr.hour12).padStart(2, '0')}</span>
+                <button class="alarm-stepper-btn mono" data-step="hr:1" type="button">+</button>
+                <span class="mono" style="font-size:18px;font-weight:700;">:</span>
+                <button class="alarm-stepper-btn mono" data-step="min:-5" type="button">-5</button>
+                <span class="alarm-stepper-val tabular" id="draft-min">${String(dr.minute).padStart(2, '0')}</span>
+                <button class="alarm-stepper-btn mono" data-step="min:5" type="button">+5</button>
+                <button class="alarm-stepper-btn mono" id="btn-draft-ampm" type="button">${dr.ampm}</button>
+              </div>
+              <button class="hw-btn accent mono" id="btn-draft-add" type="button">+ Add ${dr.mode === 'alarm' ? 'Alarm' : 'Reminder'}</button>
+            </div>
+            ${dr.mode === 'alarm' ? `
+              <div class="alarm-days-row" style="margin-top:8px;">
+                <button class="alarm-day-chip mono ${dr.repeat === 'once' ? 'on' : ''}" data-draft-rep="once" type="button">Once</button>
+                <button class="alarm-day-chip mono ${dr.repeat === 'daily' ? 'on' : ''}" data-draft-rep="daily" type="button">Daily</button>
+                <button class="alarm-day-chip mono ${dr.repeat === 'weekdays' ? 'on' : ''}" data-draft-rep="weekdays" type="button">Weekdays</button>
+                <button class="alarm-day-chip mono ${dr.repeat === 'weekends' ? 'on' : ''}" data-draft-rep="weekends" type="button">Weekends</button>
+              </div>
+            ` : ''}
+            <div class="alarm-days-row" style="margin-top:6px;">
+              ${quickLabels.map((lbl) => `<button class="alarm-day-chip mono ${dr.label === lbl ? 'on' : ''}" data-draft-lbl="${escHTML(lbl)}" type="button">${escHTML(lbl)}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="alarm-section-head mono stagger-item stagger-2">
+            <span>ALARMS · ${alarmsList.length}</span>
+          </div>
           <div class="card-list stagger-item stagger-2">
-            ${list.length ? list.map((al) => `
+            ${alarmsList.length ? alarmsList.map((al) => `
               <div class="alarm-row">
                 <div style="flex:1 1 220px;">
                   <div class="alarm-time-big tabular">${escHTML(al.labelTime)}</div>
@@ -2060,26 +2682,94 @@ const CardRenderer = (() => {
                     <button class="alarm-day-chip mono ${isSameDays(al, 'once') ? 'on' : ''}" data-al-day="${al.id}:once" type="button">Once</button>
                     <button class="alarm-day-chip mono ${isSameDays(al, 'weekdays') ? 'on' : ''}" data-al-day="${al.id}:weekdays" type="button">Weekdays</button>
                     <button class="alarm-day-chip mono ${isSameDays(al, 'weekends') ? 'on' : ''}" data-al-day="${al.id}:weekends" type="button">Weekends</button>
-                    <button class="alarm-day-chip mono ${isSameDays(al, 'every') ? 'on' : ''}" data-al-day="${al.id}:every" type="button">Every Day</button>
+                    <button class="alarm-day-chip mono ${isSameDays(al, 'every') ? 'on' : ''}" data-al-day="${al.id}:every" type="button">Daily</button>
+                  </div>
+                  <div class="alarm-days-row" style="margin-top:4px;">
+                    ${dayLabels.map((dl, idx) => `<button class="alarm-day-chip mini mono ${hasAlDay(al, idx) ? 'on' : ''}" data-al-dow="${al.id}:${idx}" type="button">${dl}</button>`).join('')}
                   </div>
                 </div>
                 <div class="alarm-row-actions">
                   <button class="alarm-toggle-pill mono ${al.enabled ? 'on' : ''}" data-al-toggle="${al.id}" type="button">${al.enabled ? 'ON' : 'OFF'}</button>
                   <button class="hw-btn danger row-del-btn" data-al-del="${al.id}" type="button">Del</button>
                 </div>
-              </div>`).join('') : '<div class="card-subtitle">No alarms yet. Tap a preset or say "Apollo, set an alarm for 6:30 AM"</div>'}
+              </div>`).join('') : '<div class="card-subtitle">No alarms yet. Use the stepper above to add one.</div>'}
           </div>
-          <div class="alarm-days-row stagger-item stagger-2" style="margin-top:10px;">
+
+          <div class="alarm-section-head mono stagger-item stagger-2">
+            <span>REMINDERS · ${activeRems.length}</span>
+          </div>
+          <div class="card-list stagger-item stagger-2">
+            ${PrivacyEngine.isEnabled()
+              ? '<div class="card-subtitle">Privacy Mode is active. Say "Apollo, privacy mode off" to view reminders.</div>'
+              : (activeRems.length ? activeRems.map((r) => `
+              <div class="card-list-row">
+                <span class="row-text">
+                  <strong class="mono" style="color:var(--accent);margin-right:8px;">${escHTML(r.time)}</strong>${escHTML(r.text)}
+                  ${r.priority === 'urgent' ? '<span class="rem-badge-urgent mono">URGENT</span>' : ''}
+                  ${r.status === 'overdue' ? '<span class="rem-badge-overdue mono">OVERDUE</span>' : ''}
+                </span>
+                <div class="row-actions">
+                  <button class="alarm-day-chip mono ${r.priority === 'urgent' ? 'on' : ''}" data-rem-urg="${r.id}" type="button">Urgent</button>
+                  <button class="hw-btn accent" data-rem-done="${r.id}" type="button">Done</button>
+                  <button class="hw-btn danger row-del-btn" data-rem-del="${r.id}" type="button">Del</button>
+                </div>
+              </div>`).join('') : '<div class="card-subtitle">No active reminders.</div>')}
+          </div>
+
+          <div class="alarm-days-row stagger-item stagger-3" style="margin-top:10px;">
             <span class="mono" style="font-size:11px;color:var(--ink-secondary);margin-right:6px;">RINGTONE:</span>
             ${toneList.map((t) => `<button class="alarm-day-chip mono ${curTone === t.id ? 'on' : ''}" data-al-tone="${t.id}" type="button">${escHTML(t.label)}</button>`).join('')}
           </div>
           <div class="card-actions stagger-item stagger-3">
-            <button class="hw-btn mono" data-al-preset="6:30 AM" type="button">+ 6:30 AM</button>
-            <button class="hw-btn mono" data-al-preset="7:00 AM" type="button">+ 7:00 AM</button>
-            <button class="hw-btn mono" data-al-preset="7:30 AM" type="button">+ 7:30 AM</button>
             <button class="hw-btn accent mono" id="btn-al-test" type="button">Test Ring</button>
           </div>
         </div>`;
+
+      mount.querySelectorAll('[data-draft-mode]').forEach((b) => {
+        b.onclick = () => {
+          dr.mode = b.dataset.draftMode === 'reminder' ? 'reminder' : 'alarm';
+          dr.label = dr.mode === 'reminder' ? 'Hydrate' : 'Morning Alarm';
+          render(card);
+        };
+      });
+      const urgDraftBtn = $('btn-draft-urgent');
+      if (urgDraftBtn) urgDraftBtn.onclick = () => { dr.urgent = !dr.urgent; render(card); };
+      mount.querySelectorAll('[data-step]').forEach((b) => {
+        b.onclick = () => {
+          const [fld, deltaStr] = b.dataset.step.split(':');
+          const d = parseInt(deltaStr, 10) || 0;
+          if (fld === 'hr') {
+            dr.hour12 = ((dr.hour12 - 1 + d + 12) % 12) + 1;
+          } else if (fld === 'min') {
+            dr.minute = (dr.minute + d + 60) % 60;
+          }
+          render(card);
+        };
+      });
+      const ampmBtn = $('btn-draft-ampm');
+      if (ampmBtn) ampmBtn.onclick = () => { dr.ampm = dr.ampm === 'AM' ? 'PM' : 'AM'; render(card); };
+      mount.querySelectorAll('[data-draft-rep]').forEach((b) => {
+        b.onclick = () => { dr.repeat = b.dataset.draftRep; render(card); };
+      });
+      mount.querySelectorAll('[data-draft-lbl]').forEach((b) => {
+        b.onclick = () => { dr.label = b.dataset.draftLbl; render(card); };
+      });
+      const addDraftBtn = $('btn-draft-add');
+      if (addDraftBtn) {
+        addDraftBtn.onclick = () => {
+          let h24 = dr.hour12 % 12;
+          if (dr.ampm === 'PM') h24 += 12;
+          const hhmm = `${String(h24).padStart(2, '0')}:${String(dr.minute).padStart(2, '0')}`;
+          if (dr.mode === 'alarm') {
+            const isOnce = dr.repeat === 'once';
+            const days = dr.repeat === 'weekdays' ? [1, 2, 3, 4, 5] : dr.repeat === 'weekends' ? [0, 6] : null;
+            AlarmEngine.add(hhmm, dr.label || 'Alarm', isOnce, days, dr.repeat);
+          } else {
+            ReminderLifecycle.add(hhmm, dr.label || 'Reminder', dr.urgent ? 'urgent' : 'normal');
+          }
+          render(card);
+        };
+      }
       mount.querySelectorAll('[data-al-toggle]').forEach((b) => {
         b.onclick = () => { AlarmEngine.toggle(Number(b.dataset.alToggle)); render(card); };
       });
@@ -2090,12 +2780,28 @@ const CardRenderer = (() => {
         b.onclick = () => {
           const [idStr, key] = b.dataset.alDay.split(':');
           const id = Number(idStr);
-          if (key === 'once') AlarmEngine.setDays(id, null, true);
-          else if (key === 'weekdays') AlarmEngine.setDays(id, [1, 2, 3, 4, 5], false);
-          else if (key === 'weekends') AlarmEngine.setDays(id, [0, 6], false);
-          else AlarmEngine.setDays(id, null, false);
+          if (key === 'once') AlarmEngine.setDays(id, null, true, 'once');
+          else if (key === 'weekdays') AlarmEngine.setDays(id, [1, 2, 3, 4, 5], false, 'weekdays');
+          else if (key === 'weekends') AlarmEngine.setDays(id, [0, 6], false, 'weekends');
+          else AlarmEngine.setDays(id, null, false, 'daily');
           render(card);
         };
+      });
+      mount.querySelectorAll('[data-al-dow]').forEach((b) => {
+        b.onclick = () => {
+          const [idStr, dowStr] = b.dataset.alDow.split(':');
+          AlarmEngine.toggleDay(Number(idStr), Number(dowStr));
+          render(card);
+        };
+      });
+      mount.querySelectorAll('[data-rem-urg]').forEach((b) => {
+        b.onclick = () => { ReminderLifecycle.togglePriority(Number(b.dataset.remUrg)); render(card); };
+      });
+      mount.querySelectorAll('[data-rem-done]').forEach((b) => {
+        b.onclick = () => { ReminderLifecycle.markDone(Number(b.dataset.remDone)); render(card); };
+      });
+      mount.querySelectorAll('[data-rem-del]').forEach((b) => {
+        b.onclick = () => { ReminderLifecycle.remove(Number(b.dataset.remDel)); render(card); };
       });
       mount.querySelectorAll('[data-al-tone]').forEach((b) => {
         b.onclick = () => {
@@ -2103,9 +2809,6 @@ const CardRenderer = (() => {
           VoiceEngine.playAlarmPattern(0.45);
           render(card);
         };
-      });
-      mount.querySelectorAll('[data-al-preset]').forEach((b) => {
-        b.onclick = () => { AlarmEngine.add(b.dataset.alPreset, 'Morning Alarm'); render(card); };
       });
       if ($('btn-al-test')) $('btn-al-test').onclick = () => AlarmEngine.testRing();
     } else if (card.type === 'alarm_ringing') {
@@ -2120,17 +2823,17 @@ const CardRenderer = (() => {
           <div class="alarm-ring-stack stagger-item stagger-3">
             <button class="alarm-snooze-hero mono" id="btn-al-snooze5" type="button">TAP TO SNOOZE · 5 MIN</button>
             <div class="alarm-ring-mid">
-              <button class="hw-btn" id="btn-al-snooze10" type="button">Snooze 10m</button>
+              <button class="hw-btn" id="btn-al-snooze9" type="button">Snooze 9m</button>
               <span class="mono" style="font-size:11px;color:var(--ink-secondary);letter-spacing:0.08em;">VOICE: "FIVE MORE MINUTES" / "I'M AWAKE"</span>
             </div>
             <button class="alarm-hold-btn mono" id="btn-al-dismiss" type="button">
               <span class="alarm-hold-fill" id="al-dismiss-fill"></span>
-              <span class="alarm-hold-label" id="al-dismiss-label">HOLD 1.5S TO DISMISS ALARM</span>
+              <span class="alarm-hold-label" id="al-dismiss-label">HOLD 2S TO DISMISS ALARM</span>
             </button>
           </div>
         </div>`;
-      $('btn-al-snooze5').onclick = () => AlarmEngine.snooze(5);
-      $('btn-al-snooze10').onclick = () => AlarmEngine.snooze(10);
+      if ($('btn-al-snooze5')) $('btn-al-snooze5').onclick = () => AlarmEngine.snooze(5);
+      if ($('btn-al-snooze9')) $('btn-al-snooze9').onclick = () => AlarmEngine.snooze(9);
       const dismissBtn = $('btn-al-dismiss');
       const fillEl = $('al-dismiss-fill');
       const lblEl = $('al-dismiss-label');
@@ -2141,30 +2844,32 @@ const CardRenderer = (() => {
         holdRaf = null;
         holdStart = 0;
         if (fillEl) fillEl.style.width = '0%';
-        if (lblEl) lblEl.textContent = 'HOLD 1.5S TO DISMISS ALARM';
+        if (lblEl) lblEl.textContent = 'HOLD 2S TO DISMISS ALARM';
       };
-      dismissBtn.addEventListener('contextmenu', (ev) => ev.preventDefault());
-      dismissBtn.addEventListener('pointerdown', (ev) => {
-        ev.stopPropagation();
-        cancelHold();
-        holdStart = Date.now();
-        if (lblEl) lblEl.textContent = 'KEEP HOLDING TO DISMISS…';
-        const step = () => {
-          if (!holdStart) return;
-          const pct = Math.min(100, ((Date.now() - holdStart) / 1500) * 100);
-          if (fillEl) fillEl.style.width = pct.toFixed(1) + '%';
-          if (pct >= 100) {
-            cancelHold();
-            AlarmEngine.dismiss();
-            return;
-          }
+      if (dismissBtn) {
+        dismissBtn.addEventListener('contextmenu', (ev) => ev.preventDefault());
+        dismissBtn.addEventListener('pointerdown', (ev) => {
+          ev.stopPropagation();
+          cancelHold();
+          holdStart = Date.now();
+          if (lblEl) lblEl.textContent = 'KEEP HOLDING TO DISMISS…';
+          const step = () => {
+            if (!holdStart) return;
+            const pct = Math.min(100, ((Date.now() - holdStart) / 2000) * 100);
+            if (fillEl) fillEl.style.width = pct.toFixed(1) + '%';
+            if (pct >= 100) {
+              cancelHold();
+              AlarmEngine.dismiss();
+              return;
+            }
+            holdRaf = requestAnimationFrame(step);
+          };
           holdRaf = requestAnimationFrame(step);
-        };
-        holdRaf = requestAnimationFrame(step);
-      });
-      ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
-        dismissBtn.addEventListener(ev, cancelHold);
-      });
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+          dismissBtn.addEventListener(ev, cancelHold);
+        });
+      }
     } else if (card.type === 'offline_gate') {
       const d = card.data || {};
       const queue = typeof ApolloOfflineQueue !== 'undefined' ? ApolloOfflineQueue.list() : (st.offlineQueue || []);
@@ -2534,32 +3239,6 @@ const CardRenderer = (() => {
         TaskV2Engine.listActive(true).filter((t) => t.status === 'completed').forEach((t) => TaskV2Engine.softDelete(t.id));
         render({ type: 'tasks', data: { tab: 'today' } });
       };
-    } else if (card.type === 'reminders') {
-      const active = PrivacyEngine.isEnabled() ? [] : st.reminders.filter((r) => !r.fired);
-      mount.innerHTML = `
-        <div class="apollo-card">
-          <div class="card-header stagger-item stagger-1">
-            <div class="card-kicker mono"><span class="dot"></span><span>UPCOMING REMINDERS · ${active.length}</span></div>
-            <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
-          </div>
-          <div class="card-list stagger-item stagger-2">
-            ${PrivacyEngine.isEnabled()
-              ? '<div class="card-subtitle">Privacy Mode is active. Say "Apollo, privacy mode off" to view reminders.</div>'
-              : (active.length ? active.map((r) => `
-              <div class="card-list-row">
-                <span class="row-text"><strong class="mono" style="color:var(--accent);margin-right:8px;">${escHTML(r.time)}</strong>${escHTML(r.text)}</span>
-                <button class="hw-btn danger row-del-btn" data-rem-del="${r.id}" type="button">Del</button>
-              </div>`).join('') : '<div class="card-subtitle">No upcoming reminders. Say "Apollo, remind me to stretch in 30 minutes"</div>')}
-          </div>
-        </div>`;
-      mount.querySelectorAll('[data-rem-del]').forEach((btn) => {
-        btn.onclick = () => {
-          const id = Number(btn.dataset.remDel);
-          st.reminders = st.reminders.filter((x) => x.id !== id);
-          ApolloStore.saveReminders();
-          render(card);
-        };
-      });
     } else if (card.type === 'soundscapes') {
       const cur = SoundscapeEngine.getActive();
       const curRem = SoundscapeEngine.getTimerRemainingMin ? SoundscapeEngine.getTimerRemainingMin() : 0;
@@ -2680,7 +3359,25 @@ const CardRenderer = (() => {
             <button class="hw-btn" id="btn-card-dismiss" type="button">Dismiss</button>
           </div>
           <div class="card-title stagger-item stagger-2">${escHTML(d.text)}</div>
+          <div class="rem-card-actions stagger-item stagger-3">
+            <button class="hw-btn accent mono" id="btn-rem-card-done" type="button">Done</button>
+            <button class="hw-btn mono" id="btn-rem-card-snooze" type="button">Snooze 10m</button>
+          </div>
         </div>`;
+      const doneBtn = $('btn-rem-card-done');
+      const snzBtn = $('btn-rem-card-snooze');
+      if (doneBtn) {
+        doneBtn.onclick = () => {
+          if (d.id !== undefined) ReminderLifecycle.markDone(d.id);
+          if (typeof VoiceEngine !== 'undefined' && VoiceEngine.returnToIdle) VoiceEngine.returnToIdle(true);
+        };
+      }
+      if (snzBtn) {
+        snzBtn.onclick = () => {
+          if (d.id !== undefined) ReminderLifecycle.snooze(d.id, 10);
+          if (typeof VoiceEngine !== 'undefined' && VoiceEngine.returnToIdle) VoiceEngine.returnToIdle(true);
+        };
+      }
     } else if (card.type === 'memory') {
       const m = MasterMemoryEngine.get();
       const topTools = MasterMemoryEngine.getTopTools();

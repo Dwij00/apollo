@@ -684,6 +684,26 @@
     </div>
   </aside>
 
+  <div id="alarm-ring-overlay" aria-live="assertive" aria-hidden="true">
+    <div class="alarm-ring-inner">
+      <div class="alarm-ring-kicker mono">
+        <span class="dot pulse"></span>
+        <span id="alarm-ring-kicker">ALARM RINGING</span>
+      </div>
+      <div class="alarm-ring-time tabular" id="alarm-ring-time">07:00 AM</div>
+      <div class="alarm-ring-label" id="alarm-ring-label">Morning Alarm</div>
+      <div class="alarm-ring-meta mono" id="alarm-ring-meta">RAMPING VOLUME · AUTO-SNOOZE IN 5M</div>
+      <div class="alarm-ring-snooze-row">
+        <button class="alarm-snooze-hero mono" id="btn-ring-snooze-5" type="button">SNOOZE · 5 MIN</button>
+        <button class="alarm-snooze-hero alt mono" id="btn-ring-snooze-9" type="button">SNOOZE · 9 MIN</button>
+      </div>
+      <button class="alarm-hold-btn mono" id="btn-ring-dismiss" type="button">
+        <span class="alarm-hold-fill" id="ring-dismiss-fill"></span>
+        <span class="alarm-hold-label" id="ring-dismiss-label">HOLD 2S TO DISMISS</span>
+      </button>
+    </div>
+  </div>
+
   <div id="toast-pill" class="mono"></div>
 
   <!-- Deterministic load order; never blocks first clock paint -->

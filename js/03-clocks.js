@@ -386,6 +386,7 @@ const FlipClockRenderer = (() => {
   }
 
   let lastMinuteBucket = -1;
+  let lastDateKey = '';
   function update(animate = true) {
     const now = new Date();
     const rawH = now.getHours();
@@ -458,6 +459,19 @@ const FlipClockRenderer = (() => {
     applyDimmer(now);
     TimeThemeEngine.apply();
     SolarHorizonSVG.render();
+    const curDateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (curDateKey !== lastDateKey) {
+      const isRollover = lastDateKey !== '';
+      lastDateKey = curDateKey;
+      if (isRollover) {
+        if (typeof AlarmEngine !== 'undefined' && AlarmEngine.onDayRollover) {
+          AlarmEngine.onDayRollover(now);
+        }
+        if (typeof renderWhisperRail === 'function') {
+          renderWhisperRail();
+        }
+      }
+    }
     const curMinBucket = Math.floor(now.getTime() / 60000);
     if (curMinBucket !== lastMinuteBucket) {
       lastMinuteBucket = curMinBucket;
@@ -465,7 +479,7 @@ const FlipClockRenderer = (() => {
         renderWhisperRail();
       }
     }
-    checkReminders(now);
+    if (typeof checkReminders === 'function') checkReminders(now);
   }
 
   function fitStandbyClock() {
