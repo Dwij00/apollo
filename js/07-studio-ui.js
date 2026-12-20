@@ -223,13 +223,21 @@ const DiagnosticDrawer = (() => {
     });
   }
 
+  function setActive(el, cls, flag) {
+    if (!el || !el.classList) return;
+    el.classList.toggle(cls, Boolean(flag));
+  }
+
   function setActiveTab(tab) {
     activeTab = tab || 'clock';
-    $('studio-tabs')?.querySelectorAll('[data-studio-tab]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.studioTab === activeTab);
-    });
+    const tabsEl = $('studio-tabs');
+    if (tabsEl) {
+      tabsEl.querySelectorAll('[data-studio-tab]').forEach((b) => {
+        setActive(b, 'active', b.dataset.studioTab === activeTab);
+      });
+    }
     document.querySelectorAll('#studio-scroll [data-studio-panel]').forEach((p) => {
-      p.classList.toggle('active', p.dataset.studioPanel === activeTab);
+      setActive(p, 'active', p.dataset.studioPanel === activeTab);
     });
     syncUI();
   }
@@ -237,8 +245,8 @@ const DiagnosticDrawer = (() => {
   function setOpen(flag) {
     open = flag;
     if (open) buildStudioPanelsOnce();
-    $('diag-backdrop')?.classList.toggle('open', open);
-    $('diag-drawer')?.classList.toggle('open', open);
+    setActive($('diag-backdrop'), 'open', open);
+    setActive($('diag-drawer'), 'open', open);
     if (open) syncUI();
   }
 
@@ -272,13 +280,15 @@ const DiagnosticDrawer = (() => {
           $('btn-clock-precision').textContent = pm === 'hmsms' ? 'Clock: +Sec & ms' : (pm === 'hms' ? 'Clock: +Seconds' : 'Clock: HH:MM');
         }
         const flapsOn = !FlipClockRenderer.getClockFlaps || FlipClockRenderer.getClockFlaps() !== 'off';
-        if ($('btn-ctrl-flaps')) {
-          $('btn-ctrl-flaps').textContent = `Flaps: ${flapsOn ? 'Tiles On' : 'Minimal'}`;
-          $('btn-ctrl-flaps').classList.toggle('selected', flapsOn);
+        const flapsBtn = $('btn-ctrl-flaps');
+        if (flapsBtn) {
+          flapsBtn.textContent = `Flaps: ${flapsOn ? 'Tiles On' : 'Minimal'}`;
+          setActive(flapsBtn, 'selected', flapsOn);
         }
-        if ($('btn-clock-dim-auto')) {
-          $('btn-clock-dim-auto').textContent = `Auto Night Dim: ${cLayout.clock.dimAuto ? 'On' : 'Off'}`;
-          $('btn-clock-dim-auto').classList.toggle('selected', Boolean(cLayout.clock.dimAuto));
+        const dimAutoBtn = $('btn-clock-dim-auto');
+        if (dimAutoBtn) {
+          dimAutoBtn.textContent = `Auto Night Dim: ${cLayout.clock.dimAuto ? 'On' : 'Off'}`;
+          setActive(dimAutoBtn, 'selected', Boolean(cLayout.clock.dimAuto));
         }
       }
       if ($('diag-clock-face-opts-grid')) {
@@ -322,10 +332,11 @@ const DiagnosticDrawer = (() => {
           b.classList.toggle('selected', b.dataset.themePack === curPack);
         });
       }
-      if ($('btn-daylight-auto')) {
+      const daylightBtn = $('btn-daylight-auto');
+      if (daylightBtn) {
         const autoOn = TimeThemeEngine.getDaylightPaperAuto ? TimeThemeEngine.getDaylightPaperAuto() : false;
-        $('btn-daylight-auto').textContent = `Auto Daylight Paper: ${autoOn ? 'On' : 'Off'}`;
-        $('btn-daylight-auto').classList.toggle('selected', autoOn);
+        daylightBtn.textContent = `Auto Daylight Paper: ${autoOn ? 'On' : 'Off'}`;
+        setActive(daylightBtn, 'selected', autoOn);
       }
       $('diag-tod-grid')?.querySelectorAll('.diag-chip').forEach((b) => {
         b.classList.toggle('selected', b.dataset.tod === (st.config.todOverride || 'auto'));
@@ -389,20 +400,26 @@ const DiagnosticDrawer = (() => {
     }
     if ($('tts-status-text')) $('tts-status-text').textContent = diag.statusLine;
     if ($('tts-endpoint-meta')) {
+      const hasGw = Boolean(st.config.gatewayUrl);
+      const gwOnline = Boolean(st.gateway && st.gateway.online);
       const keyLabel = st.config.geminiKey
         ? ConfigLoader.maskKey(st.config.geminiKey)
-        : (st.gateway?.online
+        : (gwOnline
           ? (st.gateway.guest ? 'MANAGED BY GATEWAY (GUEST)' : 'MANAGED BY GATEWAY')
-          : (st.config.gatewayUrl ? 'GATEWAY LINKED (CHECKING…)' : 'MISSING'));
+          : (hasGw ? 'GATEWAY LINKED (CHECKING…)' : 'MISSING'));
+      const epLabel = hasGw
+        ? 'Worker POST /api/tts'
+        : (st.config.geminiKey ? 'POST /v1beta/interactions' : 'Browser speechSynthesis');
       $('tts-endpoint-meta').textContent =
-        `Endpoint: POST /v1beta/interactions · Voice: ${ConfigLoader.activeVoiceName(st.config)} · Key: ${keyLabel}`;
+        `Endpoint: ${epLabel} · Voice: ${ConfigLoader.activeVoiceName(st.config)} · Key: ${keyLabel}`;
     }
     if ($('tts-attempt-log')) $('tts-attempt-log').textContent = diag.attemptLog;
     if ($('mic-status-line')) $('mic-status-line').textContent = st.micDiag.statusLine;
 
-    if ($('btn-fk-bridge')) {
-      $('btn-fk-bridge').textContent = `FK Sleep Dimmer: ${st.config.fkBridge ? 'On' : 'Off'}`;
-      $('btn-fk-bridge').classList.toggle('selected', st.config.fkBridge);
+    const fkBtn = $('btn-fk-bridge');
+    if (fkBtn) {
+      fkBtn.textContent = `FK Sleep Dimmer: ${st.config.fkBridge ? 'On' : 'Off'}`;
+      setActive(fkBtn, 'selected', st.config.fkBridge);
     }
     const rd = st.routerDiag || {};
     if ($('router-status-line')) {
@@ -447,15 +464,17 @@ const DiagnosticDrawer = (() => {
       });
       phGrid.innerHTML = items.length ? items.join('') : '<span class="ph-pill">No AI keys configured</span>';
     }
-    if ($('btn-privacy-diag')) {
+    const privBtn = $('btn-privacy-diag');
+    if (privBtn) {
       const on = PrivacyEngine.isEnabled();
-      $('btn-privacy-diag').textContent = `Privacy Mode: ${on ? 'On' : 'Off'}`;
-      $('btn-privacy-diag').classList.toggle('selected', on);
+      privBtn.textContent = `Privacy Mode: ${on ? 'On' : 'Off'}`;
+      setActive(privBtn, 'selected', on);
     }
-    if ($('btn-auto-learn-diag')) {
+    const alBtn = $('btn-auto-learn-diag');
+    if (alBtn) {
       const al = LoopEngine.isAutoLearn();
-      $('btn-auto-learn-diag').textContent = `Auto-Learn: ${al ? 'On' : 'Off'}`;
-      $('btn-auto-learn-diag').classList.toggle('selected', al);
+      alBtn.textContent = `Auto-Learn: ${al ? 'On' : 'Off'}`;
+      setActive(alBtn, 'selected', al);
     }
   }
 
@@ -524,7 +543,7 @@ const DiagnosticDrawer = (() => {
           VoiceEngine.returnToIdle(true);
         }
       }
-      if (e.code === 'Space' && !open && curMode !== 'YOUTUBE_MODE') {
+      if (e.code === 'Space' && !open) {
         e.preventDefault();
         VoiceEngine.unlockAudio();
         if (VoiceEngine.isSleepState(curMode)) {
@@ -804,7 +823,6 @@ const DiagnosticDrawer = (() => {
           VoiceEngine.invalidateWakeCache();
           if (VoiceEngine.clearProviderAuthQuarantine) VoiceEngine.clearProviderAuthQuarantine();
           WeatherPollutionService.fetchAll();
-          LaptopBridge.ping(true);
           CloudGateway.ping(true);
           ApolloStore.setTTSDiag(
             cfg.geminiKey ? 'warn' : 'err',
@@ -862,12 +880,11 @@ const DiagnosticDrawer = (() => {
     };
     if ($('btn-sync-memory')) $('btn-sync-memory').onclick = async () => {
       const st = ApolloStore.get();
-      const okBr = await LaptopBridge.syncMemory('both');
       const okGw = await CloudGateway.syncMemory('both');
       syncUI();
-      if (okBr || okGw) showToast('Shared memory synced');
+      if (okGw) showToast('Shared memory synced');
       else if (st.gateway?.online && st.gateway?.guest) showToast('Guest Mode: Shared KV Memory & Calendar are owner-only');
-      else showToast('No Bridge or Gateway online to sync');
+      else showToast('Gateway offline — cannot sync memory');
     };
     if ($('btn-soundscape-diag')) $('btn-soundscape-diag').onclick = () => {
       SoundscapeEngine.toggle('rain');

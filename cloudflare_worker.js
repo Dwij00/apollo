@@ -115,13 +115,18 @@ function arrayBufferToBase64(buf) {
 async function handleWorkerTts(payload, env) {
   const cleanText = String(payload?.text || "").trim().slice(0, 600);
   if (!cleanText) return jsonResponse({ ok: false, error: "Empty text" }, 400, { "X-Apollo-Route": "tts" });
-  const voice = String(payload?.voice || "Zubenelgenubi").trim();
+  const rawVoice = String(payload?.voice || "").trim();
+  const voice = rawVoice && !/^voice(key)?_/i.test(rawVoice) ? rawVoice : "Charon";
 
   const ttsOrder = ["groq_tts", "gemini_tts"];
   const allCooling = ttsOrder.every((p) => isInCooldown(p));
+  const errors = [];
 
   for (const p of ttsOrder) {
-    if (!allCooling && isInCooldown(p)) continue;
+    if (!allCooling && isInCooldown(p)) {
+      errors.push(`${p}: cooldown`);
+      continue;
+    }
 
     if (p === "groq_tts" && env.GROQ_API_KEY) {
       try {
@@ -152,10 +157,16 @@ async function handleWorkerTts(payload, env) {
               { "X-Apollo-Provider": "groq:orpheus-troy", "X-Apollo-Route": "tts" }
             );
           }
-        } else if (res.status === 429 || res.status >= 500) {
-          markCooldown("groq_tts", `tts HTTP ${res.status}`);
+          errors.push(`groq_tts: empty audio (${buf.byteLength}B)`);
+        } else {
+          const errTxt = (await res.text().catch(() => "")).slice(0, 180);
+          errors.push(`groq_tts: HTTP ${res.status} ${errTxt}`);
+          if (res.status === 429 || res.status >= 500) {
+            markCooldown("groq_tts", `tts HTTP ${res.status}`);
+          }
         }
       } catch (err) {
+        errors.push(`groq_tts: ${err?.name || "error"} ${err?.message || ""}`.trim());
         markCooldown("groq_tts", `tts ${err?.name || "error"}`);
       }
     }
@@ -177,9 +188,11 @@ async function handleWorkerTts(payload, env) {
           if (res.ok) {
             const j = await res.json();
             const parts = j?.candidates?.[0]?.content?.parts || [];
+            let foundAudio = false;
             for (const part of parts) {
               const inl = part?.inlineData || part?.inline_data;
               if (inl?.data) {
+                foundAudio = true;
                 const providerTag = `gemini:${model}`;
                 return jsonResponse(
                   {
@@ -193,11 +206,17 @@ async function handleWorkerTts(payload, env) {
                 );
               }
             }
-          } else if (res.status === 429 || res.status >= 500) {
-            markCooldown("gemini_tts", `tts HTTP ${res.status}`);
-            break;
+            if (!foundAudio) errors.push(`gemini_tts(${model}): HTTP 200 no audio data`);
+          } else {
+            const errTxt = (await res.text().catch(() => "")).slice(0, 180);
+            errors.push(`gemini_tts(${model}): HTTP ${res.status} ${errTxt}`);
+            if (res.status === 429 || res.status >= 500) {
+              markCooldown("gemini_tts", `tts HTTP ${res.status}`);
+              break;
+            }
           }
         } catch (err) {
+          errors.push(`gemini_tts(${model}): ${err?.name || "error"} ${err?.message || ""}`.trim());
           markCooldown("gemini_tts", `tts ${err?.name || "error"}`);
           break;
         }
@@ -206,7 +225,7 @@ async function handleWorkerTts(payload, env) {
   }
 
   return jsonResponse(
-    { ok: false, error: "No TTS provider succeeded on Worker" },
+    { ok: false, error: "No TTS provider succeeded on Worker", details: errors },
     503,
     { "X-Apollo-Route": "tts" }
   );

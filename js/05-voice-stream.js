@@ -1014,18 +1014,32 @@ const VoiceEngine = (() => {
     }
 
     if (st.config.gatewayUrl && CloudGateway.tts) {
-      const gwTts = await CloudGateway.tts(cleanText, ConfigLoader.activeVoiceName(st.config) || 'Zubenelgenubi', sig);
-      if (gwTts && gwTts.data) {
+      const gwTts = await CloudGateway.tts(cleanText, ConfigLoader.activeVoiceName(st.config) || 'Charon', sig);
+      if (gwTts && gwTts.ok && (gwTts.arrayBuffer || gwTts.data)) {
         try {
-          const rawBuf = b64ToArrayBuffer(gwTts.data);
-          const isWav = hasRiffHeader(rawBuf) || /wav/i.test(gwTts.mimeType || '');
-          const decodeBuf = isWav ? rawBuf : wrapPcmAsWav(rawBuf, 24000, 1);
+          const rawBuf = gwTts.arrayBuffer ? gwTts.arrayBuffer : b64ToArrayBuffer(gwTts.data);
+          const mimeStr = String(gwTts.mimeType || 'audio/wav');
+          const isContainer = hasRiffHeader(rawBuf) || /(wav|mpeg|mp3|ogg|webm|mp4|aac)/i.test(mimeStr);
+          const rateMatch = mimeStr.match(/rate=(\d+)/i);
+          const sampleRate = rateMatch ? Math.max(8000, parseInt(rateMatch[1], 10) || 24000) : 24000;
+          const decodeBuf = isContainer ? rawBuf : wrapPcmAsWav(rawBuf, sampleRate, 1);
+          const playMime = isContainer ? (mimeStr.split(';')[0] || 'audio/wav') : 'audio/wav';
           let dec = null;
           try { dec = await getAudioContext().decodeAudioData(decodeBuf.slice(0)); } catch (_) {}
-          ApolloStore.setTTSDiag('ok', `Voice: Edge Gateway (${gwTts.provider || 'worker'})`, 'Worker key vault voice active');
-          if (cleanText.length <= 80) geminiTtsMemo.set(memoKey, { buffer: dec, rawWavBuf: decodeBuf });
-          return { buffer: dec, rawWavBuf: decodeBuf, error: null, provider: 'gateway' };
-        } catch (_) {}
+          const provTag = gwTts.provider || 'worker';
+          ApolloStore.setTTSDiag('ok', `Voice: Worker TTS (${provTag})`, `Route: POST /api/tts · ${Math.round(decodeBuf.byteLength / 1024)} KB`);
+          if (cleanText.length <= 80) geminiTtsMemo.set(memoKey, { buffer: dec, rawWavBuf: decodeBuf, mimeType: playMime });
+          return { buffer: dec, rawWavBuf: decodeBuf, mimeType: playMime, error: null, provider: 'gateway' };
+        } catch (decErr) {
+          console.warn('[Apollo TTS] Worker audio decode error:', (decErr && decErr.message) ? decErr.message : String(decErr));
+        }
+      } else if (gwTts && !gwTts.ok) {
+        const gwErr = `${gwTts.status ? 'HTTP ' + gwTts.status + ': ' : ''}${gwTts.error || 'Worker TTS failed'}`;
+        console.warn('[Apollo TTS] Worker fallback trigger:', gwErr);
+        if (!apiKey && !groqKey) {
+          ApolloStore.setTTSDiag('err', `Voice: Worker TTS failed — ${gwErr}`, 'Route: POST /api/tts → browser fallback');
+          return { buffer: null, rawWavBuf: null, error: gwErr };
+        }
       }
     }
 
@@ -1223,42 +1237,30 @@ const VoiceEngine = (() => {
     return { buffer: null, rawWavBuf: null, error: primaryError };
   }
 
-  // Preload local ./yes-master.wav/.mp3 OR cached localStorage WAV OR pre-warm in background
+  // Load cached localStorage "Yes, master." WAV OR pre-warm via Worker/Gemini TTS (no local mp3/wav fetch to avoid 404s)
   async function preloadLocalWakeClip() {
-    if (location.protocol !== 'file:') {
-      for (const path of ['./yes-master.wav', './yes-master.mp3']) {
-        try {
-          const res = await fetch(path, { cache: 'force-cache' });
-          if (res.ok) {
-            const buf = await res.arrayBuffer();
-            wakeClipRawWavBuf = buf.slice(0);
-            wakeClipBuffer = await getAudioContext().decodeAudioData(buf);
-            wakeClipSourceLabel = path;
-            return;
-          }
-        } catch (_) {}
-      }
-    }
-    // Check localStorage cached "Yes, master." for instant <30ms playback across reloads
-    const voiceName = ConfigLoader.activeVoiceName(ApolloStore.get().config);
+    const st = ApolloStore.get();
+    const voiceName = ConfigLoader.activeVoiceName(st.config);
     try {
       const cached = JSON.parse(localStorage.getItem(LS.WAKE_CACHE) || 'null');
       if (cached && cached.voice === voiceName && cached.b64) {
         const buf = b64ToArrayBuffer(cached.b64);
         wakeClipRawWavBuf = buf.slice(0);
         wakeClipBuffer = await getAudioContext().decodeAudioData(buf);
+        wakeClipSourceLabel = 'cache';
         return;
       }
     } catch (_) {}
 
-    // Background pre-warm 1.5s after boot so the fastest Zubenelgenubi route & wake clip are ready immediately
-    if (ApolloStore.get().config.geminiKey) {
+    // Background pre-warm 2s after boot via Worker TTS or direct Gemini key
+    if (st.config.gatewayUrl || st.config.geminiKey) {
       setTimeout(async () => {
-        if (wakeClipBuffer && localStorage.getItem('apollo_tts_route')) return;
+        if (wakeClipBuffer || wakeClipRawWavBuf) return;
         const { buffer, rawWavBuf } = await synthesizeGeminiTTS('Yes, master.');
         if (buffer || rawWavBuf) {
           wakeClipBuffer = buffer;
           wakeClipRawWavBuf = rawWavBuf || null;
+          wakeClipSourceLabel = 'cached';
           if (rawWavBuf && rawWavBuf.byteLength < 350000) {
             try {
               localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
@@ -1351,11 +1353,11 @@ const VoiceEngine = (() => {
     stopAudioPlayback(true);
   });
 
-  function playRawWavElement(rawWavBuf, seq) {
+  function playRawWavElement(rawWavBuf, seq, mimeType = 'audio/wav') {
     return new Promise((resolve) => {
       if (seq !== speakingSeq || !rawWavBuf) return resolve(false);
       let settled = false;
-      const blob = new Blob([rawWavBuf], { type: 'audio/wav' });
+      const blob = new Blob([rawWavBuf], { type: mimeType || 'audio/wav' });
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audio.volume = getEffectiveVolume();
@@ -1406,7 +1408,7 @@ const VoiceEngine = (() => {
     // If WebAudio is still suspended or decode failed, play the exact same Zubenelgenubi WAV via HTMLAudioElement!
     if (!buffer || ctx.state !== 'running') {
       if (rawWavBuf) {
-        await playRawWavElement(rawWavBuf, seq);
+        await playRawWavElement(rawWavBuf, seq, opts.mimeType || 'audio/wav');
       }
       return;
     }
@@ -1585,8 +1587,11 @@ const VoiceEngine = (() => {
         UIMotion.syncTargets();
       }
       if (!opts.hideTranscript) {
-        $('transcript-line').classList.remove('muted-hint');
-        $('transcript-line').textContent = clean;
+        const tl = $('transcript-line');
+        if (tl) {
+          tl.classList.remove('muted-hint');
+          tl.textContent = clean;
+        }
       }
     };
     if (!opts.deferVisualUntilAudio) triggerVisualReveal();
@@ -1661,12 +1666,12 @@ const VoiceEngine = (() => {
         ]);
       };
 
-      // Manual AbortController + 3.5s timeout wrapper for /api/tts answer chunks (Chrome 80-83 safe, no AbortSignal.timeout)
+      // Manual AbortController + 9.0s timeout wrapper for /api/tts answer chunks (Chrome 80-83 safe, no AbortSignal.timeout)
       const fetchChunkWithTimeout = (chunkText, prePromise) => {
         if (prePromise) {
           return Promise.race([
             prePromise,
-            new Promise((res) => setTimeout(() => res({ buffer: null, rawWavBuf: null, error: '3.5s timeout' }), 3500))
+            new Promise((res) => setTimeout(() => res({ buffer: null, rawWavBuf: null, error: '9.0s timeout' }), 9000))
           ]);
         }
         const ctrl = new AbortController();
@@ -1675,8 +1680,8 @@ const VoiceEngine = (() => {
         const timeoutPromise = new Promise((res) => {
           timerId = setTimeout(() => {
             try { ctrl.abort(); } catch (_) {}
-            res({ buffer: null, rawWavBuf: null, error: '3.5s timeout' });
-          }, 3500);
+            res({ buffer: null, rawWavBuf: null, error: '9.0s timeout' });
+          }, 9000);
         });
         const ttsPromise = synthesizeGeminiTTS(chunkText, ctrl.signal).then((res) => {
           clearTimeout(timerId);
@@ -1728,7 +1733,7 @@ const VoiceEngine = (() => {
         ApolloInterruptController.queue.push(nextPromise);
         for (let i = 0; i < sentences.length; i++) {
           if (isTurnStale()) return false;
-          const { buffer, rawWavBuf, error } = await nextPromise;
+          const { buffer, rawWavBuf, mimeType, error } = await nextPromise;
           if (error) lastTtsErr = error;
           if (isTurnStale()) return false;
           if (i + 1 < sentences.length) {
@@ -1739,7 +1744,7 @@ const VoiceEngine = (() => {
           if (buffer || rawWavBuf) {
             anyPlayed = true;
             triggerVisualReveal();
-            await playAudioBuffer(buffer, mySeq, rawWavBuf, opts);
+            await playAudioBuffer(buffer, mySeq, rawWavBuf, { ...opts, mimeType: mimeType || 'audio/wav' });
           } else {
             anyPlayed = true;
             triggerVisualReveal();
@@ -1749,7 +1754,7 @@ const VoiceEngine = (() => {
         }
       } else {
         const singlePre = findPrePromise(clean);
-        const { buffer, rawWavBuf, error, provider } = opts.isWakeAck
+        const { buffer, rawWavBuf, mimeType, error, provider } = opts.isWakeAck
           ? await raceTts(singlePre || synthesizeGeminiTTS(clean))
           : await raceTts(fetchChunkWithTimeout(clean, singlePre));
         if (error) lastTtsErr = error;
@@ -1762,14 +1767,14 @@ const VoiceEngine = (() => {
             if (rawWavBuf && rawWavBuf.byteLength < 350000) {
               try {
                 localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
-                  voice: ConfigLoader.activeVoiceName(ApolloStore.get().config) || 'Zubenelgenubi',
+                  voice: ConfigLoader.activeVoiceName(ApolloStore.get().config) || 'Charon',
                   b64: arrayBufferToB64(rawWavBuf)
                 }));
               } catch (_) {}
             }
           }
           triggerVisualReveal();
-          await playAudioBuffer(buffer, mySeq, rawWavBuf, opts);
+          await playAudioBuffer(buffer, mySeq, rawWavBuf, { ...opts, mimeType: mimeType || 'audio/wav' });
         } else {
           anyPlayed = true;
           triggerVisualReveal();
@@ -1914,8 +1919,11 @@ const VoiceEngine = (() => {
     const silenceMs = 6000;
     ApolloStore.setMode('FOLLOW_UP');
     commandCaptureActive = true;
-    $('transcript-line').classList.add('muted-hint');
-    $('transcript-line').textContent = 'Listening for follow-up…';
+    const tlFu = $('transcript-line');
+    if (tlFu) {
+      tlFu.classList.add('muted-hint');
+      tlFu.textContent = 'Listening for follow-up…';
+    }
     playFollowUpChime();
     showFollowUpPill(silenceMs);
     UIMotion.syncTargets();
@@ -2051,8 +2059,10 @@ const VoiceEngine = (() => {
       try { activeRecorder.onstop = null; activeRecorder.stop(); } catch (_) {}
     }
     activeRecorder = null;
-    $('status-pill').classList.remove('visible');
-    $('transcript-line').textContent = '';
+    const spIdle = $('status-pill');
+    if (spIdle) spIdle.classList.remove('visible');
+    const tlIdle = $('transcript-line');
+    if (tlIdle) tlIdle.textContent = '';
 
     // Stay on active Timer / Stopwatch / Pomodoro tab unless the user explicitly demands the main clock!
     NativeBridge.abandonAudioFocus();
@@ -2102,7 +2112,8 @@ const VoiceEngine = (() => {
     MusicModeRenderer.stop();
     commandCaptureActive = false;
     st.activeCard = null;
-    $('status-pill').classList.remove('visible');
+    const spSleep = $('status-pill');
+    if (spSleep) spSleep.classList.remove('visible');
 
     st.sleep.active = true;
     st.sleep.tier = normTier;
@@ -2608,8 +2619,11 @@ const VoiceEngine = (() => {
                 playWakeChime();
                 ApolloStore.setMode('LISTENING');
                 UIMotion.syncTargets();
-                $('transcript-line').classList.remove('muted-hint');
-                $('transcript-line').textContent = after;
+                const tlVad = $('transcript-line');
+                if (tlVad) {
+                  tlVad.classList.remove('muted-hint');
+                  tlVad.textContent = after;
+                }
                 await processUserCommand(after);
               } else {
                 await summonApollo(true);
@@ -2677,8 +2691,11 @@ const VoiceEngine = (() => {
         const isWhisperGhost = peakRms < 0.015 && /^(thank you\.?|thanks\.?|you\.?|bye\.?|okay\.?)$/i.test((text || '').trim());
         const normText = normalizeDomainTranscript(text);
         if (normText && !isWhisperGhost && normText.replace(/[^a-z0-9]/gi, '').length > 0) {
-          $('transcript-line').classList.remove('muted-hint');
-          $('transcript-line').textContent = normText;
+          const tlRec = $('transcript-line');
+          if (tlRec) {
+            tlRec.classList.remove('muted-hint');
+            tlRec.textContent = normText;
+          }
           const cleaned = stripLeadingWakeWord(normText);
           if (cleaned) {
             commandCaptureActive = false;
@@ -2689,17 +2706,23 @@ const VoiceEngine = (() => {
           if (isFollowUp) {
             if (ApolloStore.get().mode === 'FOLLOW_UP') handleFollowUpSilence();
           } else {
-            $('transcript-line').classList.add('muted-hint');
-            $('transcript-line').textContent = 'Listening…';
+            const tlRec2 = $('transcript-line');
+            if (tlRec2) {
+              tlRec2.classList.add('muted-hint');
+              tlRec2.textContent = 'Listening…';
+            }
             startFallbackVoiceCapture({ isFollowUp: true, silenceTimeoutMs: 4500 });
           }
         } else if (isFollowUp) {
           if (ApolloStore.get().mode === 'FOLLOW_UP') handleFollowUpSilence();
         } else {
-          $('transcript-line').classList.add('muted-hint');
-          $('transcript-line').textContent = ApolloStore.get().config.geminiKey || ApolloStore.get().config.groqKey
-            ? 'Did not catch that — tap Clock or say "Apollo"'
-            : 'Add Gemini/Groq API key for mic transcription';
+          const tlRec3 = $('transcript-line');
+          if (tlRec3) {
+            tlRec3.classList.add('muted-hint');
+            tlRec3.textContent = ApolloStore.get().config.gatewayUrl || ApolloStore.get().config.geminiKey || ApolloStore.get().config.groqKey
+              ? 'Did not catch that — tap Clock or say "Apollo"'
+              : 'Add Gemini/Groq API key for mic transcription';
+          }
           setTimeout(() => { if (ApolloStore.get().mode === 'LISTENING') returnToIdle(); }, 2500);
         }
       };
@@ -2709,10 +2732,13 @@ const VoiceEngine = (() => {
         isAndroidDevice ? 'Tap Recorder (Tablet)' : 'MediaRecorder (Brave-Safe)',
         'Mic: Recording now (tap Listen to send, or pause speaking)'
       );
-      $('transcript-line').classList.add('muted-hint');
-      $('transcript-line').textContent = isFollowUp
-        ? 'Listening for follow-up… (speak now)'
-        : 'Listening… Speak now (tap Listen when done)';
+      const tlStart = $('transcript-line');
+      if (tlStart) {
+        tlStart.classList.add('muted-hint');
+        tlStart.textContent = isFollowUp
+          ? 'Listening for follow-up… (speak now)'
+          : 'Listening… Speak now (tap Listen when done)';
+      }
 
       let elapsed = 0;
       const noSpeechTimeout = isFollowUp ? (opts.silenceTimeoutMs || 5000) : 6000;
@@ -3091,8 +3117,11 @@ const VoiceEngine = (() => {
     ApolloStore.setMode('LISTENING');
     commandCaptureActive = false;
     wakeAckPlaying = true;
-    $('transcript-line').classList.remove('muted-hint');
-    $('transcript-line').textContent = (wakeClipBuffer || wakeClipRawWavBuf) ? 'Yes, master.' : 'Listening…';
+    const tlSummon = $('transcript-line');
+    if (tlSummon) {
+      tlSummon.classList.remove('muted-hint');
+      tlSummon.textContent = (wakeClipBuffer || wakeClipRawWavBuf) ? 'Yes, master.' : 'Listening…';
+    }
     UIMotion.syncTargets();
     playWakeChime();
     await ensureMicAmplitude();
@@ -3100,41 +3129,49 @@ const VoiceEngine = (() => {
 
     try {
       if (wakeClipBuffer || wakeClipRawWavBuf) {
-        const completed = await speak('Yes, master.', { isWakeAck: true, keepMode: true, hideTranscript: true, enterFollowUp: false });
-        if (!completed || myTurn !== turnSeq || ApolloStore.get().mode !== 'LISTENING') return;
+        // Race cached wake ack playback with a 2.2s safety cap so listening NEVER freezes on "Yes, master."
+        await Promise.race([
+          speak('Yes, master.', { isWakeAck: true, keepMode: true, hideTranscript: true, enterFollowUp: false }).catch(() => false),
+          new Promise((r) => setTimeout(() => r(false), 2200))
+        ]);
+        if (myTurn !== turnSeq || ApolloStore.get().mode !== 'LISTENING') return;
         await new Promise((r) => setTimeout(r, 60));
-        speechMutedForTTS = false;
-        ttsCooldownUntil = 0;
       } else {
         if (!manual && isAndroidDevice && !NativeBridge.hasVoice() && !useRecorderFallback && recognitionRunning) {
           safeStopRecognition();
           await new Promise((r) => setTimeout(r, 120));
         }
-        if (ApolloStore.get().config.geminiKey) {
+        if (ApolloStore.get().config.gatewayUrl || ApolloStore.get().config.geminiKey) {
           synthesizeGeminiTTS('Yes, master.').then(({ buffer, rawWavBuf }) => {
             if (buffer || rawWavBuf) {
               wakeClipBuffer = buffer;
               wakeClipRawWavBuf = rawWavBuf || null;
+              wakeClipSourceLabel = 'cached';
               if (rawWavBuf && rawWavBuf.byteLength < 350000) {
                 try {
                   localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
-                    voice: ConfigLoader.activeVoiceName(ApolloStore.get().config) || 'Zubenelgenubi',
+                    voice: ConfigLoader.activeVoiceName(ApolloStore.get().config) || 'Charon',
                     b64: arrayBufferToB64(rawWavBuf)
                   }));
                 } catch (_) {}
               }
             }
-          });
+          }).catch(() => {});
         }
       }
     } finally {
       wakeAckPlaying = false;
+      speechMutedForTTS = false;
+      ttsCooldownUntil = 0;
     }
     if (myTurn !== turnSeq || ApolloStore.get().mode !== 'LISTENING') return;
 
     commandCaptureActive = true;
-    $('transcript-line').classList.add('muted-hint');
-    $('transcript-line').textContent = 'Listening…';
+    const tlListen = $('transcript-line');
+    if (tlListen) {
+      tlListen.classList.add('muted-hint');
+      tlListen.textContent = 'Listening…';
+    }
 
     if (useRecorderFallback) {
       startFallbackVoiceCapture();
@@ -3230,8 +3267,11 @@ const VoiceEngine = (() => {
     lastInterimText = '';
     const normalized = normalizeDomainTranscript(rawText);
     if (ApolloStore.get().mode === 'FOLLOW_UP' && !findApolloWakeMatch(normalized) && isAmbientThirdPersonAside(normalized)) {
-      $('transcript-line').classList.add('muted-hint');
-      $('transcript-line').textContent = 'Listening for follow-up…';
+      const tlC1 = $('transcript-line');
+      if (tlC1) {
+        tlC1.classList.add('muted-hint');
+        tlC1.textContent = 'Listening for follow-up…';
+      }
       followUpTimer = setTimeout(() => handleFollowUpSilence(), 5000);
       return;
     }
@@ -3240,12 +3280,18 @@ const VoiceEngine = (() => {
       // User only said "Apollo" during follow-up/listening — keep listening without locking up!
       const curMode = ApolloStore.get().mode;
       if (curMode === 'FOLLOW_UP') {
-        $('transcript-line').classList.add('muted-hint');
-        $('transcript-line').textContent = 'Listening for follow-up…';
+        const tlC2 = $('transcript-line');
+        if (tlC2) {
+          tlC2.classList.add('muted-hint');
+          tlC2.textContent = 'Listening for follow-up…';
+        }
         followUpTimer = setTimeout(() => handleFollowUpSilence(), 5000);
       } else if (curMode === 'LISTENING') {
-        $('transcript-line').classList.add('muted-hint');
-        $('transcript-line').textContent = 'Listening…';
+        const tlC3 = $('transcript-line');
+        if (tlC3) {
+          tlC3.classList.add('muted-hint');
+          tlC3.textContent = 'Listening…';
+        }
         followUpTimer = setTimeout(() => { if (ApolloStore.get().mode === 'LISTENING') returnToIdle(false); }, 6000);
       } else {
         commandCaptureActive = false;
@@ -3416,8 +3462,11 @@ const VoiceEngine = (() => {
       ApolloStore.setMode('LISTENING');
       UIMotion.syncTargets();
     }
-    $('transcript-line').classList.remove('muted-hint');
-    $('transcript-line').textContent = text;
+    const tlCap = $('transcript-line');
+    if (tlCap) {
+      tlCap.classList.remove('muted-hint');
+      tlCap.textContent = text;
+    }
     lastInterimText = text;
     lastInterimAt = Date.now();
     liveUtteranceBuffer = text;
@@ -5554,11 +5603,16 @@ const VoiceEngine = (() => {
       const slowTxt = estLane.key === 'web'
         ? 'Checking live sources — this will take a few seconds…'
         : 'Working carefully on a thorough answer…';
-      $('status-pill-text').textContent = slowTxt;
+      const spt1 = $('status-pill-text');
+      if (spt1) spt1.textContent = slowTxt;
       if (typeof ThinkingAnimEngine !== 'undefined') ThinkingAnimEngine.setCaption(slowTxt);
-      $('status-pill').classList.add('visible');
-      $('transcript-line').classList.add('muted-hint');
-      $('transcript-line').textContent = 'Taking a moment to gather accurate details…';
+      const sp1 = $('status-pill');
+      if (sp1) sp1.classList.add('visible');
+      const tl1 = $('transcript-line');
+      if (tl1) {
+        tl1.classList.add('muted-hint');
+        tl1.textContent = 'Taking a moment to gather accurate details…';
+      }
       if (!ApolloStore.get().isMuted) {
         lastSpokenEchoText = 'one moment.';
         lastSpokenEchoUntil = Date.now() + 2500;
@@ -5568,9 +5622,11 @@ const VoiceEngine = (() => {
     const patientWarnTimer = setTimeout(() => {
       if (brainSettled || myTurn !== turnSeq || ApolloStore.get().mode !== 'THINKING') return;
       const patTxt = 'Still working — waiting patiently for the best answer…';
-      $('status-pill-text').textContent = patTxt;
+      const spt2 = $('status-pill-text');
+      if (spt2) spt2.textContent = patTxt;
       if (typeof ThinkingAnimEngine !== 'undefined') ThinkingAnimEngine.setCaption(patTxt);
-      $('status-pill').classList.add('visible');
+      const sp2 = $('status-pill');
+      if (sp2) sp2.classList.add('visible');
     }, 10000);
 
     let aiResult;
@@ -5672,12 +5728,15 @@ const VoiceEngine = (() => {
     if (typeof ThinkingAnimEngine !== 'undefined') ThinkingAnimEngine.sync('THINKING', label || 'Thinking…');
     clearTimeout(thinkingPillTimer);
     clearTimeout(thinkingPulseTimer);
-    $('status-pill-text').textContent = label || 'Thinking…';
+    const spt3 = $('status-pill-text');
+    if (spt3) spt3.textContent = label || 'Thinking…';
     if (immediate) {
-      $('status-pill').classList.add('visible');
+      const sp3 = $('status-pill');
+      if (sp3) sp3.classList.add('visible');
     } else {
       thinkingPillTimer = setTimeout(() => {
-        if (ApolloStore.get().mode === 'THINKING') $('status-pill').classList.add('visible');
+        const sp4 = $('status-pill');
+        if (ApolloStore.get().mode === 'THINKING' && sp4) sp4.classList.add('visible');
       }, 900);
     }
     thinkingPulseTimer = setTimeout(() => {
@@ -5688,7 +5747,8 @@ const VoiceEngine = (() => {
   function hideThinking() {
     clearTimeout(thinkingPillTimer);
     clearTimeout(thinkingPulseTimer);
-    $('status-pill').classList.remove('visible');
+    const sp5 = $('status-pill');
+    if (sp5) sp5.classList.remove('visible');
   }
 
   function extractFirstJsonObject(str) {
@@ -7021,8 +7081,10 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
   function toggleMute() {
     const st = ApolloStore.get();
     st.isMuted = !st.isMuted;
-    $('presence-dot').classList.toggle('muted', st.isMuted);
-    $('presence-label').textContent = st.isMuted ? 'MIC MUTED' : 'APOLLO READY';
+    const pd = $('presence-dot');
+    if (pd) pd.classList.toggle('muted', st.isMuted);
+    const pl = $('presence-label');
+    if (pl) pl.textContent = st.isMuted ? 'MIC MUTED' : 'APOLLO READY';
     const muteLbl = $('btn-mute-mic-label') || $('btn-mute-mic');
     if (muteLbl) muteLbl.textContent = st.isMuted ? 'Unmute Mic' : 'Mute Mic';
     if (st.isMuted) {

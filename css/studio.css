@@ -903,10 +903,10 @@ body[data-state="BEDSIDE_SLEEP"] .sleep-whisper { display: none; }
   box-sizing: border-box; max-width: 100%;
 }
 .studio-tab-btn {
-  min-width: 0; min-height: 40px; padding: 8px 4px; border-radius: 8px;
+  min-width: 0; min-height: 40px; padding: 6px 2px; border-radius: 8px;
   border: 1px solid transparent; background: transparent;
-  color: var(--ink-secondary); font-size: 10.5px; font-weight: 600;
-  letter-spacing: 0.03em; text-transform: uppercase; cursor: pointer;
+  color: var(--ink-secondary); font-size: 9px; font-weight: 600;
+  letter-spacing: 0.01em; text-transform: uppercase; cursor: pointer;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
   transition: transform var(--dur-tap) var(--ease-out), opacity var(--dur-ui) var(--ease-out), background-color var(--dur-ui) var(--ease-out), color var(--dur-ui) var(--ease-out), border-color var(--dur-ui) var(--ease-out);
 }

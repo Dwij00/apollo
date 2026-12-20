@@ -1340,17 +1340,40 @@ const CloudGateway = (() => {
     } catch (_) { return null; }
   }
 
-  async function tts(text, voice = 'Zubenelgenubi', signal = null) {
+  async function tts(text, voice = 'Charon', signal = null) {
     const st = ApolloStore.get();
     if (!st.config.gatewayUrl) return null;
     try {
       const res = await fetchWithTimeout(`${st.config.gatewayUrl}/api/tts`, {
         method: 'POST', headers: authHeaders(), body: JSON.stringify({ text, voice })
       }, 9500, signal);
-      if (!res.ok) return null;
+      if (!res.ok) {
+        let errBody = '';
+        try { errBody = await res.text(); } catch (_) {}
+        console.warn('[Apollo TTS] Worker /api/tts failed:', res.status, errBody.slice(0, 300));
+        return { ok: false, status: res.status, error: errBody.slice(0, 220) || ('HTTP ' + res.status) };
+      }
+      const ctype = (res.headers.get('content-type') || '').toLowerCase();
+      const hdrProvider = res.headers.get('X-Apollo-Provider') || 'worker';
+      if (ctype.indexOf('audio/') === 0 || ctype.indexOf('application/octet-stream') === 0) {
+        const ab = await res.arrayBuffer();
+        if (ab && ab.byteLength > 64) {
+          return { ok: true, provider: hdrProvider, mimeType: ctype.split(';')[0] || 'audio/wav', arrayBuffer: ab };
+        }
+        console.warn('[Apollo TTS] Worker /api/tts returned empty binary audio:', ctype, ab ? ab.byteLength : 0);
+        return { ok: false, status: res.status, error: 'Empty binary audio' };
+      }
       const d = await res.json();
-      return (d && d.ok && d.data) ? d : null;
-    } catch (_) { return null; }
+      if (d && d.ok && d.data) {
+        return { ok: true, provider: d.provider || hdrProvider, mimeType: d.mimeType || d.mime_type || 'audio/wav', data: d.data };
+      }
+      console.warn('[Apollo TTS] Worker /api/tts JSON missing audio data:', d);
+      return { ok: false, status: res.status, error: (d && d.error) ? String(d.error) : 'Missing audio data' };
+    } catch (err) {
+      if (err && err.name === 'AbortError') return null;
+      console.warn('[Apollo TTS] Worker /api/tts error:', (err && err.message) ? err.message : String(err));
+      return { ok: false, status: 0, error: (err && err.message) ? err.message : String(err) };
+    }
   }
 
   async function syncMemory(mode = 'both') {
