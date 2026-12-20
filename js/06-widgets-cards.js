@@ -2407,17 +2407,80 @@ const CardRenderer = (() => {
   });
 
   let autoDismissTimer = null;
-  function scheduleAutoDismiss(card) {
-    clearTimeout(autoDismissTimer);
-    autoDismissTimer = null;
-    if (!card || ['alarm_ringing', 'timer', 'pomodoro', 'stopwatch', 'quiz'].includes(card.type)) return;
-    const sec = (typeof CustomLayoutEngine !== 'undefined') ? Number(CustomLayoutEngine.get().widgets.answer.autoDismissSec) : 0;
-    if (!sec || sec <= 0) return;
+  function cancelCardAutoDismiss() {
+    if (autoDismissTimer) {
+      clearTimeout(autoDismissTimer);
+      autoDismissTimer = null;
+    }
+  }
+
+  function isVoiceBusyForCard() {
+    const st = ApolloStore.get();
+    if (st.mode === 'LISTENING' || st.mode === 'THINKING' || st.mode === 'FOLLOW_UP') return true;
+    if (typeof VoiceEngine !== 'undefined' && VoiceEngine.isSpeaking && VoiceEngine.isSpeaking()) return true;
+    return false;
+  }
+
+  function getCardAutoDismissMs(card) {
+    if (!card) return 0;
+    if (card.type === 'alarm_ringing' || card.type === 'summary_stream') return 0;
+    const st = ApolloStore.get();
+    if (st.ringingAlarm) return 0;
+    const cfgSec = (typeof CustomLayoutEngine !== 'undefined') ? Number(CustomLayoutEngine.get().widgets.answer.autoDismissSec) : 0;
+    if (cfgSec && cfgSec > 0) return cfgSec * 1000;
+    if (card.type === 'summary' || !card.type) {
+      const body = String(card.data?.body || '');
+      if (body.length > 240 || body.split(/\r?\n/).length >= 5) return 12000;
+    }
+    return 10000;
+  }
+
+  function scheduleCardAutoDismiss(ms) {
+    cancelCardAutoDismiss();
+    const st = ApolloStore.get();
+    const card = st.activeCard;
+    if (!card || card.type === 'alarm_ringing' || card.type === 'summary_stream' || st.ringingAlarm) return;
+    if (isVoiceBusyForCard()) return;
+    const delayMs = (typeof ms === 'number' && ms > 0) ? ms : getCardAutoDismissMs(card);
+    if (!delayMs || delayMs <= 0) return;
     autoDismissTimer = setTimeout(() => {
-      if (ApolloStore.get().activeCard === card && typeof VoiceEngine !== 'undefined') {
+      autoDismissTimer = null;
+      const cur = ApolloStore.get();
+      if (!cur.activeCard || cur.activeCard !== card || cur.activeCard.type === 'alarm_ringing' || cur.ringingAlarm) return;
+      if (isVoiceBusyForCard()) return;
+      if (typeof VoiceEngine !== 'undefined' && VoiceEngine.returnToIdle) {
         VoiceEngine.returnToIdle(true);
       }
-    }, sec * 1000);
+    }, delayMs);
+  }
+
+  function bindCardInteractions(mount) {
+    if (mount && !mount._apolloCardInteractBound) {
+      mount._apolloCardInteractBound = true;
+      const resetDismissOnInteract = () => {
+        const st = ApolloStore.get();
+        if (!st.activeCard || st.activeCard.type === 'alarm_ringing' || st.ringingAlarm) return;
+        if (!isVoiceBusyForCard()) scheduleCardAutoDismiss();
+      };
+      mount.addEventListener('pointerdown', resetDismissOnInteract, { passive: true });
+      mount.addEventListener('touchstart', resetDismissOnInteract, { passive: true });
+      mount.addEventListener('wheel', resetDismissOnInteract, { passive: true });
+      mount.addEventListener('scroll', resetDismissOnInteract, { passive: true, capture: true });
+    }
+    const ov = $('active-overlay');
+    if (ov && !ov._apolloBackdropBound) {
+      ov._apolloBackdropBound = true;
+      ov.addEventListener('pointerdown', (e) => {
+        const st = ApolloStore.get();
+        if (!st.activeCard || st.activeCard.type === 'alarm_ringing' || st.ringingAlarm) return;
+        if (e.target && e.target.closest && e.target.closest('#card-mount, .active-controls-row, .quick-chips-row, #active-mini-clock, #status-pill, #thinking-stage, #follow-up-pill, button, a')) {
+          return;
+        }
+        cancelCardAutoDismiss();
+        if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('tap_backdrop');
+        if (typeof VoiceEngine !== 'undefined' && VoiceEngine.returnToIdle) VoiceEngine.returnToIdle(true);
+      });
+    }
   }
 
   function show(card) {
@@ -2425,11 +2488,12 @@ const CardRenderer = (() => {
     if (st.sleep?.silentOutput && card && card.type !== 'alarm_ringing' && card.type !== 'morning_handover') {
       return;
     }
+    cancelCardAutoDismiss();
     st.activeCard = card;
     render(card);
     renderQuickChips(card);
     UIMotion.syncTargets();
-    scheduleAutoDismiss(card);
+    if (!isVoiceBusyForCard()) scheduleCardAutoDismiss();
     requestAnimationFrame(() => {
       const curMode = ApolloStore.get().mode;
       const ov = $('active-overlay');
@@ -2444,9 +2508,9 @@ const CardRenderer = (() => {
   function render(card) {
     const mount = $('card-mount');
     if (!mount) return;
+    bindCardInteractions(mount);
     if (!card) {
-      clearTimeout(autoDismissTimer);
-      autoDismissTimer = null;
+      cancelCardAutoDismiss();
       if (mount.innerHTML) {
         mount.classList.add('exiting');
         setTimeout(() => {
@@ -3815,11 +3879,9 @@ const CardRenderer = (() => {
 
     const dismissBtn = $('btn-card-dismiss');
     if (dismissBtn) dismissBtn.onclick = () => {
+      cancelCardAutoDismiss();
       if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('dismiss');
       VoiceEngine.returnToIdle(true);
-    };
-    mount.onpointerdown = () => {
-      if (autoDismissTimer && ApolloStore.get().activeCard === card) scheduleAutoDismiss(card);
     };
   }
 
@@ -3828,6 +3890,8 @@ const CardRenderer = (() => {
     if (st.sleep?.silentOutput) return;
     const mount = $('card-mount');
     if (!mount) return;
+    bindCardInteractions(mount);
+    cancelCardAutoDismiss();
     const existing = mount.querySelector('#apollo-stream-body');
     if (existing && st.activeCard && st.activeCard.type === 'summary_stream') {
       existing.textContent = String(partialBody || '');
@@ -3847,6 +3911,7 @@ const CardRenderer = (() => {
       </div>`;
     const dismissBtn = $('btn-card-dismiss');
     if (dismissBtn) dismissBtn.onclick = () => {
+      cancelCardAutoDismiss();
       if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('tap_stop');
       VoiceEngine.returnToIdle(true);
     };
@@ -3854,7 +3919,7 @@ const CardRenderer = (() => {
     if (typeof UIMotion !== 'undefined' && UIMotion.syncTargets) UIMotion.syncTargets();
   }
 
-  return { show, render, streamSummary };
+  return { show, render, streamSummary, scheduleCardAutoDismiss, cancelCardAutoDismiss };
 })();
 
 /* =========================================================================

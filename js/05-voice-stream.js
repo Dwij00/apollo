@@ -376,6 +376,7 @@ const VoiceEngine = (() => {
   let followUpTimer = null;
   let thinkingPillTimer = null;
   let speakingSeq = 0;
+  let isSpeakingNow = false;
   let turnSeq = 0;
   let activeTurnAbort = null;
   let lastWakeAt = 0;
@@ -1260,6 +1261,7 @@ const VoiceEngine = (() => {
 
   function stopAudioPlayback(fromHook = false) {
     speakingSeq++;
+    isSpeakingNow = false;
     activeTtsAborts.forEach((ctrl) => {
       try { ctrl.abort(); } catch (_) {}
     });
@@ -1521,6 +1523,10 @@ const VoiceEngine = (() => {
       if (ApolloStore.get().mode === 'THINKING') { hideThinking(); returnToIdle(false); }
       return false;
     }
+    isSpeakingNow = true;
+    if (typeof CardRenderer !== 'undefined' && CardRenderer.cancelCardAutoDismiss) {
+      CardRenderer.cancelCardAutoDismiss();
+    }
     currentSpokenText = clean.toLowerCase();
     if (typeof SoundscapeEngine !== 'undefined') SoundscapeEngine.duck(true);
 
@@ -1743,7 +1749,18 @@ const VoiceEngine = (() => {
         playErrorCue();
       }
     } finally {
-      if (mySeq === speakingSeq) finishTTS();
+      if (mySeq === speakingSeq) {
+        isSpeakingNow = false;
+        finishTTS();
+        const stAfter = ApolloStore.get();
+        if (stAfter.activeCard && !opts.isWakeAck && stAfter.mode !== 'AMBIENT_IDLE' && stAfter.mode !== 'FOLLOW_UP' && stAfter.mode !== 'LISTENING' && stAfter.mode !== 'THINKING') {
+          if (opts.enterFollowUp === false || stAfter.mode !== 'SPEAKING') {
+            if (typeof CardRenderer !== 'undefined' && CardRenderer.scheduleCardAutoDismiss) {
+              CardRenderer.scheduleCardAutoDismiss();
+            }
+          }
+        }
+      }
     }
 
     const completed = mySeq === speakingSeq;
@@ -1866,6 +1883,9 @@ const VoiceEngine = (() => {
   function enterFollowUpWindow(isSecondPass = false) {
     clearFollowUpTimer();
     clearTimeout(interimCommitTimer);
+    if (typeof CardRenderer !== 'undefined' && CardRenderer.cancelCardAutoDismiss) {
+      CardRenderer.cancelCardAutoDismiss();
+    }
     lastInterimText = '';
     if (!isSecondPass) askedAnythingElse = false;
     if (ApolloStore.get().isMuted) {
@@ -1995,6 +2015,9 @@ const VoiceEngine = (() => {
     }
     cancelActiveTurn();
     clearFollowUpTimer();
+    if (typeof CardRenderer !== 'undefined' && CardRenderer.cancelCardAutoDismiss) {
+      CardRenderer.cancelCardAutoDismiss();
+    }
     clearTimeout(thinkingPillTimer);
     clearTimeout(wakeCommitTimer);
     clearTimeout(interimWatchdog);
@@ -2033,6 +2056,7 @@ const VoiceEngine = (() => {
 
     conversationHistory = [];
     ApolloStore.get().activeCard = null;
+    if (typeof CardRenderer !== 'undefined' && CardRenderer.render) CardRenderer.render(null);
     ApolloStore.setMode('AMBIENT_IDLE');
     UIMotion.syncTargets();
     if (typeof syncScreenDimmer === 'function') syncScreenDimmer();
@@ -3057,6 +3081,9 @@ const VoiceEngine = (() => {
     updateLiveCaptionPill('Listening...', true);
     armNoSpeechSafety();
     NativeBridge.requestAudioFocus(true);
+    if (typeof CardRenderer !== 'undefined' && CardRenderer.cancelCardAutoDismiss) {
+      CardRenderer.cancelCardAutoDismiss();
+    }
     cancelActiveTurn();
     const myTurn = turnSeq;
     clearFollowUpTimer();
@@ -5681,6 +5708,9 @@ const VoiceEngine = (() => {
 
   let thinkingPulseTimer = null;
   function showThinking(label, immediate = false) {
+    if (typeof CardRenderer !== 'undefined' && CardRenderer.cancelCardAutoDismiss) {
+      CardRenderer.cancelCardAutoDismiss();
+    }
     ApolloStore.setMode('THINKING');
     UIMotion.syncTargets();
     if (typeof ThinkingAnimEngine !== 'undefined') ThinkingAnimEngine.sync('THINKING', label || 'Thinking…');
@@ -7102,6 +7132,7 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
 
   return {
     init, speak, summonApollo, returnToIdle, enterSleep, enterBedsideSleep, enterDeepSleep, enterBlackoutSleep, wakeFromDeepSleep, isSleepState, toggleMute,
+    isSpeaking: () => isSpeakingNow || Boolean(activeSource || activeHtmlAudio || activeUtterance),
     stopAudioPlayback, enterFollowUpWindow, ensureMicAmplitude, playHarmonicChime, playAlarmPattern,
     getAlarmTone, getAlarmTones, setAlarmTone, syncNightAudioLevel, pulseKeepAliveAudio, getEffectiveVolume, getEarconScale, testMicNow,
     unlockAudio, setAppVolume, setScreenBrightness, resumeIdleListening, LocalIntentChain, ApolloActionBus, executeAction,
