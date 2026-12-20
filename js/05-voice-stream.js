@@ -7008,7 +7008,7 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
       const names = [...rateLimited].join(' and ');
       showToast(`Rate limit reached on ${names}`);
       return {
-        speak: `${names} reached its API rate limit right now, master. Please wait a minute or start Ollama on your laptop.`,
+        speak: `${names} reached its API rate limit right now, master. Please wait a minute and try again.`,
         action: { type: 'none' }
       };
     }
@@ -7025,7 +7025,7 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
     if (st.config.geminiKey || st.config.groqKey || st.config.openrouterKey || st.config.nimKey || st.config.gatewayUrl || (st.config.cfAccount && st.config.cfToken)) {
       showToast(`Omni-Router error: ${lastCloudErr || 'offline'}`);
       return {
-        speak: `All connected AI providers failed right now (${lastCloudErr || 'network error'}), master. Please check your Wi-Fi or start Ollama.`,
+        speak: `All connected AI providers failed right now (${lastCloudErr || 'network error'}), master. Please check your Wi-Fi or API keys.`,
         action: { type: 'none' }
       };
     }

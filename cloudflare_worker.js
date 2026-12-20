@@ -571,7 +571,7 @@ async function callOpenAICompat(url, apiKey, model, system, prompt, maxTokens, t
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify(body),
-  }, 12000);
+  }, 6000);
   if (!res.ok) return { ok: false, status: res.status };
   const j = await res.json();
   const text = j?.choices?.[0]?.message?.content;
@@ -612,12 +612,13 @@ async function handleAsk(payload, env) {
 
   const route = classifyAskRoute(prompt);
   const routeOrders = {
-    deep: ["openrouter", "nim", "groq", "gemini", "cloudflare", "zai"],
-    live: ["openrouter", "groq", "gemini", "nim", "cloudflare", "zai"],
-    fast: ["groq", "openrouter", "nim", "gemini", "cloudflare", "zai"],
+    deep: ["openrouter", "nim", "groq", "cloudflare", "zai", "gemini"],
+    live: ["openrouter", "groq", "cloudflare", "nim", "zai", "gemini"],
+    fast: ["groq", "cloudflare", "openrouter", "nim", "zai", "gemini"],
   };
   const order = routeOrders[route] || routeOrders.fast;
   const allCooling = order.every((p) => isInCooldown(p));
+  const providerErrors = [];
 
   const extractModel = (tag) => {
     const s = String(tag || "");
@@ -645,12 +646,18 @@ async function handleAsk(payload, env) {
     );
 
   for (const p of order) {
-    if (!allCooling && isInCooldown(p)) continue;
+    if (!allCooling && isInCooldown(p)) {
+      providerErrors.push(`${p === "cloudflare" ? "cf" : p}: cooldown`);
+      continue;
+    }
 
-    if (p === "gemini" && env.GEMINI_API_KEY) {
-      const gemModels = isHard
-        ? ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash"]
-        : ["gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
+    if (p === "gemini") {
+      if (!env.GEMINI_API_KEY) {
+        providerErrors.push("gemini: missing key");
+        continue;
+      }
+      const gemModels = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+      let gemErr = "empty";
       for (const model of gemModels) {
         try {
           const body = {
@@ -667,8 +674,8 @@ async function handleAsk(payload, env) {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
             body: JSON.stringify(body),
-          }, 12000);
-          if (res.status === 404) continue;
+          }, 6000);
+          if (res.status === 404) { gemErr = "404"; continue; }
           if (res.ok) {
             const ctype = (res.headers.get("content-type") || "").toLowerCase();
             if (wantStream && ctype.includes("text/event-stream") && res.body) {
@@ -677,6 +684,9 @@ async function handleAsk(payload, env) {
             const j = await res.json();
             const text = (j?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join("").trim();
             if (isUsableReplyText(text)) return askJson(`gemini:${model}`, text);
+            gemErr = "empty";
+          } else {
+            gemErr = `${res.status}`;
           }
           if (res.status === 429 || res.status >= 500) {
             markCooldown("gemini", `HTTP ${res.status}`);
@@ -684,16 +694,23 @@ async function handleAsk(payload, env) {
           }
           if (res.status === 401 || res.status === 403) break;
         } catch (err) {
+          gemErr = err?.name === "AbortError" ? "timeout" : (err?.name || "error");
           markCooldown("gemini", err?.name || "error");
           break;
         }
       }
+      providerErrors.push(`gemini: ${gemErr}`);
     }
 
-    if (p === "groq" && env.GROQ_API_KEY) {
+    if (p === "groq") {
+      if (!env.GROQ_API_KEY) {
+        providerErrors.push("groq: missing key");
+        continue;
+      }
       const groqTryModels = isHard
         ? ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
         : ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"];
+      let groqErr = "empty";
       for (const model of groqTryModels) {
         if (wantStream) {
           try {
@@ -711,16 +728,18 @@ async function handleAsk(payload, env) {
                 temperature: isHard ? 0.35 : 0.45,
                 response_format: { type: "json_object" },
               }),
-            }, 12000);
+            }, 6000);
             if (sRes.ok && (sRes.headers.get("content-type") || "").toLowerCase().includes("text/event-stream") && sRes.body) {
               return sseResponse(sRes, `groq:${model}`);
             }
+            if (!sRes.ok) groqErr = `${sRes.status}`;
             if (sRes.status === 429 || sRes.status >= 500) {
               markCooldown("groq", `HTTP ${sRes.status}`);
               break;
             }
             if (sRes.status === 401 || sRes.status === 403) break;
           } catch (err) {
+            groqErr = err?.name === "AbortError" ? "timeout" : (err?.name || "error");
             markCooldown("groq", err?.name || "error");
             break;
           }
@@ -737,18 +756,25 @@ async function handleAsk(payload, env) {
             true
           );
           if (r.ok && isUsableReplyText(r.text)) return askJson(`groq:${model}`, r.text);
+          groqErr = r.ok ? "empty" : `${r.status}`;
           if (r.status === 429 || r.status >= 500) {
             markCooldown("groq", `HTTP ${r.status}`);
             break;
           }
         } catch (err) {
+          groqErr = err?.name === "AbortError" ? "timeout" : (err?.name || "error");
           markCooldown("groq", err?.name || "error");
           break;
         }
       }
+      providerErrors.push(`groq: ${groqErr}`);
     }
 
-    if (p === "nim" && env.NVIDIA_API_KEY) {
+    if (p === "nim") {
+      if (!env.NVIDIA_API_KEY) {
+        providerErrors.push("nim: missing key");
+        continue;
+      }
       try {
         const model = isHard ? "meta/llama-3.3-70b-instruct" : "meta/llama-3.1-8b-instruct";
         const r = await callOpenAICompat(
@@ -762,13 +788,19 @@ async function handleAsk(payload, env) {
           false
         );
         if (r.ok && isUsableReplyText(r.text)) return askJson(`nim:${model}`, r.text);
+        providerErrors.push(`nim: ${r.ok ? "empty" : r.status}`);
         if (r.status === 429 || r.status >= 500) markCooldown("nim", `HTTP ${r.status}`);
       } catch (err) {
+        providerErrors.push(`nim: ${err?.name === "AbortError" ? "timeout" : (err?.name || "error")}`);
         markCooldown("nim", err?.name || "error");
       }
     }
 
-    if (p === "openrouter" && env.OPENROUTER_API_KEY) {
+    if (p === "openrouter") {
+      if (!env.OPENROUTER_API_KEY) {
+        providerErrors.push("openrouter: missing key");
+        continue;
+      }
       try {
         const r = await callOpenAICompat(
           "https://openrouter.ai/api/v1/chat/completions",
@@ -781,13 +813,19 @@ async function handleAsk(payload, env) {
           false
         );
         if (r.ok && isUsableReplyText(r.text)) return askJson("openrouter:free", r.text);
+        providerErrors.push(`openrouter: ${r.ok ? "empty" : r.status}`);
         if (r.status === 429 || r.status >= 500) markCooldown("openrouter", `HTTP ${r.status}`);
       } catch (err) {
+        providerErrors.push(`openrouter: ${err?.name === "AbortError" ? "timeout" : (err?.name || "error")}`);
         markCooldown("openrouter", err?.name || "error");
       }
     }
 
-    if (p === "cloudflare" && env.AI) {
+    if (p === "cloudflare") {
+      if (!env.AI) {
+        providerErrors.push("cf: missing binding");
+        continue;
+      }
       try {
         const cfModel = isHard ? "@cf/meta/llama-3.3-70b-instruct-fp8-fast" : "@cf/meta/llama-3.1-8b-instruct-fast";
         const aiRes = await env.AI.run(cfModel, {
@@ -799,12 +837,18 @@ async function handleAsk(payload, env) {
         });
         const text = aiRes?.response || "";
         if (isUsableReplyText(text)) return askJson(`cf:${cfModel}`, text);
+        providerErrors.push("cf: empty");
       } catch (err) {
+        providerErrors.push(`cf: ${err?.name === "AbortError" ? "timeout" : (err?.name || "error")}`);
         markCooldown("cloudflare", err?.name || "error");
       }
     }
 
-    if (p === "zai" && env.ZAI_API_KEY) {
+    if (p === "zai") {
+      if (!env.ZAI_API_KEY) {
+        providerErrors.push("zai: missing key");
+        continue;
+      }
       try {
         const r = await callOpenAICompat(
           "https://api.z.ai/api/paas/v4/chat/completions",
@@ -817,14 +861,17 @@ async function handleAsk(payload, env) {
           false
         );
         if (r.ok && isUsableReplyText(r.text)) return askJson("zai:glm-4.5-flash", r.text);
+        providerErrors.push(`zai: ${r.ok ? "empty" : r.status}`);
         if (r.status === 429 || r.status >= 500) markCooldown("zai", `HTTP ${r.status}`);
       } catch (err) {
+        providerErrors.push(`zai: ${err?.name === "AbortError" ? "timeout" : (err?.name || "error")}`);
         markCooldown("zai", err?.name || "error");
       }
     }
   }
 
-  return jsonResponse({ ok: false, error: "No healthy provider available on Edge Gateway" }, 503, { "X-Apollo-Route": route });
+  const summary = providerErrors.join(" | ") || "no providers configured";
+  return jsonResponse({ ok: false, error: `All edge providers failed (${summary})` }, 503, { "X-Apollo-Route": route });
 }
 
 async function proxyCalendarGet(urlObj, env) {

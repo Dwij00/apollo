@@ -1320,14 +1320,28 @@ const CloudGateway = (() => {
     } catch (_) { return null; }
   }
 
-  async function ask(payload, timeoutMs = 11000, signal = null) {
+  async function ask(payload, timeoutMs = 25000, signal = null) {
     const st = ApolloStore.get();
     if (!st.config.gatewayUrl) return null;
+    const effTimeout = Math.max(25000, Number(timeoutMs) || 25000);
     try {
-      return await fetchWithTimeout(`${st.config.gatewayUrl}/api/ask`, {
+      const res = await fetchWithTimeout(`${st.config.gatewayUrl}/api/ask`, {
         method: 'POST', headers: authHeaders(), body: JSON.stringify(payload)
-      }, timeoutMs, signal);
-    } catch (_) { return null; }
+      }, effTimeout, signal);
+      if (res && !res.ok) {
+        let errDetail = '';
+        try {
+          const clone = res.clone();
+          const txt = await clone.text();
+          errDetail = txt ? txt.slice(0, 400) : '';
+        } catch (_) {}
+        console.warn(`[CloudGateway.ask] /api/ask failed HTTP ${res.status}${errDetail ? `: ${errDetail}` : ''}`);
+      }
+      return res;
+    } catch (err) {
+      console.warn(`[CloudGateway.ask] /api/ask request failed: ${err?.name || 'Error'} ${err?.message || ''}`.trim());
+      return null;
+    }
   }
 
   async function proxyLLM(url, headers, body, timeoutMs = 12000, signal = null) {
