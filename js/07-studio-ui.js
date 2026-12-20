@@ -237,8 +237,8 @@ const DiagnosticDrawer = (() => {
   function setOpen(flag) {
     open = flag;
     if (open) buildStudioPanelsOnce();
-    $('diag-backdrop').classList.toggle('open', open);
-    $('diag-drawer').classList.toggle('open', open);
+    $('diag-backdrop')?.classList.toggle('open', open);
+    $('diag-drawer')?.classList.toggle('open', open);
     if (open) syncUI();
   }
 
@@ -663,7 +663,7 @@ const DiagnosticDrawer = (() => {
             target === 'LISTENING' ? 'Apollo, how is the air quality today?'
             : target === 'THINKING' ? 'Checking air quality…'
             : 'It is 27 degrees and clear in Ahmedabad.';
-          $('status-pill').classList.toggle('visible', target === 'THINKING');
+          $('status-pill')?.classList.toggle('visible', target === 'THINKING');
           UIMotion.syncTargets();
           if (target === 'THINKING' && typeof ThinkingAnimEngine !== 'undefined') {
             ThinkingAnimEngine.sync('THINKING', 'Checking air quality…');
@@ -1046,7 +1046,7 @@ const DiagnosticDrawer = (() => {
           ApolloStore.setMode(target);
           $('transcript-line').textContent =
             target === 'FOLLOW_UP' ? 'Listening for follow-up…' : 'It is 27 degrees and clear in Ahmedabad.';
-          $('status-pill').classList.toggle('visible', target === 'THINKING');
+          $('status-pill')?.classList.toggle('visible', target === 'THINKING');
           UIMotion.syncTargets();
         }
       };
@@ -1415,11 +1415,11 @@ window.addEventListener('DOMContentLoaded', () => {
     if (curMode !== 'BLACKOUT_SLEEP') return;
     if (e.target && e.target.closest('button')) return;
     clearTimeout(sleepHoldTimer);
-    sleepWhisper.classList.add('peek');
+    sleepWhisper?.classList.add('peek');
     clearTimeout(sleepWhisperTimer);
-    sleepWhisperTimer = setTimeout(() => sleepWhisper.classList.remove('peek'), 2200);
+    sleepWhisperTimer = setTimeout(() => sleepWhisper?.classList.remove('peek'), 2200);
     sleepHoldTimer = setTimeout(() => {
-      sleepWhisper.classList.remove('peek');
+      sleepWhisper?.classList.remove('peek');
       VoiceEngine.wakeFromDeepSleep(false);
     }, 2000);
   });
@@ -1432,7 +1432,7 @@ window.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       clearTimeout(sleepHoldTimer);
       clearTimeout(sleepWhisperTimer);
-      sleepWhisper.classList.remove('peek');
+      sleepWhisper?.classList.remove('peek');
       VoiceEngine.wakeFromDeepSleep(false);
     }
   });
