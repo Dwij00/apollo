@@ -1,4 +1,4 @@
-// Apollo v4.0 — 02: Reactive Store, CustomLayoutEngine, Memory, TasksV2, Themes & LivingSky
+// Apollo v4.6.0 — 02: Reactive Store, CustomLayoutEngine, Memory, TasksV2, Themes & LivingSky
 'use strict';
 
 /* Unified Customization State & Diffed CSS Variable Engine (Chrome 80 safe) */
@@ -508,10 +508,8 @@ const ApolloStore = (() => {
       focusSec: 25 * 60, breakSec: 5 * 60, longBreakSec: 15 * 60,
       remainSec: 25 * 60, paused: false, label: 'Pomodoro'
     },
-    youtube: { active: false, videoId: '', title: '', paused: false },
-    bridge: { online: false, host: '', os: '', ollamaReady: false, ollamaModel: '', lastError: '', mcpTools: [], mcpServers: [] },
-    gateway: { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: '' },
-    routerDiag: { lastLane: '—', lastProvider: '—', lastLatencyMs: 0, lastSearchSource: '—', hedgedWins: 0, health: {} },
+    gateway: { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, ttsPrimaryVoice: '', guest: false, providers: [], lastError: '' },
+    routerDiag: { lastLane: '—', lastProvider: '—', lastLatencyMs: 0, lastTtfaMs: 0, lastBargeInMs: 0, lastTurnTotalMs: 0, lastSearchSource: '—', hedgedWins: 0, health: {} },
     ttsDiag: {
       level: (config.geminiKey || config.gatewayUrl) ? 'warn' : 'err',
       statusLine: config.geminiKey
@@ -522,6 +520,40 @@ const ApolloStore = (() => {
       attemptLog: 'Attempt trace: none yet'
     }
   };
+
+  const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+  const TOMBSTONE_CAP = 250;
+  let deletedIds = {};
+  try {
+    const rawDel = JSON.parse(localStorage.getItem(LS.SYNC_TOMBSTONES) || '{}');
+    if (rawDel && typeof rawDel === 'object') deletedIds = rawDel;
+  } catch (_) {}
+
+  function pruneDeletedIds(mapObj) {
+    const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+    const out = {};
+    if (!mapObj || typeof mapObj !== 'object') return out;
+    Object.keys(mapObj).forEach((bucket) => {
+      const entries = mapObj[bucket];
+      if (!entries || typeof entries !== 'object') return;
+      const kept = Object.keys(entries)
+        .map((id) => [id, Number(entries[id] || 0)])
+        .filter((pair) => pair[1] >= cutoff)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, TOMBSTONE_CAP);
+      if (kept.length) {
+        out[bucket] = {};
+        kept.forEach((pair) => { out[bucket][pair[0]] = pair[1]; });
+      }
+    });
+    return out;
+  }
+  deletedIds = pruneDeletedIds(deletedIds);
+
+  function saveDeletedIds() {
+    deletedIds = pruneDeletedIds(deletedIds);
+    lsSet(LS.SYNC_TOMBSTONES, JSON.stringify(deletedIds));
+  }
 
   let syncPushTimer = null;
   let applyingRemoteSync = false;
@@ -545,6 +577,28 @@ const ApolloStore = (() => {
     emit(topic) { listeners.forEach((fn) => { try { fn(state, topic); } catch (e) { console.error(e); } }); },
     setRemoteSyncFlag(flag) { applyingRemoteSync = Boolean(flag); },
     scheduleSyncPush,
+    getDeletedIds() { return deletedIds; },
+    markDeleted(bucket, id) {
+      if (!bucket || id == null) return;
+      const k = String(id);
+      if (!deletedIds[bucket]) deletedIds[bucket] = {};
+      deletedIds[bucket][k] = Date.now();
+      saveDeletedIds();
+      scheduleSyncPush();
+    },
+    mergeDeletedIds(remoteMap) {
+      if (!remoteMap || typeof remoteMap !== 'object') return;
+      Object.keys(remoteMap).forEach((bucket) => {
+        const entries = remoteMap[bucket];
+        if (!entries || typeof entries !== 'object') return;
+        if (!deletedIds[bucket]) deletedIds[bucket] = {};
+        Object.keys(entries).forEach((id) => {
+          const ts = Number(entries[id] || 0);
+          if (ts > Number(deletedIds[bucket][id] || 0)) deletedIds[bucket][id] = ts;
+        });
+      });
+      saveDeletedIds();
+    },
     setMode(nextMode) {
       if (state.mode === nextMode) return;
       const prev = state.mode;
@@ -743,8 +797,7 @@ const UIMotion = (() => {
     const isIdle = st.mode === 'AMBIENT_IDLE';
     const isMusic = st.mode === 'MUSIC_MODE';
     const isSleep = isSleepModeState(st.mode);
-    const isYT = st.mode === 'YOUTUBE_MODE';
-    const hasCard = !isIdle && !isMusic && !isSleep && !isYT && Boolean(st.activeCard);
+    const hasCard = !isIdle && !isMusic && !isSleep && Boolean(st.activeCard);
 
     const sCfg = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().singularity : { mode: 'core', anchor: 'top-center', idleMode: 'hidden' };
     const sMode = sCfg.mode === 'flap' ? 'scramble' : (sCfg.mode || 'core');
@@ -752,7 +805,7 @@ const UIMotion = (() => {
     const isVu = sMode === 'vustrip';
     const idleAmbient = isIdle && sCfg.idleMode === 'ambient' && isCanvasMode;
     if (document.body) document.body.classList.toggle('has-active-card', hasCard);
-    ambientOpacity.setTarget(isIdle ? 1 : ((isMusic || isSleep || isYT) ? 0 : (hasCard ? 0.08 : 0.14)));
+    ambientOpacity.setTarget(isIdle ? 1 : ((isMusic || isSleep) ? 0 : (hasCard ? 0.08 : 0.14)));
     ambientScale.setTarget(isIdle ? 1 : 0.92);
     singOpacity.setTarget((isSleep || isYT || !isCanvasMode) ? 0 : (isIdle ? (idleAmbient ? 0.42 : 0) : (isMusic ? 0.52 : 1)));
     singOffsetX.setTarget((hasCard && sCfg.anchor === 'left-of-card') ? -0.25 : 0);
@@ -1024,15 +1077,6 @@ const ScheduleConflictEngine = (() => {
     const dayEnd = dayStart + 86400000 - 1;
     const blocks = [];
 
-    if (typeof CalendarFeedService !== 'undefined' && CalendarFeedService.getEventsForRange) {
-      const evs = CalendarFeedService.getEventsForRange(dayStart, dayEnd);
-      for (const ev of (evs || [])) {
-        if (ev.allDay || !ev.startTs) continue;
-        const s = Number(ev.startTs);
-        const e = Number(ev.endTs || (s + 3600000));
-        blocks.push({ start: s, end: e, title: ev.title || 'Calendar Event', kind: 'cal', id: ev.id });
-      }
-    }
     const st = ApolloStore.get();
     for (const t of (st.tasksV2 || [])) {
       if (t.deletedAt || t.status === 'completed' || !t.scheduledStart || t.id === excludeTaskId) continue;
@@ -1205,21 +1249,6 @@ const TaskV2Engine = (() => {
     ApolloStore.saveTasksV2();
     syncMirrorLegacyTasks();
     SyncOutboxEngine.enqueue('memory_push', { taskId: t.id });
-    if (typeof CalendarFeedService !== 'undefined' && CalendarFeedService.createEvent) {
-      const sd = new Date(startMs);
-      const isoDate = `${sd.getFullYear()}-${String(sd.getMonth() + 1).padStart(2, '0')}-${String(sd.getDate()).padStart(2, '0')}`;
-      const startTime24 = `${String(sd.getHours()).padStart(2, '0')}:${String(sd.getMinutes()).padStart(2, '0')}`;
-      CalendarFeedService.createEvent({
-        title: t.title,
-        startTs: startMs,
-        allDay: false,
-        isoDate,
-        startTime24,
-        durationMinutes: dur,
-        details: 'Scheduled Apollo Task',
-        recurrence: t.rrule || 'NONE'
-      });
-    }
     return { ok: true, task: t, conflict: chk.conflict ? { reason: chk.reason, suggestedStart: ScheduleConflictEngine.findNextFreeSlot(dur, startMs, t.id) } : null };
   }
 
@@ -1461,7 +1490,7 @@ const MasterMemoryEngine = (() => {
         }
       }
       if (opts.strictOneOff) {
-        const oneOffRx = /^(?:set\s+(?:an?\s+)?(?:timer|alarm)|remind\s+me\s+(?:in|at)\s+|what(?:'s| is)\s+(?:the\s+)?(?:time|weather|temperature|aqi|score|price|news)|play\s+(?:youtube|music|song)|stop\s+(?:timer|alarm|music)|hello|hi|hey|thanks|thank you|goodnight)\b/i;
+        const oneOffRx = /^(?:set\s+(?:an?\s+)?(?:timer|alarm)|remind\s+me\s+(?:in|at)\s+|what(?:'s| is)\s+(?:the\s+)?(?:time|weather|temperature|aqi|score|price|news)|play\s+(?:music|song)|stop\s+(?:timer|alarm|music)|hello|hi|hey|thanks|thank you|goodnight)\b/i;
         if (oneOffRx.test(text)) {
           return { ok: false, reason: 'transient', spoken: 'That sounds like a one-off request, so I will not store it permanently, master.' };
         }
@@ -1689,7 +1718,10 @@ const MasterMemoryEngine = (() => {
       legacyHit.updatedAt = Date.now();
       touched = true;
     }
-    if (touched) persist();
+    if (touched) {
+      if (typeof ApolloStore.markDeleted === 'function') ApolloStore.markDeleted('facts', id);
+      persist();
+    }
   }
 
   function forgetByQuery(query) {
@@ -1737,12 +1769,6 @@ const MasterMemoryEngine = (() => {
     }
     if (actionType === 'set_clock_precision' && meta.mode) {
       mem.preferredClockPrecision = meta.mode;
-    }
-    if ((actionType === 'play_ytmusic' || actionType === 'play_youtube') && meta.query) {
-      const qClean = String(meta.query).trim().slice(0, 60);
-      if (qClean) {
-        mem.favoriteMusic = [qClean, ...mem.favoriteMusic.filter((x) => x.toLowerCase() !== qClean.toLowerCase())].slice(0, 8);
-      }
     }
     const qStr = String(query || '').trim();
     if (qStr.length >= 6 && !/^(hi|hello|hey|thanks|thank you|no|yes|standby)$/i.test(qStr)) {
@@ -3011,6 +3037,31 @@ const LoopEngine = (() => {
     return autoLearn;
   }
 
+  const AUTO_LEARN_REJECT_PREFIXES = [
+    'what ', 'when ', 'where ', 'who ', 'whom ', 'whose ', 'why ', 'how ',
+    'is ', 'are ', 'am ', 'was ', 'were ', 'can ', 'could ',
+    'do ', 'does ', 'did ', 'will ', 'would ', 'should ',
+    'tell me ', 'check ', 'search ', 'find ', 'show me ', 'set a ', 'remind me '
+  ];
+
+  function shouldAutoLearnMemory(text) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (clean.length < 8) return false;
+    if (clean.endsWith('?')) return false;
+    const lower = clean.toLowerCase();
+    for (let i = 0; i < AUTO_LEARN_REJECT_PREFIXES.length; i++) {
+      if (lower.indexOf(AUTO_LEARN_REJECT_PREFIXES[i]) === 0) return false;
+    }
+    if (typeof MasterMemoryEngine !== 'undefined' && typeof MasterMemoryEngine.getAllActiveItems === 'function') {
+      const existing = MasterMemoryEngine.getAllActiveItems('all') || [];
+      for (let i = 0; i < existing.length; i++) {
+        const val = String((existing[i] && existing[i].value) || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (val && val === lower) return false;
+      }
+    }
+    return true;
+  }
+
   function normalizePatternKey(q) {
     const clean = String(q || '').toLowerCase()
       .replace(/\b(\d+|today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g, '')
@@ -3027,7 +3078,7 @@ const LoopEngine = (() => {
     // Gear 1: Extract high-signal durable fact, correction, or workflow state update
     const guard = MasterMemoryEngine.MemoryGuard.check(q, { strictOneOff: true });
     const hasSignal = /\b(i am|i'm|my goal|my exam|deadline|decided|we chose|from now on|actually|instead\s+use|always\s+(?:use|keep|format|reply)|make\s+it\s+shorter|keep\s+it\s+brief|prefer\s+|working on|client\s+|call\s+me)\b/i.test(q);
-    if (guard.ok && hasSignal && !/^(save|remember|forget|list|show)\b/i.test(q)) {
+    if (guard.ok && hasSignal && shouldAutoLearnMemory(q) && !/^(save|remember|forget|list|show)\b/i.test(q)) {
       if (autoLearn) {
         const saved = MasterMemoryEngine.addFact(q, { source: 'distill' });
         if (saved && !saved.blocked) {
@@ -3120,6 +3171,7 @@ const LoopEngine = (() => {
   return {
     isAutoLearn,
     toggleAutoLearn,
+    shouldAutoLearnMemory,
     distillTurn,
     applySuggestion,
     getPendingChips,
@@ -3209,6 +3261,7 @@ const SoundscapeEngine = (() => {
     activeKind = '';
     if (typeof GlanceRail !== 'undefined') GlanceRail.refresh();
     if (typeof BedsideSleepEngine !== 'undefined') BedsideSleepEngine.syncControls();
+    if (typeof ApolloStore !== 'undefined' && ApolloStore.emit) ApolloStore.emit('soundscape');
   }
 
   function updateGainTarget(ctx) {
@@ -3386,6 +3439,7 @@ const SoundscapeEngine = (() => {
       setFadeTimer(preferredFadeMin);
     }
     if (typeof GlanceRail !== 'undefined') GlanceRail.refresh();
+    if (typeof ApolloStore !== 'undefined' && ApolloStore.emit) ApolloStore.emit('soundscape');
     return true;
   }
 
@@ -3766,19 +3820,11 @@ const GlanceRail = (() => {
     curTargetCard = null;
 
     const sc = SoundscapeEngine.getActive();
-    const now = Date.now();
-    const nextEv = typeof CalendarFeedService !== 'undefined'
-      ? CalendarFeedService.getUpcoming(6).find((e) => e.startTs > now && (e.startTs - now) <= 30 * 60000)
-      : null;
     const nearestMs = MilestoneEngine.getNearest();
 
     if (sc) {
       text = `♪ ${sc.label}`;
       curTargetCard = { type: 'soundscapes' };
-    } else if (nextEv && !PrivacyEngine.isEnabled()) {
-      const mins = Math.max(1, Math.round((nextEv.startTs - now) / 60000));
-      text = `IN ${mins}M · ${nextEv.title.slice(0, 22)}`;
-      curTargetCard = { type: 'calendar_agenda' };
     } else if (st.air?.naqi?.value >= 200) {
       text = `HIGH AQI ${st.air.naqi.value}`;
       curTargetCard = { type: 'weather' };
@@ -3962,22 +4008,7 @@ const ProactiveAlerts = (() => {
   function check(now) {
     const st = ApolloStore.get();
     if (st.mode !== 'AMBIENT_IDLE' || st.isMuted || PrivacyEngine.isEnabled()) return;
-    const nowMs = now.getTime();
-    // 1. Upcoming calendar event in 14–16 minutes
-    if (typeof CalendarFeedService !== 'undefined') {
-      const upcoming = CalendarFeedService.getUpcoming(5);
-      for (const ev of upcoming) {
-        const diffMin = (ev.startTs - nowMs) / 60000;
-        const evKey = `${ev.startTs}:${ev.title}`;
-        if (diffMin >= 14 && diffMin <= 15.5 && !alertedEvents.has(evKey)) {
-          alertedEvents.add(evKey);
-          VoiceEngine.playHarmonicChime([440, 554.37]);
-          VoiceEngine.speak(`Heads up, master: ${ev.title} starts in 15 minutes.`, { enterFollowUp: false });
-          return;
-        }
-      }
-    }
-    // 2. Unhealthy AQI >= 200 threshold alert once per day
+    // Unhealthy AQI >= 200 threshold alert once per day
     const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
     if (st.air?.naqi?.value >= 200 && lastAqiAlertDay !== dayKey) {
       lastAqiAlertDay = dayKey;
@@ -4487,7 +4518,7 @@ const LivingSkyRenderer = (() => {
       || st.mode === 'BLACKOUT_SLEEP'
       || st.mode === 'DEEP_SLEEP'
       || st.mode === 'LISTENING' || st.mode === 'THINKING' || st.mode === 'SPEAKING' || st.mode === 'FOLLOW_UP'
-      || st.mode === 'YOUTUBE_MODE' || st.mode === 'MUSIC_MODE'
+      || st.mode === 'MUSIC_MODE'
       || BatteryStrip.isLowUnplugged();
   }
 

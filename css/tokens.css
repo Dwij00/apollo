@@ -258,7 +258,6 @@ html, body {
 }
 body[data-state="DEEP_SLEEP"] #living-sky-canvas { opacity: 0.08; }
 body[data-state="BEDSIDE_SLEEP"] #living-sky-canvas { opacity: 0.12; }
-body[data-state="YOUTUBE_MODE"] #living-sky-canvas,
 body[data-state="MUSIC_MODE"] #living-sky-canvas { opacity: 0; }
 body[data-clock-style="ember"] #living-sky-canvas,
 body[data-clock-style="nightstand"] #living-sky-canvas { opacity: 0.14; }

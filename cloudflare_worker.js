@@ -1,46 +1,56 @@
 /**
- * Apollo Edge Gateway v4.0.0 — Cloudflare Worker (Zero-Cost $0 Tier)
+ * Apollo Edge Gateway v4.6.0 — Cloudflare Worker (Zero-Cost $0 Tier)
  * ============================================================
  * Provides:
  *   1. One Key Vault (Worker Secrets: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY,
- *      NVIDIA_API_KEY, ZAI_API_KEY, COHERE_API_KEY, TAVILY_API_KEY, EXA_API_KEY,
- *      FIRECRAWL_API_KEY, CALENDAR_URL, CALENDAR_SECRET, HOME_CITY,
- *      APOLLO_TOKEN, and optional GUEST_TOKEN for memory-isolated friend/guest links)
- *   2. Zero-CORS Live Search (POST /api/search), Firecrawl Browse (POST /api/browse), & Proxy (POST /api/proxy)
+ *      NVIDIA_API_KEY, ZAI_API_KEY, TAVILY_API_KEY, EXA_API_KEY, FIRECRAWL_API_KEY,
+ *      HOME_CITY, APOLLO_TOKEN, optional GUEST_TOKEN, optional ALLOWED_ORIGINS)
+ *   2. Zero-CORS Live Search (POST /api/search) & Firecrawl/HTTPS Browse (POST /api/browse)
  *   3. Server-side Omni-Router (POST /api/ask) including Cloudflare Workers AI (env.AI) + TTS (POST /api/tts)
- *   4. Owner-Only Google Calendar Bridge (GET/POST /api/calendar) & Full KV Vault (GET/POST /api/memory)
+ *   4. Owner-Only Full KV Vault with tombstone sync (GET/POST /api/memory)
  *
- * Minimal Owner Link (restores AI, Voice, Search, Calendar, Memory, Tasks, Notes & Milestones):
- *   https://dwij00.github.io/apollo/#v=your-worker.workers.dev&t=YOUR_APOLLO_TOKEN
- * Friend / Guest Link (Worker AI + Web Search + Voice TTS, ZERO access to your KV Vault or Calendar):
+ * Never share or paste an owner link (#t=...) publicly. Rotate APOLLO_TOKEN immediately if exposed.
+ * Friend / Guest Link (Worker AI + Web Search + Voice TTS, ZERO access to your KV Vault):
  *   https://dwij00.github.io/apollo/#v=your-worker.workers.dev&t=YOUR_GUEST_TOKEN
  */
 
+const WORKER_VERSION = "4.6.0";
+const DEFAULT_ALLOWED_ORIGIN = "https://dwij00.github.io";
+
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": DEFAULT_ALLOWED_ORIGIN,
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, X-Apollo-Token, Authorization",
-  "Access-Control-Expose-Headers": "X-Apollo-Route, X-Apollo-Provider, X-Apollo-Model",
+  "Access-Control-Expose-Headers": "X-Apollo-Route, X-Apollo-Provider, X-Apollo-Model, X-Apollo-Voice, X-Apollo-Version, X-Apollo-Truncated",
+  "Vary": "Origin",
   "X-Content-Type-Options": "nosniff",
 };
 
-const ALLOWED_PROXY_HOSTS = new Set([
-  "integrate.api.nvidia.com",
-  "api.cloudflare.com",
-  "api.z.ai",
-  "api.cohere.com",
-  "api.groq.com",
-  "openrouter.ai",
-  "generativelanguage.googleapis.com",
-  "api.tavily.com",
-  "api.exa.ai",
-  "api.firecrawl.dev",
-]);
+function resolveCorsHeaders(request, env) {
+  const origin = (request.headers.get("Origin") || "").trim();
+  const base = { ...CORS_HEADERS };
+  if (!origin) return base;
+  const extraRaw = String((env && env.ALLOWED_ORIGINS) || "").trim();
+  const allowed = new Set([DEFAULT_ALLOWED_ORIGIN]);
+  if (extraRaw) {
+    for (const part of extraRaw.split(",")) {
+      const o = part.trim().replace(/\/+$/, "");
+      if (o) allowed.add(o);
+    }
+  }
+  const isLocalDev = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  if (allowed.has(origin) || isLocalDev) {
+    base["Access-Control-Allow-Origin"] = origin;
+  } else {
+    delete base["Access-Control-Allow-Origin"];
+  }
+  return base;
+}
 
-function jsonResponse(obj, status = 200, extraHeaders = {}) {
+function jsonResponse(obj, status = 200, extraHeaders = {}, corsHeaders = CORS_HEADERS) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { ...CORS_HEADERS, "Content-Type": "application/json", ...extraHeaders },
+    headers: { ...corsHeaders, "Content-Type": "application/json", "X-Apollo-Version": WORKER_VERSION, ...extraHeaders },
   });
 }
 
@@ -55,6 +65,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
 }
 
 const COOLDOWN_MS = 60000;
+const AUTH_COOLDOWN_MS = 300000;
 const cooldownUntil = {
   groq: 0,
   openrouter: 0,
@@ -82,13 +93,14 @@ function isInCooldown(provider, role = "owner") {
   return (cooldownUntil[cdKey(provider, role)] || 0) > Date.now();
 }
 
-function markCooldown(provider, reason, role = "owner") {
+function markCooldown(provider, reason, role = "owner", durationMs = COOLDOWN_MS) {
   const k = cdKey(provider, role);
-  cooldownUntil[k] = Date.now() + COOLDOWN_MS;
-  console.warn(`[Apollo] Provider ${k} cooled down for 60s (${reason})`);
+  cooldownUntil[k] = Date.now() + durationMs;
+  console.warn(`[Apollo] Provider ${k} cooled down for ${Math.round(durationMs / 1000)}s (${reason})`);
 }
 
 const GUEST_RATE_LIMITS = {
+  "/api/pair": 5,
   "/api/ask": 20,
   "/api/tts": 20,
   "/api/search": 15,
@@ -96,12 +108,23 @@ const GUEST_RATE_LIMITS = {
 };
 const guestRateBuckets = new Map();
 
-function checkGuestRateLimit(path) {
+async function getGuestBucketId(request) {
+  const ip = (request.headers.get("CF-Connecting-IP") || "").trim();
+  if (!ip) return "anon";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+  const bytes = new Uint8Array(digest);
+  let hex = "";
+  for (let i = 0; i < 6; i++) hex += bytes[i].toString(16).padStart(2, "0");
+  return hex;
+}
+
+async function checkGuestRateLimit(request, path) {
   const limit = GUEST_RATE_LIMITS[path];
   if (!limit) return true;
   const nowMin = Math.floor(Date.now() / 60000);
-  const key = `${path}:${nowMin}`;
-  if (guestRateBuckets.size > 128) {
+  const clientId = await getGuestBucketId(request);
+  const key = `${clientId}:${path}:${nowMin}`;
+  if (guestRateBuckets.size > 256) {
     for (const k of guestRateBuckets.keys()) {
       if (!k.endsWith(`:${nowMin}`)) guestRateBuckets.delete(k);
     }
@@ -111,7 +134,10 @@ function checkGuestRateLimit(path) {
   return count <= limit;
 }
 
-function classifyAskRoute(promptText) {
+function classifyAskRoute(promptText, lane = "fast") {
+  const laneNorm = String(lane || "").toLowerCase();
+  if (laneNorm === "study" || laneNorm === "deep") return "deep";
+  if (laneNorm === "web" || laneNorm === "live") return "live";
   const text = String(promptText || "");
   const curYr = String(new Date().getFullYear());
   if (
@@ -143,6 +169,22 @@ async function constantTimeEqualStr(a, b) {
   return diff === 0;
 }
 
+async function sha256Hex(input) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(input || "")));
+  const bytes = new Uint8Array(digest);
+  let hex = "";
+  for (let i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, "0");
+  return hex;
+}
+
+function generateDeviceToken() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  let hex = "";
+  for (let i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, "0");
+  return `dev_${hex}`;
+}
+
 async function getAuthRole(request, env) {
   const ownerTok = (env.APOLLO_TOKEN || "").trim();
   const guestTok = (env.GUEST_TOKEN || "").trim();
@@ -152,6 +194,16 @@ async function getAuthRole(request, env) {
   if (!tok) return null;
   if (ownerTok && (await constantTimeEqualStr(tok, ownerTok))) return "owner";
   if (guestTok && (await constantTimeEqualStr(tok, guestTok))) return "guest";
+  if (tok.startsWith("dev_") && env && env.APOLLO_KV) {
+    try {
+      const tokHash = await sha256Hex(tok);
+      const rec = await env.APOLLO_KV.get(`device:${tokHash}`, "json");
+      if (rec && !rec.revoked) {
+        if (rec.expiresAt && Date.now() > Number(rec.expiresAt)) return null;
+        return rec.role === "guest" ? "guest" : "owner";
+      }
+    } catch (_) {}
+  }
   return null;
 }
 
@@ -202,12 +254,91 @@ function arrayBufferToBase64(buf) {
   return btoa(bin);
 }
 
-async function handleWorkerTts(payload, env, role = "owner") {
-  const cleanText = String(payload?.text || "").trim().slice(0, 600);
-  if (!cleanText) return jsonResponse({ ok: false, error: "Empty text" }, 400, { "X-Apollo-Route": "tts" });
-  const rawVoice = String(payload?.voice || "").trim();
-  const voice = rawVoice && !/^voice(key)?_/i.test(rawVoice) ? rawVoice : "Charon";
+function splitTtsChunks(text, maxLen = 190) {
+  const clean = String(text || "").trim();
+  if (!clean) return [];
+  if (clean.length <= maxLen) return [clean];
+  const chunks = [];
+  let rem = clean;
+  while (rem.length > maxLen && chunks.length < 10) {
+    let cut = rem.lastIndexOf(". ", maxLen);
+    if (cut < 40) cut = rem.lastIndexOf("? ", maxLen);
+    if (cut < 40) cut = rem.lastIndexOf("! ", maxLen);
+    if (cut < 40) cut = rem.lastIndexOf("; ", maxLen);
+    if (cut < 40) cut = rem.lastIndexOf(", ", maxLen);
+    if (cut < 40) cut = rem.lastIndexOf(" ", maxLen);
+    if (cut < 20) cut = maxLen;
+    else cut += 1;
+    chunks.push(rem.slice(0, cut).trim());
+    rem = rem.slice(cut).trim();
+  }
+  if (rem && chunks.length < 10) chunks.push(rem.slice(0, maxLen));
+  return chunks.filter(Boolean);
+}
 
+function concatWavBuffers(wavList) {
+  if (wavList.length === 1) return wavList[0];
+  const pcmParts = [];
+  let headerBuf = null;
+  let totalPcm = 0;
+  let expectedFmt = "";
+  for (const buf of wavList) {
+    if (!buf || buf.byteLength <= 44) continue;
+    const view = new DataView(buf);
+    let off = 12;
+    let dataOff = 44;
+    let dataLen = buf.byteLength - 44;
+    let fmtSig = "";
+    while (off + 8 <= buf.byteLength) {
+      const id = String.fromCharCode(view.getUint8(off), view.getUint8(off + 1), view.getUint8(off + 2), view.getUint8(off + 3));
+      const sz = view.getUint32(off + 4, true);
+      if (id === "fmt " && sz >= 16 && off + 24 <= buf.byteLength) {
+        fmtSig = `${view.getUint16(off + 8, true)}:${view.getUint16(off + 10, true)}:${view.getUint32(off + 12, true)}:${view.getUint16(off + 22, true)}`;
+      }
+      if (id === "data") {
+        dataOff = off + 8;
+        dataLen = Math.min(sz, buf.byteLength - dataOff);
+        break;
+      }
+      off += 8 + sz + (sz % 2);
+    }
+    if (!headerBuf) {
+      headerBuf = buf.slice(0, dataOff);
+      expectedFmt = fmtSig;
+    } else if (fmtSig && expectedFmt && fmtSig !== expectedFmt) {
+      return wavList[0];
+    }
+    pcmParts.push(new Uint8Array(buf, dataOff, dataLen));
+    totalPcm += dataLen;
+  }
+  if (!headerBuf || !pcmParts.length) return wavList[0];
+  const out = new Uint8Array(headerBuf.byteLength + totalPcm);
+  out.set(new Uint8Array(headerBuf), 0);
+  let pos = headerBuf.byteLength;
+  for (const p of pcmParts) { out.set(p, pos); pos += p.byteLength; }
+  const dv = new DataView(out.buffer);
+  dv.setUint32(4, out.byteLength - 8, true);
+  dv.setUint32(headerBuf.byteLength - 4, totalPcm, true);
+  return out.buffer;
+}
+
+function clampSpeechBoundary(rawText, maxChars = 1800) {
+  const s = String(rawText || "").trim();
+  if (s.length <= maxChars) return { text: s, truncated: false };
+  const slice = s.slice(0, maxChars);
+  const lastStop = Math.max(slice.lastIndexOf(". "), slice.lastIndexOf("? "), slice.lastIndexOf("! "));
+  const cut = lastStop > Math.floor(maxChars * 0.5) ? lastStop + 1 : maxChars;
+  return { text: slice.slice(0, cut).trim(), truncated: true };
+}
+
+async function handleWorkerTts(payload, env, role = "owner", corsHeaders = CORS_HEADERS) {
+  const bounded = clampSpeechBoundary(payload?.text || "", 1800);
+  const cleanText = bounded.text;
+  if (!cleanText) return jsonResponse({ ok: false, error: "Empty text" }, 400, { "X-Apollo-Route": "tts" }, corsHeaders);
+  const rawVoice = String(payload?.voice || "").trim();
+  const voice = (rawVoice && /^[A-Za-z0-9_-]{1,40}$/.test(rawVoice) && !/^voice(key)?_/i.test(rawVoice)) ? rawVoice : "Charon";
+
+  // Gemini is NEVER first: Groq Orpheus runs first, Gemini TTS is fallback only
   const ttsOrder = ["groq_tts", "gemini_tts"];
   const allCooling = role === "owner" && ttsOrder.every((p) => isInCooldown(p, role));
   const errors = [];
@@ -219,46 +350,75 @@ async function handleWorkerTts(payload, env, role = "owner") {
     }
 
     if (p === "groq_tts" && env.GROQ_API_KEY) {
-      try {
-        const res = await fetchWithTimeout("https://api.groq.com/openai/v1/audio/speech", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${env.GROQ_API_KEY}`,
-          },
-          body: JSON.stringify({
-            model: "canopylabs/orpheus-v1-english",
-            input: cleanText,
-            voice: "troy",
-            response_format: "wav",
-          }),
-        }, 8000);
-        if (res.ok) {
-          const buf = await res.arrayBuffer();
-          if (buf.byteLength > 64) {
-            return jsonResponse(
-              {
-                ok: true,
-                provider: "groq:orpheus-troy",
-                mimeType: "audio/wav",
-                data: arrayBufferToBase64(buf),
-              },
-              200,
-              { "X-Apollo-Route": "tts", "X-Apollo-Provider": "groq:orpheus-troy", "X-Apollo-Model": "canopylabs/orpheus-v1-english" }
-            );
+      const chunks = splitTtsChunks(cleanText, 190);
+      const wavs = [];
+      let groqFailed = false;
+      for (const chunk of chunks) {
+        try {
+          const res = await fetchWithTimeout("https://api.groq.com/openai/v1/audio/speech", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${env.GROQ_API_KEY}`,
+            },
+            body: JSON.stringify({
+              model: "canopylabs/orpheus-v1-english",
+              input: chunk,
+              voice: "troy",
+              response_format: "wav",
+            }),
+          }, 8000);
+          if (res.ok) {
+            const buf = await res.arrayBuffer();
+            if (buf.byteLength > 64) {
+              wavs.push(buf);
+            } else {
+              errors.push(`groq_tts: empty audio (${buf.byteLength}B)`);
+              groqFailed = true;
+              break;
+            }
+          } else {
+            const errTxt = (await res.text().catch(() => "")).slice(0, 180);
+            console.warn(`[Apollo TTS] groq_tts failed HTTP ${res.status}: ${errTxt}`);
+            errors.push(`groq_tts: HTTP ${res.status} ${errTxt}`);
+            if (res.status === 401 || res.status === 403) {
+              markCooldown("groq_tts", `tts HTTP ${res.status}`, role, AUTH_COOLDOWN_MS);
+            } else if (res.status === 429 || res.status >= 500) {
+              markCooldown("groq_tts", `tts HTTP ${res.status}`, role);
+            }
+            groqFailed = true;
+            break;
           }
-          errors.push(`groq_tts: empty audio (${buf.byteLength}B)`);
-        } else {
-          const errTxt = (await res.text().catch(() => "")).slice(0, 180);
-          console.warn(`[Apollo TTS] groq_tts failed HTTP ${res.status}: ${errTxt}`);
-          errors.push(`groq_tts: HTTP ${res.status} ${errTxt}`);
-          if (res.status === 401 || res.status === 403 || res.status === 429 || res.status >= 500) {
-            markCooldown("groq_tts", `tts HTTP ${res.status}`, role);
-          }
+        } catch (err) {
+          errors.push(`groq_tts: ${err?.name || "error"} ${err?.message || ""}`.trim());
+          markCooldown("groq_tts", `tts ${err?.name || "error"}`, role);
+          groqFailed = true;
+          break;
         }
-      } catch (err) {
-        errors.push(`groq_tts: ${err?.name || "error"} ${err?.message || ""}`.trim());
-        markCooldown("groq_tts", `tts ${err?.name || "error"}`, role);
+      }
+      if (!groqFailed && wavs.length === chunks.length) {
+        const mergedWav = concatWavBuffers(wavs);
+        const extra = {
+          "X-Apollo-Route": "tts",
+          "X-Apollo-Provider": "groq:orpheus-troy",
+          "X-Apollo-Model": "canopylabs/orpheus-v1-english",
+          "X-Apollo-Voice": "troy",
+        };
+        if (bounded.truncated) extra["X-Apollo-Truncated"] = "1";
+        return jsonResponse(
+          {
+            ok: true,
+            provider: "groq:orpheus-troy",
+            voice: "troy",
+            requestedVoice: voice,
+            truncated: bounded.truncated,
+            mimeType: "audio/wav",
+            data: arrayBufferToBase64(mergedWav),
+          },
+          200,
+          extra,
+          corsHeaders
+        );
       }
     }
 
@@ -285,15 +445,26 @@ async function handleWorkerTts(payload, env, role = "owner") {
               if (inl?.data) {
                 foundAudio = true;
                 const providerTag = `gemini:${model}`;
+                const extra = {
+                  "X-Apollo-Route": "tts",
+                  "X-Apollo-Provider": providerTag,
+                  "X-Apollo-Model": model,
+                  "X-Apollo-Voice": voice,
+                };
+                if (bounded.truncated) extra["X-Apollo-Truncated"] = "1";
                 return jsonResponse(
                   {
                     ok: true,
                     provider: providerTag,
+                    voice,
+                    requestedVoice: voice,
+                    truncated: bounded.truncated,
                     mimeType: inl.mimeType || inl.mime_type || "audio/pcm",
                     data: inl.data,
                   },
                   200,
-                  { "X-Apollo-Route": "tts", "X-Apollo-Provider": providerTag, "X-Apollo-Model": model }
+                  extra,
+                  corsHeaders
                 );
               }
             }
@@ -302,6 +473,10 @@ async function handleWorkerTts(payload, env, role = "owner") {
             const errTxt = (await res.text().catch(() => "")).slice(0, 180);
             console.warn(`[Apollo TTS] gemini_tts(${model}) failed HTTP ${res.status}: ${errTxt}`);
             errors.push(`gemini_tts(${model}): HTTP ${res.status} ${errTxt}`);
+            if (res.status === 401 || res.status === 403) {
+              markCooldown("gemini_tts", `tts HTTP ${res.status}`, role, AUTH_COOLDOWN_MS);
+              break;
+            }
             if (res.status === 429 || res.status >= 500) {
               markCooldown("gemini_tts", `tts HTTP ${res.status}`, role);
               break;
@@ -319,7 +494,8 @@ async function handleWorkerTts(payload, env, role = "owner") {
   return jsonResponse(
     { ok: false, error: "No TTS provider succeeded on Worker", details: errors },
     503,
-    { "X-Apollo-Route": "tts" }
+    { "X-Apollo-Route": "tts" },
+    corsHeaders
   );
 }
 
@@ -713,7 +889,7 @@ function isUsableReplyText(text) {
   }
 }
 
-async function handleAsk(payload, env, role = "owner") {
+async function handleAsk(payload, env, role = "owner", corsHeaders = CORS_HEADERS) {
   const maxPromptLen = role === "guest" ? 4000 : 12000;
   const maxSysLen = role === "guest" ? 4000 : 16000;
   const prompt = String(payload.prompt || "").trim().slice(0, maxPromptLen);
@@ -724,16 +900,19 @@ async function handleAsk(payload, env, role = "owner") {
   const maxCap = role === "guest" ? 700 : 1400;
   const maxTokens = Math.min(maxCap, Math.max(256, Number(payload.max_tokens) || (isHard ? 920 : 520)));
 
-  if (!prompt) return jsonResponse({ ok: false, error: "Empty prompt" }, 400, { "X-Apollo-Route": "fast" });
+  if (!prompt) return jsonResponse({ ok: false, error: "Empty prompt" }, 400, { "X-Apollo-Route": "fast" }, corsHeaders);
 
-  if (payload.needs_live && (role === "guest" || !system.includes("LIVE WEB SEARCH RESULTS"))) {
+  let edgeSearchApplied = system.includes("LIVE WEB SEARCH RESULTS");
+  if (payload.needs_live && (role === "guest" || !edgeSearchApplied)) {
     const sr = await runEdgeSearch(prompt, env);
     if (sr.ok && sr.text) {
       system += `\nLIVE WEB SEARCH RESULTS (${sr.source}): ${sr.text}`;
+      edgeSearchApplied = true;
     }
   }
 
-  const route = classifyAskRoute(prompt);
+  const route = classifyAskRoute(prompt, lane);
+  // Gemini is NEVER first: task-based smart routing across active providers
   const routeOrders = {
     deep: ["openrouter", "nim", "groq", "cloudflare", "zai", "gemini"],
     live: ["openrouter", "groq", "cloudflare", "nim", "zai", "gemini"],
@@ -752,9 +931,10 @@ async function handleAsk(payload, env, role = "owner") {
   const sseResponse = (upstreamRes, providerTag) => new Response(upstreamRes.body, {
     status: 200,
     headers: {
-      ...CORS_HEADERS,
+      ...corsHeaders,
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache",
+      "X-Apollo-Version": WORKER_VERSION,
       "X-Apollo-Route": route,
       "X-Apollo-Provider": providerTag,
       "X-Apollo-Model": extractModel(providerTag),
@@ -765,7 +945,8 @@ async function handleAsk(payload, env, role = "owner") {
     jsonResponse(
       { ok: true, provider: providerTag, text },
       200,
-      { "X-Apollo-Route": route, "X-Apollo-Provider": providerTag, "X-Apollo-Model": extractModel(providerTag) }
+      { "X-Apollo-Route": route, "X-Apollo-Provider": providerTag, "X-Apollo-Model": extractModel(providerTag) },
+      corsHeaders
     );
 
   for (const p of order) {
@@ -791,7 +972,7 @@ async function handleAsk(payload, env, role = "owner") {
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             generationConfig: genCfg,
           };
-          if (payload.needs_live) body.tools = [{ google_search: {} }];
+          if (payload.needs_live && !edgeSearchApplied) body.tools = [{ google_search: {} }];
           else if (/\bjson\b/i.test(`${system}\n${prompt}`)) body.generationConfig.responseMimeType = "application/json";
           const gemEp = wantStream
             ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`
@@ -819,7 +1000,10 @@ async function handleAsk(payload, env, role = "owner") {
             markCooldown("gemini", `HTTP ${res.status}`, role);
             break;
           }
-          if (res.status === 401 || res.status === 403) break;
+          if (res.status === 401 || res.status === 403) {
+            markCooldown("gemini", `HTTP ${res.status}`, role, AUTH_COOLDOWN_MS);
+            break;
+          }
         } catch (err) {
           gemErr = err?.name === "AbortError" ? "timeout" : (err?.name || "error");
           markCooldown("gemini", err?.name || "error", role);
@@ -871,7 +1055,10 @@ async function handleAsk(payload, env, role = "owner") {
               markCooldown("groq", `HTTP ${sRes.status}`, role);
               break;
             }
-            if (sRes.status === 401 || sRes.status === 403) break;
+            if (sRes.status === 401 || sRes.status === 403) {
+              markCooldown("groq", `HTTP ${sRes.status}`, role, AUTH_COOLDOWN_MS);
+              break;
+            }
           } catch (err) {
             groqErr = err?.name === "AbortError" ? "timeout" : (err?.name || "error");
             markCooldown("groq", err?.name || "error", role);
@@ -896,7 +1083,10 @@ async function handleAsk(payload, env, role = "owner") {
             markCooldown("groq", `HTTP ${r.status}`, role);
             break;
           }
-          if (r.status === 401 || r.status === 403) break;
+          if (r.status === 401 || r.status === 403) {
+            markCooldown("groq", `HTTP ${r.status}`, role, AUTH_COOLDOWN_MS);
+            break;
+          }
         } catch (err) {
           groqErr = err?.name === "AbortError" ? "timeout" : (err?.name || "error");
           markCooldown("groq", err?.name || "error", role);
@@ -925,7 +1115,8 @@ async function handleAsk(payload, env, role = "owner") {
         );
         if (r.ok && isUsableReplyText(r.text)) return askJson(`nim:${model}`, r.text);
         providerErrors.push(`nim: ${r.ok ? "empty" : r.status}`);
-        if (r.status === 429 || r.status >= 500) markCooldown("nim", `HTTP ${r.status}`, role);
+        if (r.status === 401 || r.status === 403) markCooldown("nim", `HTTP ${r.status}`, role, AUTH_COOLDOWN_MS);
+        else if (r.status === 429 || r.status >= 500) markCooldown("nim", `HTTP ${r.status}`, role);
       } catch (err) {
         providerErrors.push(`nim: ${err?.name === "AbortError" ? "timeout" : (err?.name || "error")}`);
         markCooldown("nim", err?.name || "error", role);
@@ -950,7 +1141,8 @@ async function handleAsk(payload, env, role = "owner") {
         );
         if (r.ok && isUsableReplyText(r.text)) return askJson("openrouter:free", r.text);
         providerErrors.push(`openrouter: ${r.ok ? "empty" : r.status}`);
-        if (r.status === 429 || r.status >= 500) markCooldown("openrouter", `HTTP ${r.status}`, role);
+        if (r.status === 401 || r.status === 403) markCooldown("openrouter", `HTTP ${r.status}`, role, AUTH_COOLDOWN_MS);
+        else if (r.status === 429 || r.status >= 500) markCooldown("openrouter", `HTTP ${r.status}`, role);
       } catch (err) {
         providerErrors.push(`openrouter: ${err?.name === "AbortError" ? "timeout" : (err?.name || "error")}`);
         markCooldown("openrouter", err?.name || "error", role);
@@ -1006,7 +1198,8 @@ async function handleAsk(payload, env, role = "owner") {
         );
         if (r.ok && isUsableReplyText(r.text)) return askJson("zai:glm-4.5-flash", r.text);
         providerErrors.push(`zai: ${r.ok ? "empty" : r.status}`);
-        if (r.status === 429 || r.status >= 500) markCooldown("zai", `HTTP ${r.status}`, role);
+        if (r.status === 401 || r.status === 403) markCooldown("zai", `HTTP ${r.status}`, role, AUTH_COOLDOWN_MS);
+        else if (r.status === 429 || r.status >= 500) markCooldown("zai", `HTTP ${r.status}`, role);
       } catch (err) {
         providerErrors.push(`zai: ${err?.name === "AbortError" ? "timeout" : (err?.name || "error")}`);
         markCooldown("zai", err?.name || "error", role);
@@ -1015,78 +1208,43 @@ async function handleAsk(payload, env, role = "owner") {
   }
 
   const summary = providerErrors.join(" | ") || "no providers configured";
-  return jsonResponse({ ok: false, error: `All edge providers failed (${summary})` }, 503, { "X-Apollo-Route": route });
+  return jsonResponse({ ok: false, error: `All edge providers failed (${summary})` }, 503, { "X-Apollo-Route": route }, corsHeaders);
 }
 
-async function proxyCalendarGet(urlObj, env) {
-  const calUrl = (env.CALENDAR_URL || env.GCAL_SCRIPT_URL || "").trim();
-  if (!calUrl || !calUrl.startsWith("https://")) {
-    return jsonResponse({ ok: false, error: "CALENDAR_URL / GCAL_SCRIPT_URL secret not configured on Worker" }, 501);
-  }
-  const secret = (env.CALENDAR_SECRET || env.GCAL_SECRET || "").trim();
-  const days = Math.max(1, Math.min(365, parseInt(urlObj.searchParams.get("days") || "180", 10) || 180));
-  const target = new URL(calUrl);
-  if (!target.searchParams.get("action")) target.searchParams.set("action", "list");
-  if (!target.searchParams.get("days")) target.searchParams.set("days", String(days));
-  if (secret) {
-    target.searchParams.set("secret", secret);
-    target.searchParams.set("calsecret", secret);
-    target.searchParams.set("key", secret);
-  }
-  try {
-    const res = await fetchWithTimeout(target.toString(), { method: "GET", redirect: "manual" }, 8000);
-    const text = await readStreamLimited(res, 262144);
-    try {
-      const parsed = JSON.parse(text);
-      return jsonResponse(parsed, res.ok ? 200 : res.status);
-    } catch (_) {
-      return new Response(text, {
-        status: res.status,
-        headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8" },
-      });
-    }
-  } catch (e) {
-    return jsonResponse({ ok: false, error: e?.message || "Calendar bridge fetch error" }, 502);
-  }
-}
+const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const TOMBSTONE_CAP = 250;
 
-async function proxyCalendarPost(body, env) {
-  const calUrl = (env.CALENDAR_URL || env.GCAL_SCRIPT_URL || "").trim();
-  if (!calUrl || !calUrl.startsWith("https://")) {
-    return jsonResponse({ ok: false, error: "CALENDAR_URL / GCAL_SCRIPT_URL secret not configured on Worker" }, 501);
-  }
-  const secret = (env.CALENDAR_SECRET || env.GCAL_SECRET || "").trim();
-  const payload = { ...(body && typeof body === "object" ? body : {}) };
-  if (secret) {
-    payload.secret = secret;
-    payload.calsecret = secret;
-    payload.key = secret;
-  }
-  try {
-    const res = await fetchWithTimeout(calUrl, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      redirect: "manual",
-      body: JSON.stringify(payload),
-    }, 8000);
-    const text = await readStreamLimited(res, 262144);
-    try {
-      const parsed = JSON.parse(text);
-      return jsonResponse(parsed, res.ok ? 200 : res.status);
-    } catch (_) {
-      return jsonResponse({ ok: res.ok, raw: text.slice(0, 400) }, res.ok ? 200 : 502);
+function mergeDeletedMaps(curMap, incMap) {
+  const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+  const out = {};
+  const applySrc = (src) => {
+    if (!src || typeof src !== "object") return;
+    for (const [bucket, entries] of Object.entries(src)) {
+      if (!entries || typeof entries !== "object") continue;
+      if (!out[bucket]) out[bucket] = {};
+      for (const [id, tsVal] of Object.entries(entries)) {
+        const ts = Number(tsVal || 0);
+        if (!ts || ts < cutoff) continue;
+        if (!out[bucket][id] || ts > out[bucket][id]) out[bucket][id] = ts;
+      }
     }
-  } catch (e) {
-    return jsonResponse({ ok: false, error: e?.message || "Calendar bridge post error" }, 502);
+  };
+  applySrc(curMap);
+  applySrc(incMap);
+  for (const bucket of Object.keys(out)) {
+    const pairs = Object.entries(out[bucket]).sort((a, b) => b[1] - a[1]).slice(0, TOMBSTONE_CAP);
+    out[bucket] = Object.fromEntries(pairs);
   }
+  return out;
 }
 
 function mergeMemoryDocs(existing, incoming) {
   const cur = existing && typeof existing === "object"
     ? existing
-    : { memory: { facts: [], taughtRules: [] }, tasks: [], tasksV2: [], reminders: [], alarms: [], milestones: [], scratchpad: [], studyStats: { days: {}, subjects: {} }, vaultPrefs: {} };
+    : { memory: { facts: [], taughtRules: [] }, tasks: [], tasksV2: [], reminders: [], alarms: [], milestones: [], scratchpad: [], studyStats: { days: {}, subjects: {} }, vaultPrefs: {}, deletedIds: {}, rev: 0 };
   const incMem = incoming.memory || {};
   const curMem = cur.memory || { facts: [], taughtRules: [], sections: {} };
+  const deletedIds = mergeDeletedMaps(cur.deletedIds, incoming.deletedIds);
 
   const curNameAt = Number(curMem.nameUpdatedAt || 0);
   const incNameAt = Number(incMem.nameUpdatedAt || 0);
@@ -1098,31 +1256,64 @@ function mergeMemoryDocs(existing, incoming) {
   if (incMem.preferredPomoMin) curMem.preferredPomoMin = incMem.preferredPomoMin;
   if (incMem.preferredClockPrecision) curMem.preferredClockPrecision = incMem.preferredClockPrecision;
 
-  const mergeById = (curList, incList, maxItems = 50) => {
+  const mergeById = (curList, incList, maxItems = 50, bucket = "") => {
+    const tombs = (bucket && deletedIds[bucket]) || {};
     const map = new Map();
     for (const item of Array.isArray(curList) ? curList : []) {
-      if (item && item.id != null) map.set(String(item.id), item);
+      if (item && item.id != null) {
+        const k = String(item.id);
+        const ts = Number(item.updatedAt || 0);
+        if (tombs[k] && tombs[k] >= ts) continue;
+        map.set(k, item);
+      }
     }
     for (const item of Array.isArray(incList) ? incList : []) {
       if (!item || item.id == null) continue;
       const k = String(item.id);
+      const ts = Number(item.updatedAt || 0);
+      if (item.deleted || item.deletedAt) {
+        const dts = Number(item.deletedAt || ts || Date.now());
+        if (bucket) {
+          if (!deletedIds[bucket]) deletedIds[bucket] = {};
+          if (!deletedIds[bucket][k] || dts > deletedIds[bucket][k]) deletedIds[bucket][k] = dts;
+        }
+        map.delete(k);
+        continue;
+      }
+      const tom = (bucket && deletedIds[bucket] && deletedIds[bucket][k]) || 0;
+      if (tom && tom >= ts) {
+        map.delete(k);
+        continue;
+      }
       const prev = map.get(k);
-      if (!prev || Number(item.updatedAt || 0) >= Number(prev.updatedAt || 0)) {
+      if (!prev || ts >= Number(prev.updatedAt || 0)) {
         map.set(k, item);
       }
     }
     return [...map.values()].slice(0, maxItems);
   };
 
+  const factTombs = deletedIds.facts || {};
   const factMap = new Map();
   for (const cf of curMem.facts || []) {
-    if (cf?.text) factMap.set(String(cf.text).toLowerCase(), cf);
+    if (!cf?.text) continue;
+    const key = String(cf.text).toLowerCase();
+    const fid = cf.id != null ? String(cf.id) : key;
+    const ts = Number(cf.updatedAt || 0);
+    if ((factTombs[fid] && factTombs[fid] >= ts) || (factTombs[key] && factTombs[key] >= ts)) continue;
+    factMap.set(key, cf);
   }
   for (const rf of incMem.facts || []) {
     if (!rf?.text) continue;
     const key = String(rf.text).toLowerCase();
+    const fid = rf.id != null ? String(rf.id) : key;
+    const ts = Number(rf.updatedAt || 0);
+    if ((factTombs[fid] && factTombs[fid] >= ts) || (factTombs[key] && factTombs[key] >= ts)) {
+      factMap.delete(key);
+      continue;
+    }
     const prev = factMap.get(key);
-    if (!prev || Number(rf.updatedAt || 0) >= Number(prev.updatedAt || 0)) {
+    if (!prev || ts >= Number(prev.updatedAt || 0)) {
       factMap.set(key, rf);
     }
   }
@@ -1150,18 +1341,18 @@ function mergeMemoryDocs(existing, incoming) {
   }
 
   if (Array.isArray(incMem.skills)) {
-    curMem.skills = mergeById(curMem.skills, incMem.skills, 40);
+    curMem.skills = mergeById(curMem.skills, incMem.skills, 40, "skills");
   }
   if (incMem.workflows && typeof incMem.workflows === "object") {
     const curWfs = curMem.workflows?.workflows || [];
     const incWfs = incMem.workflows.workflows || [];
     curMem.workflows = {
-      workflows: mergeById(curWfs, incWfs, 25),
+      workflows: mergeById(curWfs, incWfs, 25, "workflows"),
       activeId: incMem.workflows.activeId || curMem.workflows?.activeId || "",
     };
   }
   if (Array.isArray(incMem.sessions)) {
-    curMem.sessions = mergeById(curMem.sessions, incMem.sessions, 40);
+    curMem.sessions = mergeById(curMem.sessions, incMem.sessions, 40, "sessions");
   }
 
   const ruleMap = new Map();
@@ -1179,10 +1370,10 @@ function mergeMemoryDocs(existing, incoming) {
   curMem.taughtRules = [...ruleMap.values()].slice(0, 50);
 
   if (Array.isArray(incMem.cognitiveNodes)) {
-    curMem.cognitiveNodes = mergeById(curMem.cognitiveNodes, incMem.cognitiveNodes, 120);
+    curMem.cognitiveNodes = mergeById(curMem.cognitiveNodes, incMem.cognitiveNodes, 120, "cognitiveNodes");
   }
   if (Array.isArray(incMem.cognitiveEdges)) {
-    curMem.cognitiveEdges = mergeById(curMem.cognitiveEdges, incMem.cognitiveEdges, 240);
+    curMem.cognitiveEdges = mergeById(curMem.cognitiveEdges, incMem.cognitiveEdges, 240, "cognitiveEdges");
   }
 
   let nextStudy = cur.studyStats && typeof cur.studyStats === "object" ? cur.studyStats : { days: {}, subjects: {} };
@@ -1207,31 +1398,78 @@ function mergeMemoryDocs(existing, incoming) {
 
   return {
     memory: curMem,
-    tasks: Array.isArray(incoming.tasks) ? mergeById(cur.tasks, incoming.tasks, 50) : (cur.tasks || []),
-    tasksV2: Array.isArray(incoming.tasksV2) ? mergeById(cur.tasksV2, incoming.tasksV2, 120) : (cur.tasksV2 || []),
-    reminders: Array.isArray(incoming.reminders) ? mergeById(cur.reminders, incoming.reminders, 50) : (cur.reminders || []),
-    alarms: Array.isArray(incoming.alarms) ? mergeById(cur.alarms, incoming.alarms, 30) : (cur.alarms || []),
-    milestones: Array.isArray(incoming.milestones) ? mergeById(cur.milestones, incoming.milestones, 25) : (cur.milestones || []),
-    scratchpad: Array.isArray(incoming.scratchpad) ? mergeById(cur.scratchpad, incoming.scratchpad, 40) : (cur.scratchpad || []),
+    tasks: Array.isArray(incoming.tasks) ? mergeById(cur.tasks, incoming.tasks, 50, "tasks") : mergeById(cur.tasks, [], 50, "tasks"),
+    tasksV2: Array.isArray(incoming.tasksV2) ? mergeById(cur.tasksV2, incoming.tasksV2, 120, "tasksV2") : mergeById(cur.tasksV2, [], 120, "tasksV2"),
+    reminders: Array.isArray(incoming.reminders) ? mergeById(cur.reminders, incoming.reminders, 50, "reminders") : mergeById(cur.reminders, [], 50, "reminders"),
+    alarms: Array.isArray(incoming.alarms) ? mergeById(cur.alarms, incoming.alarms, 30, "alarms") : mergeById(cur.alarms, [], 30, "alarms"),
+    milestones: Array.isArray(incoming.milestones) ? mergeById(cur.milestones, incoming.milestones, 25, "milestones") : mergeById(cur.milestones, [], 25, "milestones"),
+    scratchpad: Array.isArray(incoming.scratchpad) ? mergeById(cur.scratchpad, incoming.scratchpad, 40, "scratchpad") : mergeById(cur.scratchpad, [], 40, "scratchpad"),
     studyStats: nextStudy,
     vaultPrefs: nextPrefs,
+    deletedIds,
+    rev: Number(cur.rev || 0) + 1,
     updatedAt: Date.now(),
   };
 }
 
 export default {
   async fetch(request, env) {
+    const cors = resolveCorsHeaders(request, env);
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
-    }
-
-    const role = await getAuthRole(request, env);
-    if (!role) {
-      return jsonResponse({ ok: false, error: "Unauthorized — set APOLLO_TOKEN (or GUEST_TOKEN) secret and pass X-Apollo-Token" }, 401);
+      return new Response(null, { status: 204, headers: cors });
     }
 
     const url = new URL(request.url);
     const path = url.pathname;
+
+    // One-time pairing code exchange (unauthenticated, IP rate-limited, KV-backed 5m TTL)
+    if (request.method === "POST" && path === "/api/pair") {
+      if (!(await checkGuestRateLimit(request, path))) {
+        return jsonResponse({ ok: false, error: "Too many pairing attempts — wait a minute" }, 429, {}, cors);
+      }
+      if (!env.APOLLO_KV) {
+        return jsonResponse({ ok: false, error: "APOLLO_KV binding not configured" }, 501, {}, cors);
+      }
+      const parsedPair = await readJsonLimited(request, 2048);
+      if (!parsedPair.ok) {
+        return jsonResponse({ ok: false, error: parsedPair.error }, parsedPair.status || 400, {}, cors);
+      }
+      const rawCode = String((parsedPair.data && parsedPair.data.code) || "").trim();
+      if (!/^[A-Za-z0-9_-]{6,16}$/.test(rawCode)) {
+        return jsonResponse({ ok: false, error: "Invalid pairing code format" }, 400, {}, cors);
+      }
+      const pairKey = `pair:${rawCode}`;
+      const rawRec = await env.APOLLO_KV.get(pairKey);
+      if (!rawRec) {
+        return jsonResponse({ ok: false, error: "Pairing code invalid or expired" }, 401, {}, cors);
+      }
+      // Delete one-time pairing key immediately upon use
+      await env.APOLLO_KV.delete(pairKey);
+      let rec = {};
+      try {
+        const parsedRec = JSON.parse(rawRec);
+        if (parsedRec && typeof parsedRec === "object") rec = parsedRec;
+      } catch (_) {}
+      if (rec.expiresAt && Number(rec.expiresAt) > 0 && Date.now() > Number(rec.expiresAt)) {
+        return jsonResponse({ ok: false, error: "Pairing code expired" }, 401, {}, cors);
+      }
+      const deviceRole = rec.role === "guest" ? "guest" : "owner";
+      const label = String(rec.label || "paired-device").slice(0, 64);
+      const token = generateDeviceToken();
+      const tokHash = await sha256Hex(token);
+      await env.APOLLO_KV.put(`device:${tokHash}`, JSON.stringify({
+        role: deviceRole,
+        label,
+        createdAt: Date.now(),
+        revoked: false,
+      }));
+      return jsonResponse({ ok: true, token, role: deviceRole, label }, 200, {}, cors);
+    }
+
+    const role = await getAuthRole(request, env);
+    if (!role) {
+      return jsonResponse({ ok: false, error: "Unauthorized — set APOLLO_TOKEN (or GUEST_TOKEN) secret and pass X-Apollo-Token" }, 401, {}, cors);
+    }
 
     if (request.method === "GET" && path === "/api/status") {
       const providers = [];
@@ -1240,117 +1478,75 @@ export default {
       if (env.OPENROUTER_API_KEY) providers.push("openrouter");
       if (env.NVIDIA_API_KEY) providers.push("nvidia");
       if (env.ZAI_API_KEY) providers.push("zai");
-      if (env.COHERE_API_KEY) providers.push("cohere");
       if (env.AI) providers.push("cf_ai");
       if (env.FIRECRAWL_API_KEY) providers.push("firecrawl");
       return jsonResponse({
         ok: true,
-        version: "4.0.0",
+        version: WORKER_VERSION,
         role,
         guest_mode: role === "guest",
         kv_enabled: role === "owner" ? Boolean(env.APOLLO_KV) : false,
-        calendar_enabled: role === "owner" ? Boolean(env.CALENDAR_URL || env.GCAL_SCRIPT_URL) : false,
         home_city: role === "owner" ? (env.HOME_CITY || "") : "",
         ai_enabled: Boolean(env.AI),
         tts_enabled: Boolean(env.GEMINI_API_KEY || env.GROQ_API_KEY),
+        tts_primary_voice: env.GROQ_API_KEY ? "groq:orpheus-troy" : (env.GEMINI_API_KEY ? "gemini:preset" : "none"),
         providers,
-      });
-    }
-
-    if (request.method === "GET" && path === "/api/calendar") {
-      if (role !== "owner") {
-        return jsonResponse({ ok: false, error: "Forbidden — guest tokens cannot access owner calendar" }, 403);
-      }
-      return proxyCalendarGet(url, env);
+      }, 200, {}, cors);
     }
 
     if (request.method === "GET" && path === "/api/memory") {
       if (role !== "owner") {
-        return jsonResponse({ ok: false, error: "Forbidden — guest tokens cannot access owner memory" }, 403);
+        return jsonResponse({ ok: false, error: "Forbidden — guest tokens cannot access owner memory" }, 403, {}, cors);
       }
-      if (!env.APOLLO_KV) return jsonResponse({ ok: false, error: "APOLLO_KV binding not configured" }, 501);
-      const doc = (await env.APOLLO_KV.get("apollo_memory_v1", "json")) || { memory: { facts: [], taughtRules: [] }, tasks: [] };
-      return jsonResponse({ ok: true, ...doc });
+      if (!env.APOLLO_KV) return jsonResponse({ ok: false, error: "APOLLO_KV binding not configured" }, 501, {}, cors);
+      const doc = (await env.APOLLO_KV.get("apollo_memory_v1", "json")) || { memory: { facts: [], taughtRules: [] }, tasks: [], deletedIds: {}, rev: 0 };
+      return jsonResponse({ ok: true, ...doc }, 200, {}, cors);
     }
 
     if (request.method === "POST") {
-      if (role === "guest" && !checkGuestRateLimit(path)) {
-        return jsonResponse({ ok: false, error: "Rate limit exceeded — please wait a minute" }, 429);
+      if (role === "guest" && !(await checkGuestRateLimit(request, path))) {
+        return jsonResponse({ ok: false, error: "Rate limit exceeded — please wait a minute" }, 429, {}, cors);
       }
 
       const parsedReq = await readJsonLimited(request, role === "guest" ? 32768 : 131072);
       if (!parsedReq.ok) {
-        return jsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status || 400);
+        return jsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status || 400, {}, cors);
       }
       const body = parsedReq.data;
 
       if (path === "/api/search") {
         if (!String(body.query || "").trim()) {
-          return jsonResponse({ ok: false, source: "none", error: "Empty query", text: "", sources: [] }, 400);
+          return jsonResponse({ ok: false, source: "none", error: "Empty query", text: "", sources: [] }, 400, {}, cors);
         }
         const sr = await runEdgeSearch(body.query || "", env);
-        return jsonResponse(sr);
+        return jsonResponse(sr, 200, {}, cors);
       }
 
       if (path === "/api/browse") {
         const br = await secureBrowseUrl(body.url || "", env, role);
-        return jsonResponse(br, br.ok ? 200 : 400);
-      }
-
-      if (path === "/api/calendar") {
-        if (role !== "owner") {
-          return jsonResponse({ ok: false, error: "Forbidden — guest tokens cannot modify owner calendar" }, 403);
-        }
-        return proxyCalendarPost(body, env);
+        return jsonResponse(br, br.ok ? 200 : 400, {}, cors);
       }
 
       if (path === "/api/ask") {
-        return handleAsk(body, env, role);
+        return handleAsk(body, env, role, cors);
       }
 
       if (path === "/api/tts") {
-        return handleWorkerTts(body, env, role);
-      }
-
-      if (path === "/api/proxy") {
-        if (role !== "owner") {
-          return jsonResponse({ ok: false, error: "Forbidden — guest tokens cannot use raw proxy" }, 403);
-        }
-        const target = String(body.url || "").trim();
-        let parsed;
-        try {
-          parsed = new URL(target);
-        } catch (_) {
-          return jsonResponse({ ok: false, error: "Invalid target URL" }, 400);
-        }
-        if (parsed.protocol !== "https:" || parsed.username || parsed.password || (parsed.port && parsed.port !== "443") || !ALLOWED_PROXY_HOSTS.has(parsed.hostname)) {
-          return jsonResponse({ ok: false, error: `Host not allowlisted: ${parsed.hostname}` }, 403);
-        }
-        const res = await fetchWithTimeout(target, {
-          method: "POST",
-          redirect: "manual",
-          headers: body.headers || { "Content-Type": "application/json" },
-          body: JSON.stringify(body.body || {}),
-        }, 12000);
-        const text = await readStreamLimited(res, 524288);
-        return new Response(text, {
-          status: res.status,
-          headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-        });
+        return handleWorkerTts(body, env, role, cors);
       }
 
       if (path === "/api/memory") {
         if (role !== "owner") {
-          return jsonResponse({ ok: false, error: "Forbidden — guest tokens cannot modify owner memory" }, 403);
+          return jsonResponse({ ok: false, error: "Forbidden — guest tokens cannot modify owner memory" }, 403, {}, cors);
         }
-        if (!env.APOLLO_KV) return jsonResponse({ ok: false, error: "APOLLO_KV binding not configured" }, 501);
+        if (!env.APOLLO_KV) return jsonResponse({ ok: false, error: "APOLLO_KV binding not configured" }, 501, {}, cors);
         const existing = await env.APOLLO_KV.get("apollo_memory_v1", "json");
         const merged = mergeMemoryDocs(existing, body);
         await env.APOLLO_KV.put("apollo_memory_v1", JSON.stringify(merged));
-        return jsonResponse({ ok: true, ...merged });
+        return jsonResponse({ ok: true, ...merged }, 200, {}, cors);
       }
     }
 
-    return jsonResponse({ ok: false, error: "Not found" }, 404);
+    return jsonResponse({ ok: false, error: "Not found" }, 404, {}, cors);
   },
 };

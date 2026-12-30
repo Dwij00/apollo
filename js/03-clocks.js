@@ -1,4 +1,4 @@
-// Apollo v4.0 — 03: 6-Face Always-On Clock Suite & Anti-Burn-In Drift
+// Apollo v4.6.0 — 03: 6-Face Always-On Clock Suite & Anti-Burn-In Drift
 'use strict';
 
 /* =========================================================================
@@ -216,22 +216,9 @@ const FlipClockRenderer = (() => {
     if (!sigEl) return;
     let nextSig = 'CALM DESK STANDBY';
     if (typeof PrivacyEngine === 'undefined' || !PrivacyEngine.isEnabled()) {
-      const now = Date.now();
-      let matched = false;
-      if (typeof CalendarFeedService !== 'undefined') {
-        const nextEv = CalendarFeedService.getUpcoming(4).find((e) => (e.endTs || e.startTs) >= now);
-        if (nextEv) {
-          const dt = new Date(nextEv.startTs);
-          const tStr = nextEv.allDay ? 'TODAY' : dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: clockFormat === '12h' });
-          nextSig = `NEXT · ${tStr} · ${nextEv.title.slice(0, 34).toUpperCase()}`;
-          matched = true;
-        }
-      }
-      if (!matched) {
-        const st = ApolloStore.get();
-        const openTask = (st.tasks || []).find((t) => !t.done && t.text);
-        if (openTask) nextSig = `FOCUS · ${openTask.text.slice(0, 38).toUpperCase()}`;
-      }
+      const st = ApolloStore.get();
+      const openTask = (st.tasks || []).find((t) => !t.done && t.text);
+      if (openTask) nextSig = `FOCUS · ${openTask.text.slice(0, 38).toUpperCase()}`;
     }
     if (nextSig !== lastCsSig) {
       lastCsSig = nextSig;
@@ -296,10 +283,7 @@ const FlipClockRenderer = (() => {
     const key = `${bucket}:${hr12}:${dots}:${clockFormat === '12h' ? ampm : '24'}`;
     if (key !== lastWcKey) {
       lastWcKey = key;
-      const ranges = [[0, 0, 1], [0, 3, 4]]; // IT IS
-      if (clockFormat === '12h') {
-        ranges.push(ampm === 'AM' ? [0, 7, 8] : [0, 9, 10]);
-      }
+      const ranges = [[0, 0, 1], [0, 3, 4]]; // IT IS (AM/PM shown exclusively in numeric caption)
       if (bucket === 5 || bucket === 55) ranges.push([2, 6, 9]);         // FIVE
       else if (bucket === 10 || bucket === 50) ranges.push([3, 5, 7]);   // TEN
       else if (bucket === 15 || bucket === 45) ranges.push([1, 2, 8]);   // QUARTER
@@ -851,6 +835,7 @@ const FlipClockRenderer = (() => {
     init, update, setPrecision, toggleSecondsQuick, fitStandbyClock, syncFromCustomConfig,
     getPrecision: () => precisionMode,
     setClockStyle, getClockStyle: () => clockStyle, cycleClockFace,
+    getFaceLabel: (style) => FACE_LABELS[normalizeStyle(style)] || FACE_LABELS.fliqlo,
     setClockSize, getClockSize: () => clockSizePreset,
     setClockFormat, getClockFormat: () => clockFormat,
     setClockDimmer, getClockDimmer: () => clockDimmer,

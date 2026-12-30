@@ -1,4 +1,4 @@
-// Apollo v4.0 — 04: ThinkingAnimEngine & SingularityRenderer
+// Apollo v4.6.0 — 04: ThinkingAnimEngine & SingularityRenderer
 'use strict';
 
 const ThinkingAnimEngine = (() => {
@@ -215,6 +215,7 @@ const SingularityRenderer = (() => {
   }
   function shouldRun(st, sCfg) {
     if (document.hidden || !canvas || !ctx) return false;
+    if (sCfg && (sCfg.mode === 'scramble' || sCfg.mode === 'flap' || sCfg.mode === 'escapement' || sCfg.mode === 'vustrip')) return false;
     const m = st && st.mode;
     if (!m) return false;
     if (st && st.ringingAlarm) return true;
@@ -337,7 +338,8 @@ const SingularityRenderer = (() => {
   });
 
   function resize() {
-    const dpr = isLowPower ? 1 : Math.min(window.devicePixelRatio || 1, 1.25);
+    const rawDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = isLowPower ? Math.min(rawDpr, 1) : rawDpr;
     width = window.innerWidth;
     height = window.innerHeight;
     canvas.width = Math.round(width * dpr);
@@ -444,16 +446,19 @@ const SingularityRenderer = (() => {
     let cy = height * 0.46;
     if (anchor === 'top-center') {
       cx = width * 0.5;
-      const halfH = Math.round((Number(sCfg.height) || 160) * 0.40);
-      cy = Math.max(76 + halfH, Math.min(height * 0.22, 170));
+      if (hasCard) {
+        cy = Math.max(72, Math.min(height * 0.132, 106));
+      } else {
+        const halfH = Math.round((Number(sCfg.height) || 160) * 0.40);
+        cy = Math.max(76 + halfH, Math.min(height * 0.22, 170));
+      }
     } else if (anchor === 'bottom-center') {
       cx = width * 0.5;
       cy = Math.max(height * 0.55, height - 165);
     } else if (anchor === 'dead-center') {
       cx = width * 0.5;
       if (hasCard) {
-        const halfH = Math.round((Number(sCfg.height) || 160) * 0.30);
-        cy = Math.max(76 + halfH, Math.min(height * 0.16, 130));
+        cy = Math.max(72, Math.min(height * 0.132, 106));
       } else {
         cy = height * 0.48;
       }
@@ -480,7 +485,9 @@ const SingularityRenderer = (() => {
       ctx.restore();
     }
 
-    const cardShrink = Math.abs(offsetRatioX) > 0.1 ? 0.84 : 1;
+    const cardShrink = (hasCard && (anchor === 'top-center' || anchor === 'dead-center'))
+      ? 0.72
+      : (Math.abs(offsetRatioX) > 0.1 ? 0.84 : 1);
     const targetW = Math.max(56, Math.min(320, Number(sCfg.width) || 160));
     const targetH = Math.max(40, Math.min(320, Number(sCfg.height) || 160));
     const ryRatio = Math.max(0.28, Math.min(2.2, targetH / targetW));

@@ -1,4 +1,4 @@
-// Apollo v4.0 — 06: SolarHorizon, WebSearch, Calendar, Weather/AQI, Cards, Sleep & Media
+// Apollo v4.6.0 — 06: SolarHorizon, WebSearch, Weather/AQI, Cards, Sleep & Media
 'use strict';
 
 const SolarHorizonSVG = (() => {
@@ -300,21 +300,6 @@ const WebSearchService = (() => {
     getLastCleanQuery: () => lastCleanQuery
   };
 })();
-
-const CalendarFeedService = {
-  init: () => {},
-  fetchFeed: async () => [],
-  createEvent: async () => ({ ok: false, error: 'Calendar removed' }),
-  updateEvent: async () => ({ ok: false, error: 'Calendar removed' }),
-  deleteEvent: async () => ({ ok: false, error: 'Calendar removed' }),
-  getEventsForRange: () => [],
-  getUpcoming: () => [],
-  getPromptSummary: () => 'none',
-  formatEventLabel: () => '',
-  toLocalIsoDate: (ts) => new Date(ts || Date.now()).toISOString().slice(0, 10),
-  getLastError: () => '',
-  getLastSyncAt: () => 0
-};
 
 
 /* =========================================================================
@@ -638,12 +623,19 @@ const WeatherPollutionService = (() => {
     loadWeatherCache();
     renderWidget();
     fetchAll();
-    setInterval(fetchAll, 15 * 60 * 1000);
     setInterval(() => {
-      if (ApolloStore.get().weather && (lastFetchFailed || (cachedAt && (Date.now() - cachedAt) >= 20 * 60000))) {
+      if (!document.hidden) fetchAll();
+    }, 15 * 60 * 1000);
+    setInterval(() => {
+      if (!document.hidden && ApolloStore.get().weather && (lastFetchFailed || (cachedAt && (Date.now() - cachedAt) >= 20 * 60000))) {
         renderWidget();
       }
     }, 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && (!cachedAt || (Date.now() - cachedAt) >= 15 * 60 * 1000 || lastFetchFailed)) {
+        fetchAll();
+      }
+    });
     ApolloStore.subscribe((_, topic) => {
       if (topic === 'connectivity' && typeof ApolloConnectivity !== 'undefined' && !ApolloConnectivity.isOffline()) {
         if (!ApolloStore.get().weather || lastFetchFailed) fetchAll();
@@ -688,7 +680,6 @@ function formatStopwatch(ms) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
 }
 
-function openYouTubeMusicDirect() {}
 
 const LW_CIRC = 2 * Math.PI * 18;
 
@@ -1670,30 +1661,6 @@ const OvernightMaintenanceEngine = (() => {
           remDiffLog.push({ id: node.id, topicKey: node.topic_key, kind: 'reinforced', summary: node.summary });
         }
       }
-      if (st.bridge.online && st.bridge.ollamaReady) {
-        try {
-          const rawSummaryText = LocationSanitizer.scrub(
-            recentSessions.slice(0, 3).map((s) => `${s.topic}: ${s.decision || ''}`).join('\n')
-          );
-          if (rawSummaryText) {
-            const dist = await LaptopBridge.askOllama(
-              'Summarize 1 core user habit or study preference in <= 12 words. No preamble.',
-              rawSummaryText
-            );
-            if (dist && dist.length > 6 && dist.length < 140) {
-              const scrubbed = LocationSanitizer.scrub(dist.trim());
-              const n = CognitiveGraphEngine.upsertNode({
-                type: 'habit',
-                topicKey: 'rem_ollama_distill',
-                summary: scrubbed,
-                weight: 0.8,
-                confidence: 0.82
-              });
-              if (n) remDiffLog.push({ id: n.id, topicKey: n.topic_key, kind: 'distilled', summary: n.summary });
-            }
-          }
-        } catch (_) {}
-      }
       CognitiveGraphEngine.pruneNightly();
     }
 
@@ -2149,13 +2116,6 @@ const PomodoroEngine = (() => {
   return { start, togglePause, skipPhase, stop };
 })();
 
-const YouTubeStreamer = {
-  playByQuery: async () => {},
-  setPaused: () => {},
-  close: () => {},
-  resolveVideoId: async () => ({ id: '', title: '' })
-};
-
 const ReminderLifecycle = (() => {
   function formatTime12(d) {
     const h = (d.getHours() % 12) || 12;
@@ -2357,8 +2317,12 @@ function renderWhisperRail() {
 
   if (nextAlarm) {
     if (remSlot) remSlot.classList.remove('hidden-slot');
-    const cdStr = (showCountdown && nextAlarm.deltaMin) ? ` · ${formatDeltaCountdown(nextAlarm.deltaMin)}` : '';
-    if (alarmKicker) alarmKicker.textContent = `NEXT ALARM · ${nextAlarm.labelTime}${cdStr}`;
+    if (alarmKicker) {
+      const cdHtml = (showCountdown && nextAlarm.deltaMin)
+        ? ` <span class="alarm-countdown">· ${escHTML(formatDeltaCountdown(nextAlarm.deltaMin))}</span>`
+        : '';
+      alarmKicker.innerHTML = `NEXT ALARM · ${escHTML(nextAlarm.labelTime)}${cdHtml}`;
+    }
     if (alarmText) alarmText.textContent = nextAlarm.label;
     if (remLine) {
       if (nextRem) {
@@ -2671,10 +2635,10 @@ const CardRenderer = (() => {
             </div>
             <div class="aqi-bar-track"><div class="aqi-bar-fill" style="width:${pct}%;background:${escHTML(a.naqi.color)};"></div></div>
             <div class="pollutant-row mono">
-              <div class="pollutant-chip"><span>PM2.5</span><strong>${Math.round(a.pm2_5 ?? 0)} µg</strong></div>
-              <div class="pollutant-chip"><span>PM10</span><strong>${Math.round(a.pm10 ?? 0)} µg</strong></div>
-              <div class="pollutant-chip"><span>NO₂</span><strong>${Math.round(a.nitrogen_dioxide ?? 0)} µg</strong></div>
-              <div class="pollutant-chip"><span>O₃</span><strong>${Math.round(a.ozone ?? 0)} µg</strong></div>
+              <div class="pollutant-chip"><span>PM2.5</span><strong>${Math.round(a.pm2_5 ?? 0)} µg/m³</strong></div>
+              <div class="pollutant-chip"><span>PM10</span><strong>${Math.round(a.pm10 ?? 0)} µg/m³</strong></div>
+              <div class="pollutant-chip"><span>NO₂</span><strong>${Math.round(a.nitrogen_dioxide ?? 0)} µg/m³</strong></div>
+              <div class="pollutant-chip"><span>O₃</span><strong>${Math.round(a.ozone ?? 0)} µg/m³</strong></div>
             </div>
           </div>
         </div>`;
@@ -4281,6 +4245,14 @@ const QuickActionBar = (() => {
         }
         resetHideTimer();
       };
+      if (typeof ApolloStore !== 'undefined' && ApolloStore.subscribe) {
+        ApolloStore.subscribe((_, topic) => {
+          if (topic === 'soundscape' && typeof SoundscapeEngine !== 'undefined') {
+            const btn = $('qa-rain-btn');
+            if (btn) btn.classList.toggle('active', Boolean(SoundscapeEngine.getActive()));
+          }
+        });
+      }
     }
 
     const alarmBtn = $('qa-alarm-btn');

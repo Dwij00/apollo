@@ -1,4 +1,4 @@
-// Apollo v4.0 — 07: 6-Tab Customization Studio, Hotkeys & BootGuard Bootstrap
+// Apollo v4.6.0 — 07: 6-Tab Customization Studio, Hotkeys & BootGuard Bootstrap
 'use strict';
 
 /* =========================================================================
@@ -82,7 +82,7 @@ const DiagnosticDrawer = (() => {
       ]
     },
     {
-      id: 'answer', title: 'Answer Sheet (.apollo-card)', showPath: null,
+      id: 'answer', title: 'Answer Sheet', showPath: null,
       steppers: [
         { path: 'widgets.answer.width',        label: 'Card Width', min: 520, max: 960, step: 20, unit: ' px' },
         { path: 'widgets.answer.maxHeightPct', label: 'Max Height', min: 45,  max: 85,  step: 5,  unit: '%' },
@@ -356,6 +356,11 @@ const DiagnosticDrawer = (() => {
         daylightBtn.textContent = `Auto Daylight Paper: ${autoOn ? 'On' : 'Off'}`;
         setActive(daylightBtn, 'selected', autoOn);
       }
+      const todLabelEl = $('diag-tod-label');
+      if (todLabelEl) {
+        const todMode = st.config.todOverride || 'auto';
+        todLabelEl.textContent = todMode === 'auto' ? 'Circadian Time-of-Day' : 'Circadian Time-of-Day · Manual';
+      }
       $('diag-tod-grid')?.querySelectorAll('.diag-chip').forEach((b) => {
         b.classList.toggle('selected', b.dataset.tod === (st.config.todOverride || 'auto'));
       });
@@ -407,11 +412,6 @@ const DiagnosticDrawer = (() => {
         const on = (m === 0 && shownFade === 0) || (m > 0 && Math.abs(shownFade - m) <= 1);
         b.classList.toggle('selected', on);
       });
-      const scBtn = $('btn-soundscape-diag');
-      if (scBtn) {
-        scBtn.textContent = curSc ? `Sound: ${curSc.label}` : 'Rain Sound: Off';
-        scBtn.classList.toggle('selected', Boolean(curSc));
-      }
       return;
     }
 
@@ -434,8 +434,11 @@ const DiagnosticDrawer = (() => {
       const epLabel = hasGw
         ? 'Worker POST /api/tts'
         : (st.config.geminiKey ? 'POST /v1beta/models/...:generateContent' : 'Browser speechSynthesis');
+      const voiceLabel = (hasGw && st.gateway && st.gateway.ttsPrimaryVoice === 'groq:orpheus-troy')
+        ? `troy (fallback: ${ConfigLoader.activeVoiceName(st.config)})`
+        : ConfigLoader.activeVoiceName(st.config);
       $('tts-endpoint-meta').textContent =
-        `Endpoint: ${epLabel} · Voice: ${ConfigLoader.activeVoiceName(st.config)} · Key: ${keyLabel}`;
+        `Endpoint: ${epLabel} · Voice: ${voiceLabel} · Key: ${keyLabel}`;
     }
     if ($('tts-attempt-log')) $('tts-attempt-log').textContent = diag.attemptLog;
     if ($('mic-status-line')) $('mic-status-line').textContent = st.micDiag.statusLine;
@@ -446,8 +449,25 @@ const DiagnosticDrawer = (() => {
       setActive(fkBtn, 'selected', st.config.fkBridge);
     }
     const rd = st.routerDiag || {};
-    if ($('router-status-line')) {
-      $('router-status-line').textContent = `Router: ${rd.lastProvider || 'Ready'} · ${rd.lastLane || '—'} · ${rd.lastLatencyMs ? rd.lastLatencyMs + 'ms' : '—'} · Search: ${rd.lastSearchSource || '—'}${rd.hedgedWins ? ` · Hedged wins: ${rd.hedgedWins}` : ''}`;
+    const routerLineEl = $('router-status-line');
+    if (routerLineEl) {
+      const hasTelemetry = Boolean(rd.lastProvider || rd.lastLane || rd.lastLatencyMs || rd.lastTtfaMs || rd.lastTurnTotalMs || rd.lastBargeInMs || rd.lastSearchSource);
+      if (!hasTelemetry) {
+        routerLineEl.textContent = 'Router: Gateway Default · Search: Idle';
+      } else {
+        const latMeta = [
+          rd.lastLatencyMs ? `LLM ${rd.lastLatencyMs}ms` : '',
+          rd.lastTtfaMs ? `TTFA ${rd.lastTtfaMs}ms` : '',
+          rd.lastTurnTotalMs ? `Turn ${rd.lastTurnTotalMs}ms` : '',
+          rd.lastBargeInMs ? `Barge ${rd.lastBargeInMs}ms` : ''
+        ].filter(Boolean).join(' · ');
+        const parts = [`Router: ${rd.lastProvider || 'Gateway Default'}`];
+        if (rd.lastLane) parts.push(rd.lastLane);
+        if (latMeta) parts.push(latMeta);
+        parts.push(`Search: ${rd.lastSearchSource || 'Idle'}`);
+        if (rd.hedgedWins) parts.push(`Hedged wins: ${rd.hedgedWins}`);
+        routerLineEl.textContent = parts.join(' · ');
+      }
     }
     if ($('mcp-status-line')) {
       const gwText = st.config.gatewayUrl
@@ -495,9 +515,9 @@ const DiagnosticDrawer = (() => {
       const snap = VoiceEngine.getProviderHealth ? VoiceEngine.getProviderHealth() : {};
       const cfg = st.config;
       const configuredMap = {
-        gateway: Boolean(cfg.gatewayUrl), gemini: Boolean(cfg.geminiKey),
+        gateway: Boolean(cfg.gatewayUrl), gemini: Boolean(cfg.geminiKey), groq: Boolean(cfg.groqKey),
         nim: Boolean(cfg.nimKey), cloudflare: Boolean(cfg.cfAccount && cfg.cfToken),
-        openrouter: Boolean(cfg.openrouterKey), zai: Boolean(cfg.zaiKey), cohere: Boolean(cfg.cohereKey)
+        openrouter: Boolean(cfg.openrouterKey), zai: Boolean(cfg.zaiKey)
       };
       const items = Object.keys(configuredMap).filter((k) => configuredMap[k]).map((id) => {
         const p = snap[id] || { state: 'CLOSED', ewmaMs: 0, cooldownUntil: 0 };
@@ -822,9 +842,11 @@ const DiagnosticDrawer = (() => {
       }
       const fmtBtn = e.target.closest('[data-clock-format]');
       if (fmtBtn) {
-        FlipClockRenderer.setClockFormat(fmtBtn.dataset.clockFormat);
+        e.stopPropagation();
+        const resolvedFmt = fmtBtn.dataset.clockFormat === '24h' ? '24h' : '12h';
+        FlipClockRenderer.setClockFormat(resolvedFmt);
         syncUI();
-        showToast(`Time format: ${fmtBtn.textContent}`);
+        showToast(`Time format: ${resolvedFmt === '24h' ? '24H' : '12H'}`);
         return;
       }
     });
@@ -959,10 +981,10 @@ const DiagnosticDrawer = (() => {
     };
 
     if ($('btn-clear-keys')) $('btn-clear-keys').onclick = () => {
-      [LS.GEMINI_KEY, LS.OPENROUTER_KEY, LS.NIM_KEY, LS.CF_ACCOUNT, LS.CF_TOKEN, LS.ZAI_KEY, LS.COHERE_KEY, LS.TAVILY_KEY, LS.EXA_KEY, LS.FIRECRAWL_KEY, LS.GATEWAY_URL, LS.GATEWAY_TOKEN, LS.VOICE_ID, LS.FK_KEY, LS.MACRO_WEBHOOK, 'apollo_groq_key'].forEach((k) => { if (k) lsRemove(k); });
+      [LS.GEMINI_KEY, LS.GROQ_KEY, LS.OPENROUTER_KEY, LS.NIM_KEY, LS.CF_ACCOUNT, LS.CF_TOKEN, LS.ZAI_KEY, LS.TAVILY_KEY, LS.EXA_KEY, LS.FIRECRAWL_KEY, LS.GATEWAY_URL, LS.GATEWAY_TOKEN, LS.VOICE_ID, LS.FK_KEY, LS.MACRO_WEBHOOK].forEach((k) => { if (k) lsRemove(k); });
       const cfg = ApolloStore.get().config;
       cfg.geminiKey = ''; cfg.groqKey = ''; cfg.openrouterKey = ''; cfg.nimKey = '';
-      cfg.cfAccount = ''; cfg.cfToken = ''; cfg.zaiKey = ''; cfg.cohereKey = '';
+      cfg.cfAccount = ''; cfg.cfToken = ''; cfg.zaiKey = '';
       cfg.tavilyKey = ''; cfg.exaKey = ''; cfg.firecrawlKey = '';
       cfg.gatewayUrl = ''; cfg.gatewayToken = ''; cfg.voiceId = ''; cfg.fkKey = '';
       if (VoiceEngine.resetProviderBreakers) VoiceEngine.resetProviderBreakers();
@@ -1002,11 +1024,6 @@ const DiagnosticDrawer = (() => {
       if (okGw) showToast('Shared memory synced');
       else if (st.gateway?.online && st.gateway?.guest) showToast('Guest Mode: Shared KV Memory & Calendar are owner-only');
       else showToast('Gateway offline — cannot sync memory');
-    };
-    if ($('btn-soundscape-diag')) $('btn-soundscape-diag').onclick = () => {
-      VoiceEngine.unlockAudio();
-      SoundscapeEngine.toggle('rain');
-      syncUI();
     };
     const scKindGrid = $('studio-sc-kind-grid');
     if (scKindGrid) {
@@ -1210,9 +1227,14 @@ const DiagnosticDrawer = (() => {
     $('diag-clock-style-grid')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-clock-style]');
       if (!btn) return;
-      FlipClockRenderer.setClockStyle(btn.dataset.clockStyle, true);
+      e.stopPropagation();
+      const styleId = btn.dataset.clockStyle;
+      FlipClockRenderer.setClockStyle(styleId, true);
       syncUI();
-      showToast(`Clock face: ${btn.textContent}`);
+      const resolvedLabel = (FlipClockRenderer.getFaceLabel && FlipClockRenderer.getFaceLabel(styleId))
+        || (btn.textContent || '').trim()
+        || styleId;
+      showToast(`Clock face: ${resolvedLabel}`);
     });
     $('diag-clock-face-opts-grid')?.addEventListener('click', (e) => {
       const polBtn = e.target.closest('[data-polar-color]');
@@ -1286,7 +1308,7 @@ const DiagnosticDrawer = (() => {
     });
 
     ApolloStore.subscribe((_, topic) => {
-      if (open && (topic === 'ttsDiag' || topic === 'micDiag' || topic === 'tod' || topic === 'bridge' || topic === 'gateway' || topic === 'router')) {
+      if (open && (topic === 'ttsDiag' || topic === 'micDiag' || topic === 'tod' || topic === 'bridge' || topic === 'gateway' || topic === 'router' || topic === 'soundscape')) {
         scheduleSync();
       }
     });
@@ -1304,8 +1326,8 @@ window.addEventListener('DOMContentLoaded', () => {
     ApolloBootGuard.boot();
   }
   window.addEventListener('hashchange', () => {
-    ConfigLoader.consumeHash(ApolloStore.get().config, () => {
-      showToast('Configuration saved & URL scrubbed');
+    ConfigLoader.consumeHash(ApolloStore.get().config, (msg) => {
+      showToast(msg || 'Configuration saved & URL scrubbed');
       CloudGateway.ping(false);
       ApolloConnectivity.probeOnce();
       DiagnosticDrawer.syncUI();

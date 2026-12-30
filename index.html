@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; media-src 'self' blob: data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'self';" />
   <title>Apollo — Calm Tabletop Desk Assistant</title>
   <meta name="description" content="Apollo — a calm, voice-first always-on tabletop desk assistant with Fliqlo flip clocks, live weather &amp; AQI, and modular customization." />
   <meta name="theme-color" content="#E6E4D9" />
@@ -22,9 +23,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/tokens.css?v=4.6" />
-  <link rel="stylesheet" href="css/clocks.css?v=4.6" />
-  <link rel="stylesheet" href="css/studio.css?v=4.6" />
+  <link rel="stylesheet" href="css/tokens.css?v=4.6.0" />
+  <link rel="stylesheet" href="css/clocks.css?v=4.6.0" />
+  <link rel="stylesheet" href="css/studio.css?v=4.6.0" />
 </head>
 <body data-tod="afternoon" data-state="AMBIENT_IDLE" data-idle-dimmed="false" data-thinking-style="scramble">
   <div id="studio-backdrop"></div>
@@ -465,7 +466,7 @@
   <div id="diag-backdrop"></div>
   <aside id="diag-drawer" aria-label="Apollo Customization Studio">
     <div class="diag-head">
-      <div class="diag-title mono" id="diag-drawer-title">Apollo Studio · v4.0.0</div>
+      <div class="diag-title mono" id="diag-drawer-title">Apollo Studio · v4.6.0</div>
       <button class="diag-chip" id="btn-diag-close" type="button" style="min-height:34px;padding:0 12px;">Close</button>
     </div>
 
@@ -588,7 +589,7 @@
           </div>
         </div>
         <div class="diag-section">
-          <div class="diag-label mono">Circadian Time-of-Day</div>
+          <div class="diag-label mono" id="diag-tod-label">Circadian Time-of-Day</div>
           <div class="diag-grid" id="diag-tod-grid">
             <button class="diag-chip" data-tod="auto" type="button">Auto</button>
             <button class="diag-chip" data-tod="dawn" type="button">Dawn</button>
@@ -639,6 +640,7 @@
             <button class="diag-chip" data-voice="Algenib" type="button">Algenib</button>
             <button class="diag-chip" data-voice="custom" id="btn-voice-custom" type="button">Custom ID</button>
           </div>
+          <div class="tts-meta-sub mono" id="voice-routing-note" style="margin-top:6px;">Worker TTS: Groq Orpheus (troy) primary · selected preset used on Gemini fallback.</div>
         </div>
         <div class="diag-section" id="diag-voice-dsp-wrap">
           <div class="diag-label mono">Apollo Voice DSP Intensity</div>
@@ -680,7 +682,6 @@
             <button class="diag-chip" id="btn-test-mic" type="button">Test Mic Now</button>
             <button class="diag-chip" id="btn-mic-mode" type="button">Mic: Auto</button>
             <button class="diag-chip" id="btn-mic-sens" type="button">Mic Gain: High</button>
-            <button class="diag-chip" id="btn-soundscape-diag" type="button">Rain Sound: Off</button>
             <button class="diag-chip" id="btn-install-voice-pack" type="button">Install Voice Pack</button>
           </div>
         </div>
@@ -689,7 +690,7 @@
       <!-- TAB 6: SYSTEM (DIAGNOSTICS) -->
       <div class="studio-panel" id="tab-system" data-studio-panel="system">
         <div class="tts-status-box warn" id="tts-status-box">
-          <div class="tts-meta-sub mono" id="diag-version-line" style="color:var(--accent);margin-bottom:4px;">Build: Apollo v4.0.0 · 2026-12-14</div>
+          <div class="tts-meta-sub mono" id="diag-version-line" style="color:var(--accent);margin-bottom:4px;">Build: Apollo v4.6.0 · 2026-12-31</div>
           <div class="tts-status-line mono">
             <span class="tts-status-dot"></span>
             <span id="tts-status-text">Voice: Waiting for first speech call…</span>
@@ -790,12 +791,12 @@
   <div id="toast-pill" class="mono"></div>
 
   <!-- Deterministic load order; never blocks first clock paint -->
-  <script defer src="js/01-config-gateway.js?v=4.6"></script>
-  <script defer src="js/02-store-layout.js?v=4.6"></script>
-  <script defer src="js/03-clocks.js?v=4.6"></script>
-  <script defer src="js/04-singularity.js?v=4.6"></script>
-  <script defer src="js/05-voice-stream.js?v=4.6"></script>
-  <script defer src="js/06-widgets-cards.js?v=4.6"></script>
-  <script defer src="js/07-studio-ui.js?v=4.6"></script>
+  <script defer src="js/01-config-gateway.js?v=4.6.0"></script>
+  <script defer src="js/02-store-layout.js?v=4.6.0"></script>
+  <script defer src="js/03-clocks.js?v=4.6.0"></script>
+  <script defer src="js/04-singularity.js?v=4.6.0"></script>
+  <script defer src="js/05-voice-stream.js?v=4.6.0"></script>
+  <script defer src="js/06-widgets-cards.js?v=4.6.0"></script>
+  <script defer src="js/07-studio-ui.js?v=4.6.0"></script>
 </body>
 </html>

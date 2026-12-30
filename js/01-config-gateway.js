@@ -1,17 +1,35 @@
-// Apollo v4.0 — 01: ConfigLoader, Gateway, Connectivity, Hardware Bridges & BootGuard
+// Apollo v4.6.0 — 01: ConfigLoader, Gateway, Connectivity, Hardware Bridges & BootGuard
 'use strict';
 
 const APOLLO_BUILD = Object.freeze({
-  version: 'v4.0.0',
-  codename: 'Modular Stream & Barge-In',
-  builtAt: '2026-12-14',
-  label: 'Apollo v4.0.0 (Modular Stream & Barge-In)'
+  version: 'v4.6.0',
+  codename: 'Hardened Edge & Voice',
+  builtAt: '2026-12-31',
+  label: 'Apollo v4.6.0 (Hardened Edge & Voice)'
 });
 window.APOLLO_BUILD = APOLLO_BUILD;
 
+/* Bounded ring-buffer error logger (avoids silent catches on headless tablets) */
+const ApolloDiagLog = (() => {
+  const MAX = 40;
+  const ring = [];
+  function record(scope, err) {
+    const msg = (err && err.message) ? String(err.message) : String(err || 'error');
+    ring.push({ ts: Date.now(), scope: String(scope || 'app').slice(0, 32), msg: msg.slice(0, 140) });
+    if (ring.length > MAX) ring.shift();
+  }
+  return {
+    record,
+    list: () => ring.slice().reverse(),
+    clear: () => { ring.length = 0; }
+  };
+})();
+window.ApolloDiagLog = ApolloDiagLog;
+
 /* =========================================================================
    MODULE 1: ZERO-TYPING CONFIG LOADER (URL HASH + CLIPBOARD + LOCALSTORAGE)
-   Supports: apollo.html#key=AIza...&groq=gsk_...&voice=voice_...&city=Ahmedabad&lat=23.0225&lon=72.5714
+   Supports: #v=worker.workers.dev&t=TOKEN&voice=Charon&city=Ahmedabad&lat=23.0225&lon=72.5714
+   (Optional standalone BYOK: #key=AIza...&groq=gsk_...)
    ========================================================================= */
 const $ = (id) => document.getElementById(id);
 const escHTML = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,12 +73,12 @@ async function fetchWithTimeout(url, opts = {}, timeoutMs = 8000, externalSignal
 
 const LS = {
   GEMINI_KEY: 'apollo_gemini_key',
+  GROQ_KEY: 'apollo_groq_key',
   OPENROUTER_KEY: 'apollo_openrouter_key',
   NIM_KEY: 'apollo_nim_key',
   CF_ACCOUNT: 'apollo_cf_account',
   CF_TOKEN: 'apollo_cf_token',
   ZAI_KEY: 'apollo_zai_key',
-  COHERE_KEY: 'apollo_cohere_key',
   TAVILY_KEY: 'apollo_tavily_key',
   EXA_KEY: 'apollo_exa_key',
   FIRECRAWL_KEY: 'apollo_firecrawl_key',
@@ -74,6 +92,7 @@ const LS = {
   TOD_OVERRIDE: 'apollo_tod_override',
   TASKS: 'apollo_tasks_v2',
   TASKS_V2: 'apollo_tasks_v3',
+  SYNC_TOMBSTONES: 'apollo_sync_tombstones_v1',
   SYNC_OUTBOX: 'apollo_sync_outbox_v1',
   OFFLINE_QUEUE: 'apollo_offline_queue_v1',
   COG_GRAPH: 'apollo_cog_graph_v1',
@@ -91,7 +110,6 @@ const LS = {
   FK_BRIDGE: 'apollo_fk_bridge',
   FK_PORT: 'apollo_fk_port',
   FK_KEY: 'apollo_fk_key',
-  BRAIN_MODE: 'apollo_brain_mode',
   MASTER_MEMORY: 'apollo_master_memory_v1',
   MACRO_WEBHOOK: 'apollo_macro_webhook',
   MILESTONES: 'apollo_milestones_v1',
@@ -127,6 +145,8 @@ const ConfigLoader = {
   lastError: '',
   bootedViaLink: false,
   bootedAt: Date.now(),
+  _pendingPair: null,
+  _pairInFlight: false,
 
   normalizeGatewayUrl(raw) {
     let u = String(raw || '').trim().replace(/\/+$/, '');
@@ -135,11 +155,76 @@ const ConfigLoader = {
     return u;
   },
 
+  async pairWithCode(gatewayUrl, code, cfg, onSuccess = null) {
+    const cleanUrl = this.normalizeGatewayUrl(gatewayUrl);
+    const cleanCode = String(code || '').trim();
+    if (!cleanUrl || !isValidBridgeUrl(cleanUrl) || !/^[A-Za-z0-9_-]{6,16}$/.test(cleanCode)) {
+      try { if (typeof showToast === 'function') showToast('Pairing failed: invalid URL or code'); } catch (_) {}
+      return false;
+    }
+    if (this._pairInFlight) return false;
+    this._pairInFlight = true;
+    try {
+      const res = await fetchWithTimeout(`${cleanUrl}/api/pair`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: cleanCode })
+      }, 8000);
+      if (!res.ok) {
+        let errMsg = res.status === 401 ? 'invalid or expired code' : `HTTP ${res.status}`;
+        try {
+          const errJson = await res.json();
+          if (errJson && errJson.error) errMsg = String(errJson.error).slice(0, 60);
+        } catch (_) {}
+        ApolloDiagLog.record('ConfigLoader.pair', `${res.status}: ${errMsg}`);
+        this.lastError = `Pairing failed (${errMsg})`;
+        try { if (typeof showToast === 'function') showToast(`Pairing failed: ${errMsg}`); } catch (_) {}
+        return false;
+      }
+      const d = await res.json();
+      const tok = d && typeof d.token === 'string' ? d.token.trim() : '';
+      if (!tok) {
+        ApolloDiagLog.record('ConfigLoader.pair', 'Missing token in response');
+        try { if (typeof showToast === 'function') showToast('Pairing failed: missing device token'); } catch (_) {}
+        return false;
+      }
+      cfg.gatewayUrl = cleanUrl;
+      cfg.gatewayToken = tok;
+      lsSet(LS.GATEWAY_URL, cleanUrl);
+      lsSet(LS.GATEWAY_TOKEN, tok);
+      this.lastError = '';
+      if (typeof CloudGateway !== 'undefined' && typeof CloudGateway.ping === 'function') {
+        CloudGateway.ping(true);
+      }
+      if (typeof onSuccess === 'function') {
+        onSuccess('Device paired & URL scrubbed');
+      } else {
+        try { if (typeof showToast === 'function') showToast('Device paired & URL scrubbed'); } catch (_) {}
+      }
+      if (typeof DiagnosticDrawer !== 'undefined' && typeof DiagnosticDrawer.syncUI === 'function') {
+        DiagnosticDrawer.syncUI();
+      }
+      return true;
+    } catch (err) {
+      const msg = (err && err.name === 'AbortError') ? 'request timed out' : ((err && err.message) ? err.message.slice(0, 60) : 'network error');
+      ApolloDiagLog.record('ConfigLoader.pair', msg);
+      this.lastError = `Pairing failed (${msg})`;
+      try { if (typeof showToast === 'function') showToast(`Pairing failed: ${msg}`); } catch (_) {}
+      return false;
+    } finally {
+      this._pairInFlight = false;
+    }
+  },
+
   consumeHash(cfg, onSuccess = null) {
     if (!location.hash || location.hash.length <= 1) return false;
     let changed = false;
+    let pendingPair = null;
+    this._pendingPair = null;
     try {
       changed = this.applyParamString(location.hash.slice(1), cfg);
+      pendingPair = this._pendingPair;
+      this._pendingPair = null;
       this.lastError = '';
     } catch (err) {
       this.lastError = (err && err.message) ? err.message : String(err);
@@ -147,11 +232,15 @@ const ConfigLoader = {
     } finally {
       try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
     }
+    if (pendingPair && pendingPair.url && pendingPair.code) {
+      this.pairWithCode(pendingPair.url, pendingPair.code, cfg, onSuccess);
+      return true;
+    }
     if (changed) {
       if (cfg.gatewayUrl && typeof CloudGateway !== 'undefined' && typeof CloudGateway.ping === 'function') {
         CloudGateway.ping(true);
       }
-      if (typeof onSuccess === 'function') onSuccess();
+      if (typeof onSuccess === 'function') onSuccess('Configuration saved & URL scrubbed');
     }
     return changed;
   },
@@ -167,12 +256,12 @@ const ConfigLoader = {
     }
     const cfg = {
       geminiKey: lsGet(LS.GEMINI_KEY).trim(),
+      groqKey: lsGet(LS.GROQ_KEY).trim(),
       openrouterKey: lsGet(LS.OPENROUTER_KEY).trim(),
       nimKey: lsGet(LS.NIM_KEY).trim(),
       cfAccount: lsGet(LS.CF_ACCOUNT).trim(),
       cfToken: lsGet(LS.CF_TOKEN).trim(),
       zaiKey: lsGet(LS.ZAI_KEY).trim(),
-      cohereKey: lsGet(LS.COHERE_KEY).trim(),
       tavilyKey: lsGet(LS.TAVILY_KEY).trim(),
       exaKey: lsGet(LS.EXA_KEY).trim(),
       firecrawlKey: lsGet(LS.FIRECRAWL_KEY).trim(),
@@ -187,12 +276,11 @@ const ConfigLoader = {
       fkBridge: lsGet(LS.FK_BRIDGE) !== '0',
       fkPort: parseInt(lsGet(LS.FK_PORT), 10) || 8080,
       fkKey: lsGet(LS.FK_KEY).trim(),
-      brainMode: lsGet(LS.BRAIN_MODE) || 'auto', // 'auto' (Cloud -> Ollama backup) | 'ollama' (Ollama -> Cloud)
       themePack: lsGet(LS.THEME_PACK) || 'daylight-paper',
       daylightPaperAuto: lsGet(LS.DAYLIGHT_PAPER_AUTO) === '1',
       thinkingStyle: lsGet(LS.THINKING_STYLE) || 'scramble'
     };
-    this.consumeHash(cfg, () => setTimeout(() => showToast('Configuration saved & URL scrubbed'), 400));
+    this.consumeHash(cfg, (msg) => setTimeout(() => showToast(msg || 'Configuration saved & URL scrubbed'), 400));
     try {
       if (window.ApolloNative && typeof window.ApolloNative.getBootstrapConfig === 'function') {
         const natCfg = String(window.ApolloNative.getBootstrapConfig() || '').trim();
@@ -219,6 +307,11 @@ const ConfigLoader = {
     if (!str.includes('=') && (/^AIza[0-9A-Za-z_-]{20,}$/.test(str) || /^AQ\.[0-9A-Za-z._-]{15,}$/.test(str))) {
       cfg.geminiKey = str;
       lsSet(LS.GEMINI_KEY, str);
+      return true;
+    }
+    if (!str.includes('=') && /^gsk_[0-9A-Za-z_-]{20,}$/.test(str)) {
+      cfg.groqKey = str;
+      lsSet(LS.GROQ_KEY, str);
       return true;
     }
     if (!str.includes('=') && /^sk-or-v1-[0-9A-Za-z_-]{20,}$/.test(str)) {
@@ -249,17 +342,18 @@ const ConfigLoader = {
 
     const params = new URLSearchParams(str);
     const key = (params.get('key') || params.get('gemini') || params.get('apikey') || '').trim();
+    const groq = (params.get('groq') || '').trim();
     const openrouter = (params.get('openrouter') || params.get('or') || '').trim();
     const nim = (params.get('nim') || params.get('nvidia') || '').trim();
     const cfAccount = (params.get('cfaccount') || params.get('cfa') || '').trim();
     const cfToken = (params.get('cftoken') || params.get('cf') || '').trim();
     const zai = (params.get('zai') || params.get('glm') || '').trim();
-    const cohere = (params.get('cohere') || '').trim();
     const tavily = (params.get('tavily') || '').trim();
     const exa = (params.get('exa') || '').trim();
     const firecrawl = (params.get('firecrawl') || '').trim();
     const rawGw = (params.get('gateway') || params.get('gw') || params.get('v') || params.get('vault') || '').trim();
     const gateway = this.normalizeGatewayUrl(rawGw);
+    const pairCode = (params.get('code') || '').trim();
     const gwtoken = (params.get('gwtoken') || params.get('token') || params.get('t') || '').trim();
     const voice = (params.get('voice') || '').trim();
     const city = (params.get('city') || '').trim();
@@ -267,16 +361,15 @@ const ConfigLoader = {
     const lon = params.get('lon');
     const fkport = params.get('fkport');
     const fkkey = (params.get('fkkey') || '').trim();
-    const brain = (params.get('brain') || '').trim().toLowerCase();
     const theme = (params.get('theme') || '').trim().toLowerCase();
 
     if (key) { cfg.geminiKey = key; lsSet(LS.GEMINI_KEY, key); changed = true; }
+    if (groq) { cfg.groqKey = groq; lsSet(LS.GROQ_KEY, groq); changed = true; }
     if (openrouter) { cfg.openrouterKey = openrouter; lsSet(LS.OPENROUTER_KEY, openrouter); changed = true; }
     if (nim) { cfg.nimKey = nim; lsSet(LS.NIM_KEY, nim); changed = true; }
     if (cfAccount) { cfg.cfAccount = cfAccount; lsSet(LS.CF_ACCOUNT, cfAccount); changed = true; }
     if (cfToken) { cfg.cfToken = cfToken; lsSet(LS.CF_TOKEN, cfToken); changed = true; }
     if (zai) { cfg.zaiKey = zai; lsSet(LS.ZAI_KEY, zai); changed = true; }
-    if (cohere) { cfg.cohereKey = cohere; lsSet(LS.COHERE_KEY, cohere); changed = true; }
     if (tavily) { cfg.tavilyKey = tavily; lsSet(LS.TAVILY_KEY, tavily); changed = true; }
     if (exa) { cfg.exaKey = exa; lsSet(LS.EXA_KEY, exa); changed = true; }
     if (firecrawl) { cfg.firecrawlKey = firecrawl; lsSet(LS.FIRECRAWL_KEY, firecrawl); changed = true; }
@@ -307,7 +400,16 @@ const ConfigLoader = {
       }
     }
     else if (rawGw) { gwSwitchAllowed = false; this.lastError = `Invalid gateway URL (${rawGw.slice(0, 48)})`; }
-    if (gwtoken && gwSwitchAllowed) { cfg.gatewayToken = gwtoken; lsSet(LS.GATEWAY_TOKEN, gwtoken); changed = true; }
+    if (pairCode && gwSwitchAllowed) {
+      const pairTargetUrl = (gateway && isValidBridgeUrl(gateway)) ? gateway : cfg.gatewayUrl;
+      if (pairTargetUrl && /^[A-Za-z0-9_-]{6,16}$/.test(pairCode)) {
+        this._pendingPair = { url: pairTargetUrl, code: pairCode };
+        changed = true;
+      } else {
+        this.lastError = 'Invalid pairing code or gateway URL';
+      }
+    }
+    if (gwtoken && gwSwitchAllowed && !pairCode) { cfg.gatewayToken = gwtoken; lsSet(LS.GATEWAY_TOKEN, gwtoken); changed = true; }
     if (voice) {
       if (/^voice(key)?_/i.test(voice)) {
         cfg.voiceId = voice; lsSet(LS.VOICE_ID, voice);
@@ -322,7 +424,6 @@ const ConfigLoader = {
     if (lon && !isNaN(parseFloat(lon))) { cfg.lon = parseFloat(lon); lsSet(LS.LON, String(cfg.lon)); changed = true; }
     if (fkport && !isNaN(parseInt(fkport, 10))) { cfg.fkPort = parseInt(fkport, 10); lsSet(LS.FK_PORT, String(cfg.fkPort)); changed = true; }
     if (fkkey) { cfg.fkKey = fkkey; lsSet(LS.FK_KEY, fkkey); changed = true; }
-    if (brain === 'auto' || brain === 'ollama') { cfg.brainMode = brain; lsSet(LS.BRAIN_MODE, brain); changed = true; }
     if (['braun', 'flexoki-dark', 'leica', 'espresso', 'daylight-paper'].includes(theme)) {
       cfg.themePack = theme; lsSet(LS.THEME_PACK, theme); changed = true;
     }
@@ -341,7 +442,7 @@ const ConfigLoader = {
 
   init(existingCfg = null) {
     if (existingCfg) {
-      this.consumeHash(existingCfg, () => setTimeout(() => showToast('Configuration saved & URL scrubbed'), 400));
+      this.consumeHash(existingCfg, (msg) => setTimeout(() => showToast(msg || 'Configuration saved & URL scrubbed'), 400));
       return existingCfg;
     }
     return this.load();
@@ -671,7 +772,7 @@ const ApolloConnectivity = (() => {
       pill.classList.remove('state-online', 'state-lan', 'state-offline');
       if (conn.state === 'ONLINE_CLOUD') {
         pill.classList.add('state-online');
-        if (lbl) lbl.textContent = st.bridge.online ? 'CLOUD · LAN' : 'ONLINE';
+        if (lbl) lbl.textContent = 'ONLINE';
       } else if (conn.state === 'LAN_BRIDGE_ONLY') {
         pill.classList.add('state-lan');
         if (lbl) lbl.textContent = 'LAN ONLY';
@@ -725,22 +826,12 @@ const ApolloConnectivity = (() => {
       } else {
         cloudOk = typeof navigator === 'undefined' ? true : (navigator.onLine !== false);
       }
-
-      if (st.config.bridgeUrl && isValidBridgeUrl(st.config.bridgeUrl)) {
-        const lCtrl = new AbortController();
-        const lt = setTimeout(() => lCtrl.abort(), 1800);
-        try {
-          const hr = await fetch(`${st.config.bridgeUrl}/health`, { method: 'GET', signal: lCtrl.signal });
-          if (hr.ok) { lanOk = true; st.bridge.online = true; }
-        } catch (_) { lanOk = false; } finally { clearTimeout(lt); }
-      } else if (st.bridge.online) {
-        lanOk = true;
-      }
+      lanOk = false;
     } finally {
       probing = false;
     }
 
-    const nextState = cloudOk ? 'ONLINE_CLOUD' : (lanOk ? 'LAN_BRIDGE_ONLY' : 'OFFLINE');
+    const nextState = cloudOk ? 'ONLINE_CLOUD' : 'OFFLINE';
     st.connectivity = { state: nextState, cloudOk, lanOk, lastProbeAt: Date.now() };
     if (nextState === 'OFFLINE') {
       const waitMs = OFFLINE_BACKOFF_MS[Math.min(OFFLINE_BACKOFF_MS.length - 1, offlineStreak)];
@@ -909,12 +1000,7 @@ const SyncOutboxEngine = (() => {
         let ok = false;
         try {
           if (item.kind === 'memory_push') {
-            const okBr = st.bridge.online ? await LaptopBridge.syncMemory('push') : false;
-            const okGw = st.config.gatewayUrl ? await CloudGateway.syncMemory('push') : false;
-            ok = okBr || okGw;
-          } else if (item.kind === 'calendar_create' && typeof CalendarFeedService !== 'undefined' && CalendarFeedService.createEvent) {
-            const res = await CalendarFeedService.createEvent(item.payload);
-            ok = Boolean(res && (res.syncedToGoogle || res.ok));
+            ok = st.config.gatewayUrl ? await CloudGateway.syncMemory('push') : false;
           } else {
             ok = true;
           }
@@ -1225,8 +1311,6 @@ window.syncScreenDimmer = FreeKioskBridge.syncScreenDimmer;
    ========================================================================= */
 const DeviceControlEngine = (() => {
   const ANDROID_APPS = {
-    'youtube': { pkg: 'com.google.android.youtube', web: 'https://www.youtube.com', label: 'YouTube' },
-    'youtube music': { pkg: 'com.google.android.apps.youtube.music', web: 'https://music.youtube.com', label: 'YouTube Music' },
     'spotify': { pkg: 'com.spotify.music', web: 'https://open.spotify.com', label: 'Spotify' },
     'whatsapp': { pkg: 'com.whatsapp', web: 'https://web.whatsapp.com', label: 'WhatsApp' },
     'instagram': { pkg: 'com.instagram.android', web: 'https://www.instagram.com', label: 'Instagram' },
@@ -1234,8 +1318,6 @@ const DeviceControlEngine = (() => {
     'google': { pkg: 'com.google.android.googlequicksearchbox', web: 'https://www.google.com', label: 'Google' },
     'maps': { pkg: 'com.google.android.apps.maps', web: 'https://maps.google.com', label: 'Google Maps' },
     'google maps': { pkg: 'com.google.android.apps.maps', web: 'https://maps.google.com', label: 'Google Maps' },
-    'calendar': { pkg: 'com.google.android.calendar', web: 'https://calendar.google.com', label: 'Google Calendar' },
-    'google calendar': { pkg: 'com.google.android.calendar', web: 'https://calendar.google.com', label: 'Google Calendar' },
     'gmail': { pkg: 'com.google.android.gm', web: 'https://mail.google.com', label: 'Gmail' },
     'calculator': { pkg: 'com.google.android.calculator', web: '', label: 'Calculator' },
     'clock': { pkg: 'com.google.android.deskclock', web: '', label: 'Clock' },
@@ -1317,30 +1399,8 @@ const DeviceControlEngine = (() => {
 })();
 
 /* =========================================================================
-   MODULE 7C: LAPTOP EXTENSION BRIDGE (OPTIONAL PC CONTROL + YT MUSIC + OLLAMA)
-   Apollo runs 100% standalone when the laptop is off; unlocks PC control,
-   full YouTube Music control, Ollama backup AI, and laptop-to-tablet pushes
-   automatically whenever apollo_bridge.py is reachable.
+   MODULE 7C: CLOUDFLARE WORKER EDGE GATEWAY
    ========================================================================= */
-const LaptopBridge = (() => {
-  const noop = async () => false;
-  const noopNull = async () => null;
-  const noopArr = async () => [];
-  return {
-    init() {},
-    ping: noop,
-    sendPC: noopNull,
-    askOllama: noopNull,
-    fetchMcpTools: noopArr,
-    callMcpTool: noopNull,
-    search: noopNull,
-    proxyLLM: noopNull,
-    syncMemory: noop,
-    synthesizeTTS: noopNull,
-    updateVisualState() {}
-  };
-})();
-
 const CloudGateway = (() => {
   function authHeaders() {
     const cfg = ApolloStore.get().config;
@@ -1356,9 +1416,9 @@ const CloudGateway = (() => {
       online: true,
       guest: isGuest,
       kvEnabled: !isGuest && Boolean(d?.kv_enabled),
-      calendarEnabled: !isGuest && Boolean(d?.calendar_enabled),
       aiEnabled: Boolean(d?.ai_enabled),
       ttsEnabled: Boolean(d?.tts_enabled),
+      ttsPrimaryVoice: String(d?.tts_primary_voice || ''),
       providers: Array.isArray(d?.providers) ? d.providers : [],
       lastError: ''
     };
@@ -1380,9 +1440,6 @@ const CloudGateway = (() => {
     if (!isGuest && d?.home_city && !lsGet(LS.CITY) && typeof WeatherPollutionService !== 'undefined') {
       WeatherPollutionService.setCityByName(d.home_city).catch(() => {});
     }
-    if (st.gateway.calendarEnabled && typeof CalendarFeedService !== 'undefined') {
-      CalendarFeedService.fetchFeed(true).catch(() => {});
-    }
     if (st.gateway.kvEnabled && !isGuest) syncMemory('pull').catch(() => {});
   }
 
@@ -1392,10 +1449,9 @@ const CloudGateway = (() => {
     const st = ApolloStore.get();
     const url = st.config.gatewayUrl;
     if (!url) {
-      let rawStored = '';
-      try { rawStored = (localStorage.getItem(LS.GATEWAY_URL) || '').trim(); } catch (_) {}
+      let rawStored = lsGet(LS.GATEWAY_URL).trim();
       const errReason = ConfigLoader.lastError || (rawStored && !/^https?:\/\//i.test(rawStored) ? 'Missing https://' : '');
-      st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: errReason };
+      st.gateway = { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, ttsPrimaryVoice: '', guest: false, providers: [], lastError: errReason };
       ApolloStore.emit('gateway');
       return false;
     }
@@ -1404,7 +1460,7 @@ const CloudGateway = (() => {
         const res = await fetchWithTimeout(`${url}/api/status`, { method: 'GET', headers: authHeaders() }, 5000);
         if (!res.ok) {
           const errLabel = (res.status === 401 || res.status === 403) ? `HTTP ${res.status} Invalid Token` : `HTTP ${res.status}`;
-          st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: errLabel };
+          st.gateway = { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, ttsPrimaryVoice: '', guest: false, providers: [], lastError: errLabel };
           ApolloStore.emit('gateway');
           return false;
         }
@@ -1418,7 +1474,7 @@ const CloudGateway = (() => {
           : (e?.name === 'AbortError'
               ? 'Timeout (5s)'
               : (/Failed to fetch|NetworkError|CORS/i.test(msg) ? 'CORS / Network blocked' : (msg || 'unreachable')));
-        st.gateway = { online: false, kvEnabled: false, calendarEnabled: false, aiEnabled: false, ttsEnabled: false, guest: false, providers: [], lastError: errLabel };
+        st.gateway = { online: false, kvEnabled: false, aiEnabled: false, ttsEnabled: false, ttsPrimaryVoice: '', guest: false, providers: [], lastError: errLabel };
         ApolloStore.emit('gateway');
         return false;
       } finally {
@@ -1478,16 +1534,6 @@ const CloudGateway = (() => {
     }
   }
 
-  async function proxyLLM(url, headers, body, timeoutMs = 12000, signal = null) {
-    const st = ApolloStore.get();
-    if (!st.config.gatewayUrl) return null;
-    try {
-      return await fetchWithTimeout(`${st.config.gatewayUrl}/api/proxy`, {
-        method: 'POST', headers: authHeaders(), body: JSON.stringify({ url, headers, body })
-      }, timeoutMs, signal);
-    } catch (_) { return null; }
-  }
-
   async function tts(text, voice = 'Charon', signal = null) {
     const st = ApolloStore.get();
     if (!st.config.gatewayUrl) return null;
@@ -1504,17 +1550,18 @@ const CloudGateway = (() => {
       const ctype = (res.headers.get('content-type') || '').toLowerCase();
       const hdrProvider = res.headers.get('X-Apollo-Provider') || 'worker';
       const hdrModel = res.headers.get('X-Apollo-Model') || '';
+      const hdrVoice = res.headers.get('X-Apollo-Voice') || '';
       if (ctype.indexOf('audio/') === 0 || ctype.indexOf('application/octet-stream') === 0) {
         const ab = await res.arrayBuffer();
         if (ab && ab.byteLength > 64) {
-          return { ok: true, provider: hdrProvider, model: hdrModel, mimeType: ctype.split(';')[0] || 'audio/wav', arrayBuffer: ab };
+          return { ok: true, provider: hdrProvider, model: hdrModel, voice: hdrVoice, mimeType: ctype.split(';')[0] || 'audio/wav', arrayBuffer: ab };
         }
         console.warn('[Apollo TTS] Worker /api/tts returned empty binary audio:', ctype, ab ? ab.byteLength : 0);
         return { ok: false, status: res.status, error: 'Empty binary audio' };
       }
       const d = await res.json();
       if (d && d.ok && d.data) {
-        return { ok: true, provider: d.provider || hdrProvider, model: hdrModel, mimeType: d.mimeType || d.mime_type || 'audio/wav', data: d.data };
+        return { ok: true, provider: d.provider || hdrProvider, model: hdrModel, voice: d.voice || hdrVoice, truncated: Boolean(d.truncated), mimeType: d.mimeType || d.mime_type || 'audio/wav', data: d.data };
       }
       console.warn('[Apollo TTS] Worker /api/tts JSON missing audio data:', d);
       return { ok: false, status: res.status, error: (d && d.error) ? String(d.error) : 'Missing audio data' };
@@ -1525,9 +1572,12 @@ const CloudGateway = (() => {
     }
   }
 
+  let syncMemoryInFlight = false;
   async function syncMemory(mode = 'both') {
     const st = ApolloStore.get();
     if (!st.config.gatewayUrl || st.gateway.guest || !st.gateway.kvEnabled) return false;
+    if (syncMemoryInFlight) return false;
+    syncMemoryInFlight = true;
     try {
       if (mode === 'pull' || mode === 'both') {
         const res = await fetchWithTimeout(`${st.config.gatewayUrl}/api/memory`, {
@@ -1537,26 +1587,42 @@ const CloudGateway = (() => {
           const d = await res.json();
           ApolloStore.setRemoteSyncFlag(true);
           try {
+            if (d && d.deletedIds && typeof ApolloStore.mergeDeletedIds === 'function') {
+              ApolloStore.mergeDeletedIds(d.deletedIds);
+            }
+            const deletedMap = (typeof ApolloStore.getDeletedIds === 'function') ? ApolloStore.getDeletedIds() : {};
             if (d && d.memory) MasterMemoryEngine.mergeSyncPayload(d.memory);
-            const mergeById = (curArr, remArr) => {
-              const map = new Map((curArr || []).map((x) => [String(x.id), x]));
+            const mergeById = (curArr, remArr, bucket = '') => {
+              const tombs = (bucket && deletedMap[bucket]) || {};
+              const map = new Map();
               let changed = false;
+              for (const curItem of (curArr || [])) {
+                if (!curItem || curItem.id == null) continue;
+                const k = String(curItem.id);
+                if (tombs[k] && tombs[k] >= Number(curItem.updatedAt || 0)) { changed = true; continue; }
+                map.set(k, curItem);
+              }
               for (const item of (Array.isArray(remArr) ? remArr : [])) {
                 if (!item || item.id == null) continue;
                 const k = String(item.id);
+                const ts = Number(item.updatedAt || 0);
+                if (tombs[k] && tombs[k] >= ts) {
+                  if (map.has(k)) { map.delete(k); changed = true; }
+                  continue;
+                }
                 const cur = map.get(k);
-                if (!cur || Number(item.updatedAt || 0) > Number(cur.updatedAt || 0)) {
+                if (!cur || ts > Number(cur.updatedAt || 0)) {
                   map.set(k, item);
                   changed = true;
                 }
               }
               return changed ? [...map.values()] : null;
             };
-            const nextTasks = mergeById(st.tasks, d.tasks);
+            const nextTasks = mergeById(st.tasks, d.tasks, 'tasks');
             if (nextTasks) { st.tasks = nextTasks.slice(0, 50); ApolloStore.saveTasks(); }
-            const nextRems = mergeById(st.reminders, d.reminders);
+            const nextRems = mergeById(st.reminders, d.reminders, 'reminders');
             if (nextRems) { st.reminders = nextRems.slice(0, 50); ApolloStore.saveReminders(); }
-            const nextAlarms = mergeById(st.alarms, d.alarms);
+            const nextAlarms = mergeById(st.alarms, d.alarms, 'alarms');
             if (nextAlarms) { st.alarms = nextAlarms.slice(0, 30); ApolloStore.saveAlarms(); }
             if (Array.isArray(d.tasksV2) && typeof TaskV2Engine !== 'undefined' && TaskV2Engine.mergeRemote) {
               TaskV2Engine.mergeRemote(d.tasksV2);
@@ -1603,19 +1669,25 @@ const CloudGateway = (() => {
             milestones: typeof MilestoneEngine !== 'undefined' ? MilestoneEngine.getAll().slice(0, 25) : [],
             scratchpad: typeof ScratchpadEngine !== 'undefined' ? ScratchpadEngine.list().slice(0, 40) : [],
             studyStats: typeof StudyStats !== 'undefined' ? StudyStats.exportData() : { days: {}, subjects: {} },
-            vaultPrefs: { city: st.config.city, voicePreset: st.config.voicePreset, updatedAt: Date.now() }
+            vaultPrefs: { city: st.config.city, voicePreset: st.config.voicePreset, updatedAt: Date.now() },
+            deletedIds: typeof ApolloStore.getDeletedIds === 'function' ? ApolloStore.getDeletedIds() : {}
           })
         }, 4500);
       }
       return true;
-    } catch (_) { return false; }
+    } catch (err) {
+      ApolloDiagLog.record('CloudGateway.syncMemory', err);
+      return false;
+    } finally {
+      syncMemoryInFlight = false;
+    }
   }
 
   function init() {
     if (ApolloStore.get().config.gatewayUrl) ping(true);
   }
 
-  return { init, ping, applyStatusPayload: applyStatusData, search, browse, ask, tts, proxyLLM, syncMemory };
+  return { init, ping, applyStatusPayload: applyStatusData, search, browse, ask, tts, syncMemory };
 })();
 
 /* =========================================================================
@@ -1725,14 +1797,12 @@ const ApolloBootGuard = (() => {
     };
     runStage2();
 
-    // Stage 3 (50ms — Parallel Async, 5s Timeout): Gateway /api/status + Weather/AQI + Calendar + Bridge + Voice
+    // Stage 3 (50ms — Parallel Async, 5s Timeout): Gateway /api/status + Weather/AQI + Voice
     setTimeout(() => {
       Promise.allSettled([
         Promise.resolve().then(() => { if (typeof ApolloConnectivity !== 'undefined') ApolloConnectivity.init(); }),
         Promise.resolve().then(() => CloudGateway.init()),
         Promise.resolve().then(() => { if (typeof WeatherPollutionService !== 'undefined') WeatherPollutionService.init(); }),
-        Promise.resolve().then(() => { if (typeof CalendarFeedService !== 'undefined') CalendarFeedService.init(); }),
-        Promise.resolve().then(() => LaptopBridge.init()),
         Promise.resolve().then(() => { if (typeof VoiceEngine !== 'undefined') VoiceEngine.init(); }),
         Promise.resolve().then(() => SyncOutboxEngine.scheduleNext())
       ]).then(() => {

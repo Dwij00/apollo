@@ -1,21 +1,21 @@
-/* Apollo v4.6 — Network-First Service Worker */
+/* Apollo v4.6.0 — Network-First Service Worker */
 'use strict';
 
-var CACHE_NAME = 'apollo-shell-v4.6';
+var CACHE_NAME = 'apollo-shell-v4.6.0';
 var SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/tokens.css?v=4.6',
-  './css/clocks.css?v=4.6',
-  './css/studio.css?v=4.6',
-  './js/01-config-gateway.js?v=4.6',
-  './js/02-store-layout.js?v=4.6',
-  './js/03-clocks.js?v=4.6',
-  './js/04-singularity.js?v=4.6',
-  './js/05-voice-stream.js?v=4.6',
-  './js/06-widgets-cards.js?v=4.6',
-  './js/07-studio-ui.js?v=4.6'
+  './css/tokens.css?v=4.6.0',
+  './css/clocks.css?v=4.6.0',
+  './css/studio.css?v=4.6.0',
+  './js/01-config-gateway.js?v=4.6.0',
+  './js/02-store-layout.js?v=4.6.0',
+  './js/03-clocks.js?v=4.6.0',
+  './js/04-singularity.js?v=4.6.0',
+  './js/05-voice-stream.js?v=4.6.0',
+  './js/06-widgets-cards.js?v=4.6.0',
+  './js/07-studio-ui.js?v=4.6.0'
 ];
 
 self.addEventListener('install', function (event) {
