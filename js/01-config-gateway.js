@@ -280,9 +280,34 @@ const ConfigLoader = {
     if (tavily) { cfg.tavilyKey = tavily; lsSet(LS.TAVILY_KEY, tavily); changed = true; }
     if (exa) { cfg.exaKey = exa; lsSet(LS.EXA_KEY, exa); changed = true; }
     if (firecrawl) { cfg.firecrawlKey = firecrawl; lsSet(LS.FIRECRAWL_KEY, firecrawl); changed = true; }
-    if (gateway && isValidBridgeUrl(gateway)) { cfg.gatewayUrl = gateway; lsSet(LS.GATEWAY_URL, gateway); changed = true; }
-    else if (rawGw) { this.lastError = `Invalid gateway URL (${rawGw.slice(0, 48)})`; }
-    if (gwtoken) { cfg.gatewayToken = gwtoken; lsSet(LS.GATEWAY_TOKEN, gwtoken); changed = true; }
+    let gwSwitchAllowed = true;
+    if (gateway && isValidBridgeUrl(gateway)) {
+      let prevOrigin = '';
+      let nextOrigin = '';
+      try { if (cfg.gatewayUrl) prevOrigin = new URL(cfg.gatewayUrl).origin; } catch (_) {}
+      try { nextOrigin = new URL(gateway).origin; } catch (_) {}
+      const switchingOrigin = Boolean(prevOrigin && nextOrigin && prevOrigin !== nextOrigin);
+      let allowSwitch = true;
+      if (switchingOrigin) {
+        allowSwitch = (typeof window !== 'undefined' && typeof window.confirm === 'function')
+          ? window.confirm(`Switch Apollo Edge Gateway from ${prevOrigin} to ${nextOrigin}?`)
+          : false;
+      }
+      if (allowSwitch) {
+        cfg.gatewayUrl = gateway;
+        lsSet(LS.GATEWAY_URL, gateway);
+        if (switchingOrigin && !gwtoken) {
+          cfg.gatewayToken = '';
+          lsRemove(LS.GATEWAY_TOKEN);
+        }
+        changed = true;
+      } else {
+        gwSwitchAllowed = false;
+        this.lastError = `Gateway switch cancelled (${nextOrigin})`;
+      }
+    }
+    else if (rawGw) { gwSwitchAllowed = false; this.lastError = `Invalid gateway URL (${rawGw.slice(0, 48)})`; }
+    if (gwtoken && gwSwitchAllowed) { cfg.gatewayToken = gwtoken; lsSet(LS.GATEWAY_TOKEN, gwtoken); changed = true; }
     if (voice) {
       if (/^voice(key)?_/i.test(voice)) {
         cfg.voiceId = voice; lsSet(LS.VOICE_ID, voice);
@@ -324,16 +349,86 @@ const ConfigLoader = {
 };
 
 let toastTimer = null;
+let toastBound = false;
+let toastDismissLock = false;
+const ApolloToastHistory = (() => {
+  const MAX_ITEMS = 12;
+  const items = [];
+  return {
+    push(msg) {
+      const ts = Date.now();
+      if (items.length && items[0].text === msg && (ts - items[0].ts) < 4000) return;
+      items.unshift({ text: msg, ts });
+      if (items.length > MAX_ITEMS) items.length = MAX_ITEMS;
+      try { window.dispatchEvent(new CustomEvent('apollo:toast-history')); } catch (_) {}
+    },
+    list: () => items.slice(),
+    clear() {
+      items.length = 0;
+      try { window.dispatchEvent(new CustomEvent('apollo:toast-history')); } catch (_) {}
+    }
+  };
+})();
+window.ApolloToastHistory = ApolloToastHistory;
+
+function bindToastDismiss(el) {
+  if (!el || toastBound) return;
+  toastBound = true;
+  let startX = 0;
+  let startY = 0;
+  let dragging = false;
+  const hideNow = () => {
+    clearTimeout(toastTimer);
+    toastDismissLock = false;
+    el.style.transform = '';
+    el.classList.remove('show');
+  };
+  el.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    toastDismissLock = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    clearTimeout(toastTimer);
+  }, { passive: true });
+  el.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    const dy = Math.max(0, e.clientY - startY);
+    if (Math.abs(dx) > 6 || dy > 6) {
+      el.style.transform = `translate3d(calc(-50% + ${Math.round(dx)}px), ${Math.round(dy)}px, 0)`;
+    }
+  }, { passive: true });
+  const endDrag = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    const dx = e ? (e.clientX - startX) : 0;
+    const dy = e ? (e.clientY - startY) : 0;
+    if (Math.abs(dx) >= 48 || dy >= 28 || (Math.abs(dx) < 8 && Math.abs(dy) < 8)) {
+      hideNow();
+    } else {
+      el.style.transform = '';
+      toastDismissLock = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { if (!toastDismissLock) el.classList.remove('show'); }, 2200);
+    }
+  };
+  el.addEventListener('pointerup', endDrag);
+  el.addEventListener('pointercancel', () => endDrag(null));
+}
+
 function showToast(msg) {
   if (typeof msg !== 'string') return;
   const safe = msg.trim().slice(0, 140);
   if (!safe) return;
+  ApolloToastHistory.push(safe);
   const el = $('toast-pill');
   if (!el) return;
+  bindToastDismiss(el);
+  el.style.transform = '';
   el.textContent = safe;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+  toastTimer = setTimeout(() => { if (!toastDismissLock) el.classList.remove('show'); }, 2800);
 }
 
 window.addEventListener('error', (ev) => {
@@ -552,8 +647,17 @@ const ApolloVaultDB = (() => {
 
 
 const ApolloConnectivity = (() => {
+  const OFFLINE_BACKOFF_MS = [25000, 45000, 90000, 180000, 300000];
   let probeTimer = null;
   let probing = false;
+  let offlineStreak = 0;
+  let nextProbeAt = 0;
+
+  function scheduleProbe(delayMs) {
+    clearTimeout(probeTimer);
+    nextProbeAt = Date.now() + delayMs;
+    probeTimer = setTimeout(() => { probeOnce(); }, delayMs);
+  }
 
   function updatePill() {
     const st = ApolloStore.get();
@@ -638,6 +742,14 @@ const ApolloConnectivity = (() => {
 
     const nextState = cloudOk ? 'ONLINE_CLOUD' : (lanOk ? 'LAN_BRIDGE_ONLY' : 'OFFLINE');
     st.connectivity = { state: nextState, cloudOk, lanOk, lastProbeAt: Date.now() };
+    if (nextState === 'OFFLINE') {
+      const waitMs = OFFLINE_BACKOFF_MS[Math.min(OFFLINE_BACKOFF_MS.length - 1, offlineStreak)];
+      offlineStreak = Math.min(OFFLINE_BACKOFF_MS.length - 1, offlineStreak + 1);
+      scheduleProbe(waitMs);
+    } else {
+      offlineStreak = 0;
+      scheduleProbe(25000);
+    }
     updatePill();
     if (prevState !== nextState) {
       ApolloStore.emit('connectivity');
@@ -652,11 +764,12 @@ const ApolloConnectivity = (() => {
   function init() {
     updatePill();
     probeOnce();
-    if (!probeTimer) probeTimer = setInterval(probeOnce, 25000);
-    window.addEventListener('online', probeOnce);
+    window.addEventListener('online', () => { offlineStreak = 0; probeOnce(); });
     window.addEventListener('offline', () => {
       ApolloStore.get().connectivity.state = 'OFFLINE';
       ApolloStore.get().connectivity.cloudOk = false;
+      offlineStreak = 0;
+      scheduleProbe(OFFLINE_BACKOFF_MS[0]);
       updatePill();
     });
     ApolloStore.subscribe((_, topic) => {
@@ -664,11 +777,24 @@ const ApolloConnectivity = (() => {
     });
   }
 
+  function getLastProbeAgeSec() {
+    const ts = Number(ApolloStore.get().connectivity?.lastProbeAt || 0);
+    if (!ts) return null;
+    return Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  }
+
   return {
     init, probeOnce, updatePill,
     getState: () => ApolloStore.get().connectivity.state,
     isOffline: () => ApolloStore.get().connectivity.state === 'OFFLINE',
-    isLanOnly: () => ApolloStore.get().connectivity.state === 'LAN_BRIDGE_ONLY'
+    isLanOnly: () => ApolloStore.get().connectivity.state === 'LAN_BRIDGE_ONLY',
+    isDueForProbe: () => Date.now() >= nextProbeAt,
+    getLastProbeAgeSec,
+    isStale: () => {
+      const age = getLastProbeAgeSec();
+      return age !== null && age > 90;
+    },
+    getBackoffSec: () => Math.max(0, Math.ceil((nextProbeAt - Date.now()) / 1000))
   };
 })();
 
@@ -1614,11 +1740,11 @@ const ApolloBootGuard = (() => {
       });
     }, 50);
 
-    // Stage 4 (Self-Healing Reconnect): Re-probe /api/status on 'online' or every 60s when OFFLINE
+    // Stage 4 (Self-Healing Reconnect): Re-probe /api/status on 'online' or when backoff window is due
     window.addEventListener('online', () => { runReconnectCheck(); });
     if (!watchdogTimer) {
       watchdogTimer = setInterval(() => {
-        if (typeof ApolloConnectivity !== 'undefined' && ApolloConnectivity.isOffline()) {
+        if (typeof ApolloConnectivity !== 'undefined' && ApolloConnectivity.isOffline() && (!ApolloConnectivity.isDueForProbe || ApolloConnectivity.isDueForProbe())) {
           runReconnectCheck();
         }
       }, 60000);

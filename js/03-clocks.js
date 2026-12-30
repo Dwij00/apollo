@@ -784,16 +784,67 @@ const FlipClockRenderer = (() => {
     startMsLoop();
     setInterval(() => update(true), 1000);
 
-    // Screen Care Drift: subtle +/-4px pixel shift every 5 minutes in Always-On Standby
-    const driftOffsets = [[0, 0], [4, 0], [4, 3], [-4, 3], [-4, 0], [0, -4], [3, -3], [-3, 4]];
+    // PhoneBox-Inspired IPS LCD Screen Care:
+    // 1) Configurable Pixel Shift (0 / 2 / 4 / 8 px) every 2 minutes while idle
+    // 2) Opt-in LCD Retention Widget Swap (swaps bottom Whisper Rail left/right every 10 minutes)
+    // Both pause for 30s after any pointer/key interaction so targets never jump under your finger.
+    const driftDirs = [[0, 0], [1, 0], [1, 0.75], [-1, 0.75], [-1, 0], [0, -1], [0.75, -0.75], [-0.75, 1]];
     let dIdx = 0;
+    let lastTouchAt = 0;
+    let lastSwapAt = Date.now();
+    const markTouch = () => { lastTouchAt = Date.now(); };
+    ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, markTouch, { passive: true }));
+
+    const applyPixelShift = () => {
+      const el = $('ambient-drift');
+      if (!el) return;
+      const cClock = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().clock : null;
+      const dist = cClock && typeof cClock.pixelShiftPx === 'number' ? Math.max(0, Math.min(8, cClock.pixelShiftPx)) : 4;
+      if (dist === 0 || ApolloStore.get().mode !== 'AMBIENT_IDLE') {
+        el.style.transform = 'translate3d(0px, 0px, 0)';
+        return;
+      }
+      const [ux, uy] = driftDirs[dIdx];
+      el.style.transform = `translate3d(${Math.round(ux * dist)}px, ${Math.round(uy * dist)}px, 0)`;
+    };
+
+    const syncLcdSwap = (forceReset = false) => {
+      const cClock = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().clock : null;
+      const enabled = Boolean(cClock && cClock.lcdWidgetSwap);
+      if (!enabled || forceReset) {
+        document.body.classList.remove('lcd-swapped');
+        lastSwapAt = Date.now();
+      }
+    };
+
+    window.addEventListener('apollo:layout-sync', () => {
+      applyPixelShift();
+      syncLcdSwap();
+    });
+
     setInterval(() => {
       if (ApolloStore.get().mode !== 'AMBIENT_IDLE') return;
-      dIdx = (dIdx + 1) % driftOffsets.length;
-      const [dx, dy] = driftOffsets[dIdx];
-      const el = $('ambient-drift');
-      if (el) el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-    }, 300000);
+      if ((Date.now() - lastTouchAt) < 30000) return;
+      const cClock = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().clock : null;
+      const dist = cClock && typeof cClock.pixelShiftPx === 'number' ? Math.max(0, Math.min(8, cClock.pixelShiftPx)) : 4;
+      if (dist > 0) {
+        dIdx = (dIdx + 1) % driftDirs.length;
+        applyPixelShift();
+      }
+      const swapOn = Boolean(cClock && cClock.lcdWidgetSwap);
+      if (swapOn && (Date.now() - lastSwapAt) >= 600000) {
+        const rail = $('whisper-rail');
+        const alarmSlot = $('whisper-alarm-slot');
+        const taskSlot = $('whisper-tasks-slot');
+        const bothVisible = rail && !rail.classList.contains('empty')
+          && alarmSlot && !alarmSlot.classList.contains('hidden-slot')
+          && taskSlot && !taskSlot.classList.contains('hidden-slot');
+        if (bothVisible) {
+          document.body.classList.toggle('lcd-swapped');
+          lastSwapAt = Date.now();
+        }
+      }
+    }, 120000);
   }
 
   return {

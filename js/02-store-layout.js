@@ -7,7 +7,8 @@ const DEFAULT_CUSTOM_CONFIG = {
   clock: {
     style: 'fliqlo', width: 300, height: 290, fontScale: 78,
     colonDot: 19, colonGap: 18, radius: 16, offsetY: 0,
-    format24: false, showSeconds: false, showFlaps: true, dimOpacity: 1.0, dimAuto: false
+    format24: false, showSeconds: false, showFlaps: true, dimOpacity: 1.0, dimAuto: false,
+    pixelShiftPx: 4, lcdWidgetSwap: false, idleDimMin: 4
   },
   widgets: {
     weather: { show: true, width: 256, scale: 100, mode: 'full', corner: 'top-right' },
@@ -22,7 +23,8 @@ const DEFAULT_CUSTOM_CONFIG = {
     idleMode: 'hidden', density: 'balanced', speed: 1.0,
     reactivity: 'balanced', colorMode: 'accent'
   },
-  accentPreset: 'theme'
+  accentPreset: 'theme',
+  surfacePreset: 'original'
 };
 window.DEFAULT_CUSTOM_CONFIG = DEFAULT_CUSTOM_CONFIG;
 
@@ -215,6 +217,8 @@ const CustomLayoutEngine = (() => {
     setAttr(b, 'data-singularity-idle', c.singularity.idleMode);
     setAttr(b, 'data-singularity-density', c.singularity.density);
     setAttr(b, 'data-singularity-color', c.singularity.colorMode);
+    const surf = ['original', 'rounded', 'flat', 'seamless', 'glass'].includes(c.surfacePreset) ? c.surfacePreset : 'original';
+    setAttr(b, 'data-surface', surf);
     setProp(r, '--singularity-w', c.singularity.width + 'px');
     setProp(r, '--singularity-h', c.singularity.height + 'px');
     setProp(r, '--singularity-speed', String(c.singularity.speed));
@@ -236,6 +240,7 @@ const CustomLayoutEngine = (() => {
       ThinkingAnimEngine.syncFromSingularity(c.singularity.mode);
     }
     if (typeof UIMotion !== 'undefined' && UIMotion.syncTargets) UIMotion.syncTargets();
+    try { window.dispatchEvent(new CustomEvent('apollo:layout-sync')); } catch (_) {}
   }
 
   function setPath(path, val, immediate = false) {
@@ -521,16 +526,14 @@ const ApolloStore = (() => {
   let syncPushTimer = null;
   let applyingRemoteSync = false;
   function scheduleSyncPush() {
-    if (applyingRemoteSync) return;
+    if (applyingRemoteSync || (state.gateway && state.gateway.guest)) return;
     clearTimeout(syncPushTimer);
     syncPushTimer = setTimeout(() => {
+      if (state.gateway && state.gateway.guest) return;
       if (typeof CloudGateway !== 'undefined' && state.gateway.online) {
         CloudGateway.syncMemory('push').catch(() => {});
       } else if (typeof SyncOutboxEngine !== 'undefined' && SyncOutboxEngine.enqueue) {
         SyncOutboxEngine.enqueue('memory_push', { source: 'store', ts: Date.now() });
-      }
-      if (typeof LaptopBridge !== 'undefined' && state.bridge.online) {
-        LaptopBridge.syncMemory('push').catch(() => {});
       }
     }, 1600);
   }
@@ -3799,19 +3802,61 @@ const GlanceRail = (() => {
 const BatteryStrip = (() => {
   let lastLevel = 100;
   let lastCharging = true;
+  let samples = [];
+  let lastEtaLabel = '';
+
+  function formatEta(totalMin) {
+    if (!Number.isFinite(totalMin) || totalMin < 2 || totalMin > 24 * 60) return '';
+    const rounded = Math.round(totalMin);
+    const h = Math.floor(rounded / 60);
+    const m = rounded % 60;
+    if (h > 0 && m > 0) return `${h}h ${m}m`;
+    if (h > 0) return `${h}h`;
+    return `${m}m`;
+  }
+
+  function computeEtaLabel(pct, charging) {
+    const now = Date.now();
+    if (samples.length && samples[samples.length - 1].charging !== charging) {
+      samples = [];
+    }
+    const last = samples.length ? samples[samples.length - 1] : null;
+    if (!last || last.pct !== pct || (now - last.ts) >= 60000) {
+      samples.push({ pct, ts: now, charging });
+      if (samples.length > 8) samples.shift();
+    }
+    if (samples.length < 2) return '';
+    const first = samples[0];
+    const dtMin = (now - first.ts) / 60000;
+    const dPct = pct - first.pct;
+    if (dtMin < 1.5 || Math.abs(dPct) < 1) return '';
+    if (!charging && dPct < 0) {
+      const ratePctPerMin = Math.abs(dPct) / dtMin;
+      const eta = formatEta(pct / Math.max(0.01, ratePctPerMin));
+      return eta ? `~${eta}` : '';
+    }
+    if (charging && dPct > 0 && pct < 100) {
+      const ratePctPerMin = dPct / dtMin;
+      const eta = formatEta((100 - pct) / Math.max(0.01, ratePctPerMin));
+      return eta ? `~${eta} FULL` : '';
+    }
+    return '';
+  }
+
   function render(levelPct, charging) {
     const el = $('battery-pill');
     if (typeof levelPct !== 'number' || !Number.isFinite(levelPct)) return;
     const pct = Math.max(0, Math.min(100, Math.round(levelPct)));
     lastLevel = pct;
     lastCharging = Boolean(charging);
+    lastEtaLabel = computeEtaLabel(pct, lastCharging);
     if (!el) return;
     // Hide battery badge when plugged in & charged >= 80%; show only if unplugged or < 80%
     if (lastCharging && pct >= 80) {
       el.classList.remove('visible');
       return;
     }
-    el.textContent = `${lastCharging ? '⚡ ' : ''}${pct}% BAT`;
+    el.textContent = `${lastCharging ? '⚡ ' : ''}${pct}% BAT${lastEtaLabel ? ' · ' + lastEtaLabel : ''}`;
     el.classList.add('visible');
   }
 
@@ -3838,7 +3883,8 @@ const BatteryStrip = (() => {
     init,
     isLowUnplugged: () => false,
     isCharging: () => true,
-    getLevel: () => Number(lastLevel || 100)
+    getLevel: () => Number(lastLevel || 100),
+    getEtaLabel: () => lastEtaLabel
   };
 })();
 
@@ -4270,7 +4316,7 @@ const TimeThemeEngine = (() => {
     }
   }
 
-  const VALID_PACKS = ['braun', 'flexoki-dark', 'leica', 'espresso', 'daylight-paper'];
+  const VALID_PACKS = ['braun', 'flexoki-dark', 'leica', 'espresso', 'daylight-paper', 'amoled'];
   let lastThemeKey = '';
 
   function apply(force = false) {

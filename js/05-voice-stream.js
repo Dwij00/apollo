@@ -480,16 +480,21 @@ const VoiceEngine = (() => {
   }
 
   function preloadBackchannels() {
+    const initCfg = ApolloStore.get().config;
+    const initVoice = ConfigLoader.activeVoiceName(initCfg) || 'Charon';
+    const initMode = initCfg.gatewayUrl ? 'gw' : 'dir';
     Object.keys(BACKCHANNEL_PHRASES).forEach((kind) => {
       const lsKey = `apollo_backchannel_${kind}_v1`;
       try {
         const cached = JSON.parse(localStorage.getItem(lsKey) || 'null');
-        if (cached && cached.b64) {
+        if (cached && cached.b64 && cached.voice === initVoice && cached.mode === initMode) {
           const wavBuf = b64ToArrayBuffer(cached.b64);
-          backchannelCache[kind] = { buffer: null, rawWavBuf: wavBuf };
+          backchannelCache[kind] = { buffer: null, rawWavBuf: wavBuf, voice: initVoice, mode: initMode };
           if (audioCtx && audioCtx.state === 'running') {
             audioCtx.decodeAudioData(wavBuf.slice(0)).then((dec) => {
-              backchannelCache[kind].buffer = dec;
+              if (backchannelCache[kind] && backchannelCache[kind].voice === initVoice && backchannelCache[kind].mode === initMode) {
+                backchannelCache[kind].buffer = dec;
+              }
             }).catch(() => {});
           }
           return;
@@ -498,12 +503,15 @@ const VoiceEngine = (() => {
       const cfg = ApolloStore.get().config;
       if (!cfg.geminiKey && !cfg.gatewayUrl) return;
       setTimeout(() => {
-        if (backchannelCache[kind]) return;
+        if (backchannelCache[kind] && backchannelCache[kind].voice === initVoice && backchannelCache[kind].mode === initMode) return;
         synthesizeGeminiTTS(BACKCHANNEL_PHRASES[kind]).then(({ buffer, rawWavBuf }) => {
           if (buffer || rawWavBuf) {
-            backchannelCache[kind] = { buffer, rawWavBuf };
+            const curCfg = ApolloStore.get().config;
+            const curVoice = ConfigLoader.activeVoiceName(curCfg) || 'Charon';
+            const curMode = curCfg.gatewayUrl ? 'gw' : 'dir';
+            backchannelCache[kind] = { buffer, rawWavBuf, voice: curVoice, mode: curMode };
             if (rawWavBuf && rawWavBuf.byteLength < 220000) {
-              try { localStorage.setItem(lsKey, JSON.stringify({ b64: arrayBufferToB64(rawWavBuf) })); } catch (_) {}
+              try { localStorage.setItem(lsKey, JSON.stringify({ voice: curVoice, mode: curMode, b64: arrayBufferToB64(rawWavBuf) })); } catch (_) {}
             }
           }
         }).catch(() => {});
@@ -1015,7 +1023,9 @@ const VoiceEngine = (() => {
     const cleanText = sanitizeSpeechText(rawText);
     const sig = extSig || (activeTurnAbort ? activeTurnAbort.signal : undefined);
 
-    const memoKey = cleanText.toLowerCase();
+    const activeVoice = ConfigLoader.activeVoiceName(st.config) || 'Charon';
+    const ttsMode = st.config.gatewayUrl ? 'gw' : 'dir';
+    const memoKey = `${activeVoice}|${ttsMode}|${cleanText.toLowerCase()}`;
     if (cleanText.length <= 80 && geminiTtsMemo.has(memoKey)) {
       const hit = geminiTtsMemo.get(memoKey);
       return { buffer: hit.buffer, rawWavBuf: hit.rawWavBuf, mimeType: hit.mimeType || 'audio/wav', provider: hit.provider || 'cache', error: null };
@@ -1097,9 +1107,9 @@ const VoiceEngine = (() => {
       }
     ];
 
-    // Put the last working Zubenelgenubi route first for near-instant response
+    // Put the last working route first for near-instant response
     try {
-      const cachedRoute = localStorage.getItem('apollo_tts_route');
+      const cachedRoute = localStorage.getItem(LS.TTS_ROUTE);
       if (cachedRoute) {
         const idx = routes.findIndex((r) => r.id === cachedRoute);
         if (idx > 0) {
@@ -1113,7 +1123,7 @@ const VoiceEngine = (() => {
     const t0 = performance.now();
 
     let hasCachedRoute = false;
-    try { hasCachedRoute = Boolean(localStorage.getItem('apollo_tts_route')); } catch (_) {}
+    try { hasCachedRoute = Boolean(localStorage.getItem(LS.TTS_ROUTE)); } catch (_) {}
     for (const route of routes) {
       const isCachedWinner = hasCachedRoute && route.id === routes[0].id;
       const maxTries = isCachedWinner ? 2 : 1;
@@ -1156,7 +1166,7 @@ const VoiceEngine = (() => {
             decoded = await getAudioContext().decodeAudioData(decodeBuf.slice(0));
           } catch (_) {}
 
-          try { localStorage.setItem('apollo_tts_route', route.id); } catch (_) {}
+          try { localStorage.setItem(LS.TTS_ROUTE, route.id); } catch (_) {}
           const ms = ((performance.now() - t0) / 1000).toFixed(2);
           const kb = Math.round(rawBuf.byteLength / 1024);
           ApolloStore.setTTSDiag(
@@ -1204,10 +1214,11 @@ const VoiceEngine = (() => {
   // Load cached localStorage "Yes, master." WAV OR pre-warm via Worker/Gemini TTS (no local mp3/wav fetch to avoid 404s)
   async function preloadLocalWakeClip() {
     const st = ApolloStore.get();
-    const voiceName = ConfigLoader.activeVoiceName(st.config);
+    const voiceName = ConfigLoader.activeVoiceName(st.config) || 'Charon';
+    const ttsMode = st.config.gatewayUrl ? 'gw' : 'dir';
     try {
       const cached = JSON.parse(localStorage.getItem(LS.WAKE_CACHE) || 'null');
-      if (cached && cached.voice === voiceName && cached.b64) {
+      if (cached && cached.voice === voiceName && cached.mode === ttsMode && cached.b64) {
         const buf = b64ToArrayBuffer(cached.b64);
         wakeClipRawWavBuf = buf.slice(0);
         wakeClipBuffer = await getAudioContext().decodeAudioData(buf);
@@ -1222,13 +1233,15 @@ const VoiceEngine = (() => {
         if (wakeClipBuffer || wakeClipRawWavBuf) return;
         const { buffer, rawWavBuf } = await synthesizeGeminiTTS('Yes, master.');
         if (buffer || rawWavBuf) {
+          const curCfg = ApolloStore.get().config;
           wakeClipBuffer = buffer;
           wakeClipRawWavBuf = rawWavBuf || null;
           wakeClipSourceLabel = 'cached';
           if (rawWavBuf && rawWavBuf.byteLength < 350000) {
             try {
               localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
-                voice: ConfigLoader.activeVoiceName(ApolloStore.get().config),
+                voice: ConfigLoader.activeVoiceName(curCfg) || 'Charon',
+                mode: curCfg.gatewayUrl ? 'gw' : 'dir',
                 b64: arrayBufferToB64(rawWavBuf)
               }));
             } catch (_) {}
@@ -1246,12 +1259,16 @@ const VoiceEngine = (() => {
   const activeTtsAborts = new Set();
 
   function warmOneMomentCache() {
-    if (ackAudioCache.one_moment || ackWarmingOneMoment) return;
+    const cfg = ApolloStore.get().config;
+    const curVoice = ConfigLoader.activeVoiceName(cfg) || 'Charon';
+    const curMode = cfg.gatewayUrl ? 'gw' : 'dir';
+    if (ackAudioCache.one_moment && ackAudioCache.one_moment.voice === curVoice && ackAudioCache.one_moment.mode === curMode) return;
+    if (ackWarmingOneMoment) return;
     ackWarmingOneMoment = true;
     synthesizeGeminiTTS('One moment.').then((res) => {
       ackWarmingOneMoment = false;
       if (res && (res.buffer || res.rawWavBuf)) {
-        ackAudioCache.one_moment = { buffer: res.buffer || null, rawWavBuf: res.rawWavBuf || null };
+        ackAudioCache.one_moment = { buffer: res.buffer || null, rawWavBuf: res.rawWavBuf || null, voice: curVoice, mode: curMode };
       }
     }).catch(() => {
       ackWarmingOneMoment = false;
@@ -1259,8 +1276,11 @@ const VoiceEngine = (() => {
   }
 
   function playCachedOneMoment(seq) {
+    const cfg = ApolloStore.get().config;
+    const curVoice = ConfigLoader.activeVoiceName(cfg) || 'Charon';
+    const curMode = cfg.gatewayUrl ? 'gw' : 'dir';
     const cached = ackAudioCache.one_moment;
-    if (!cached || (!cached.buffer && !cached.rawWavBuf)) {
+    if (!cached || cached.voice !== curVoice || cached.mode !== curMode || (!cached.buffer && !cached.rawWavBuf)) {
       warmOneMomentCache();
       return Promise.resolve(false);
     }
@@ -1636,12 +1656,19 @@ const VoiceEngine = (() => {
         ]);
       };
 
-      // Manual AbortController + 9.0s timeout wrapper for /api/tts answer chunks (Chrome 80-83 safe, no AbortSignal.timeout)
+      // Manual AbortController + 9.8s timeout wrapper for /api/tts answer chunks (Chrome 80-83 safe, no AbortSignal.timeout)
       const fetchChunkWithTimeout = (chunkText, prePromise) => {
         if (prePromise) {
+          let preTimer = null;
+          const wrappedPre = prePromise.finally(() => clearTimeout(preTimer));
           return Promise.race([
-            prePromise,
-            new Promise((res) => setTimeout(() => res({ buffer: null, rawWavBuf: null, error: '9.0s timeout' }), 9000))
+            wrappedPre,
+            new Promise((res) => {
+              preTimer = setTimeout(() => {
+                console.warn('[Apollo TTS] Pre-fetched chunk timed out (9.8s) before fallback');
+                res({ buffer: null, rawWavBuf: null, error: '9.8s timeout' });
+              }, 9800);
+            })
           ]);
         }
         const ctrl = new AbortController();
@@ -1650,8 +1677,9 @@ const VoiceEngine = (() => {
         const timeoutPromise = new Promise((res) => {
           timerId = setTimeout(() => {
             try { ctrl.abort(); } catch (_) {}
-            res({ buffer: null, rawWavBuf: null, error: '9.0s timeout' });
-          }, 9000);
+            console.warn('[Apollo TTS] Chunk TTS timed out (9.8s) before fallback');
+            res({ buffer: null, rawWavBuf: null, error: '9.8s timeout' });
+          }, 9800);
         });
         const ttsPromise = synthesizeGeminiTTS(chunkText, ctrl.signal).then((res) => {
           clearTimeout(timerId);
@@ -2415,6 +2443,7 @@ const VoiceEngine = (() => {
       let ambientFloor = 0.014;
       const loop = (now) => {
         micRaf = requestAnimationFrame(loop);
+        if (document.hidden) return;
         const st = ApolloStore.get();
         if (!micAnalyser || st.isMuted) return;
         const wantVad = useRecorderFallback && (
@@ -3144,6 +3173,7 @@ const VoiceEngine = (() => {
                 try {
                   localStorage.setItem(LS.WAKE_CACHE, JSON.stringify({
                     voice: ConfigLoader.activeVoiceName(ApolloStore.get().config) || 'Charon',
+                    mode: ApolloStore.get().config.gatewayUrl ? 'gw' : 'dir',
                     b64: arrayBufferToB64(rawWavBuf)
                   }));
                 } catch (_) {}
@@ -7238,7 +7268,16 @@ Live context: Time ${nowStr}, Location ${safeSemanticLoc}, Visible Card: ${activ
     clearProviderAuthQuarantine() { ProviderHealth.clearAuthQuarantine(); },
     getProviderHealth() { return ProviderHealth.snapshot(); },
     invalidateWakeCache() {
-      if (!wakeClipSourceLabel) wakeClipBuffer = null;
+      wakeClipBuffer = null;
+      wakeClipRawWavBuf = null;
+      wakeClipSourceLabel = '';
+      geminiTtsMemo.clear();
+      ackAudioCache.yes_master = null;
+      ackAudioCache.one_moment = null;
+      Object.keys(backchannelCache).forEach((k) => {
+        backchannelCache[k] = null;
+        try { localStorage.removeItem(`apollo_backchannel_${k}_v1`); } catch (_) {}
+      });
       try { localStorage.removeItem(LS.WAKE_CACHE); } catch (_) {}
     }
   };

@@ -301,6 +301,24 @@ const DiagnosticDrawer = (() => {
           b.classList.toggle('selected', b.dataset.d7Color === curD7);
         });
       }
+      if ($('diag-pixel-shift-grid')) {
+        const curShift = typeof cLayout.clock.pixelShiftPx === 'number' ? cLayout.clock.pixelShiftPx : 4;
+        $('diag-pixel-shift-grid').querySelectorAll('[data-pixel-shift]').forEach((b) => {
+          b.classList.toggle('selected', Number(b.dataset.pixelShift) === curShift);
+        });
+      }
+      const lcdSwapBtn = $('btn-lcd-swap');
+      if (lcdSwapBtn) {
+        const swapOn = Boolean(cLayout.clock.lcdWidgetSwap);
+        lcdSwapBtn.textContent = `LCD Swap: ${swapOn ? 'On (10m)' : 'Off'}`;
+        setActive(lcdSwapBtn, 'selected', swapOn);
+      }
+      if ($('diag-idle-dim-grid')) {
+        const curIdle = typeof cLayout.clock.idleDimMin === 'number' ? cLayout.clock.idleDimMin : 4;
+        $('diag-idle-dim-grid').querySelectorAll('[data-idle-dim]').forEach((b) => {
+          b.classList.toggle('selected', Number(b.dataset.idleDim) === curIdle);
+        });
+      }
       syncSteppersIn($('tab-clock'));
       return;
     }
@@ -346,6 +364,9 @@ const DiagnosticDrawer = (() => {
       });
       $('studio-accent-grid')?.querySelectorAll('[data-accent-swatch]').forEach((b) => {
         b.classList.toggle('selected', b.dataset.accentSwatch === (cLayout.accentPreset || 'theme'));
+      });
+      $('studio-surface-grid')?.querySelectorAll('[data-surface-preset]').forEach((b) => {
+        b.classList.toggle('selected', b.dataset.surfacePreset === (cLayout.surfacePreset || 'original'));
       });
       $('studio-custom-slots-grid')?.querySelectorAll('[data-apply-slot]').forEach((b) => {
         const has = CustomLayoutEngine.hasSlot(Number(b.dataset.applySlot));
@@ -412,7 +433,7 @@ const DiagnosticDrawer = (() => {
           : (hasGw ? 'GATEWAY LINKED (CHECKING…)' : 'MISSING'));
       const epLabel = hasGw
         ? 'Worker POST /api/tts'
-        : (st.config.geminiKey ? 'POST /v1beta/interactions' : 'Browser speechSynthesis');
+        : (st.config.geminiKey ? 'POST /v1beta/models/...:generateContent' : 'Browser speechSynthesis');
       $('tts-endpoint-meta').textContent =
         `Endpoint: ${epLabel} · Voice: ${ConfigLoader.activeVoiceName(st.config)} · Key: ${keyLabel}`;
     }
@@ -442,11 +463,32 @@ const DiagnosticDrawer = (() => {
       const rtMode = NativeBridge.isAvailable()
         ? 'Local APK'
         : (/android/i.test(navigator.userAgent) ? (location.protocol === 'file:' ? 'Tablet Local' : 'Tablet Web') : 'Desktop');
+      let probeMeta = '';
+      if (typeof ApolloConnectivity !== 'undefined' && ApolloConnectivity.getLastProbeAgeSec) {
+        const pAge = ApolloConnectivity.getLastProbeAgeSec();
+        if (pAge !== null) {
+          probeMeta = ApolloConnectivity.isOffline()
+            ? ` · Probe ${pAge}s ago (retry ${ApolloConnectivity.getBackoffSec()}s)`
+            : ` · Probe ${pAge}s ago`;
+        }
+      }
       if ($('diag-drawer-title')) $('diag-drawer-title').textContent = `Apollo Studio · ${APOLLO_BUILD.version}`;
       if ($('diag-version-line')) $('diag-version-line').textContent = `Build: ${APOLLO_BUILD.label} · ${APOLLO_BUILD.builtAt}`;
-      $('mcp-status-line').textContent = `Build: ${APOLLO_BUILD.version} · Runtime: ${rtMode}${bgText} · ${gwText}${cfgErrText}`;
+      $('mcp-status-line').textContent = `Build: ${APOLLO_BUILD.version} · Runtime: ${rtMode}${bgText}${probeMeta} · ${gwText}${cfgErrText}`;
       const guestBadge = $('guest-mode-badge');
       if (guestBadge) guestBadge.style.display = (st.gateway?.online && st.gateway?.guest) ? 'block' : 'none';
+    }
+    const alertsListEl = $('studio-alerts-list');
+    const alertsHeadEl = $('studio-alerts-heading');
+    if (alertsListEl && typeof ApolloToastHistory !== 'undefined') {
+      const aItems = ApolloToastHistory.list();
+      if (alertsHeadEl) alertsHeadEl.textContent = `Recent Alerts (${aItems.length}/12)`;
+      alertsListEl.innerHTML = aItems.length
+        ? aItems.map((it) => {
+            const tm = new Date(it.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            return `<div class="studio-alert-row"><span>${escHTML(it.text)}</span><span class="studio-alert-time mono">${escHTML(tm)}</span></div>`;
+          }).join('')
+        : '<div class="studio-alert-empty mono">No recent alerts yet.</div>';
     }
     const phGrid = $('provider-health-grid');
     if (phGrid) {
@@ -551,7 +593,7 @@ const DiagnosticDrawer = (() => {
     }
 
     // 5-tap secret top-right corner gesture (preserved)
-    $('corner-secret-zone').addEventListener('click', (e) => {
+    $('corner-secret-zone')?.addEventListener('click', (e) => {
       e.stopPropagation();
       cornerTaps++;
       clearTimeout(cornerReset);
@@ -592,8 +634,8 @@ const DiagnosticDrawer = (() => {
       }
     });
 
-    $('btn-diag-close').onclick = () => setOpen(false);
-    $('diag-backdrop').onclick = () => setOpen(false);
+    if ($('btn-diag-close')) $('btn-diag-close').onclick = () => setOpen(false);
+    if ($('diag-backdrop')) $('diag-backdrop').onclick = () => setOpen(false);
 
     const tabsNav = $('studio-tabs');
     if (tabsNav) {
@@ -711,7 +753,8 @@ const DiagnosticDrawer = (() => {
           VoiceEngine.returnToIdle();
         } else {
           ApolloStore.setMode(target);
-          $('transcript-line').textContent =
+          const tl = $('transcript-line');
+          if (tl) tl.textContent =
             target === 'LISTENING' ? 'Apollo, how is the air quality today?'
             : target === 'THINKING' ? 'Checking air quality…'
             : 'It is 27 degrees and clear in Ahmedabad.';
@@ -749,9 +792,32 @@ const DiagnosticDrawer = (() => {
         const nextVal = nextFlaps ? 'on' : 'off';
         document.body.setAttribute('data-flaps', nextVal);
         if (FlipClockRenderer.setClockFlaps) FlipClockRenderer.setClockFlaps(nextVal);
-        CustomLayoutEngine.update('clock.showFlaps', nextFlaps, true);
+        CustomLayoutEngine.setPath('clock.showFlaps', nextFlaps, true);
         syncUI();
         showToast(`Fliqlo flaps: ${nextFlaps ? 'Tiles On' : 'Minimal'}`);
+        return;
+      }
+      const shiftBtn = e.target.closest('[data-pixel-shift]');
+      if (shiftBtn) {
+        const px = Number(shiftBtn.dataset.pixelShift);
+        CustomLayoutEngine.setPath('clock.pixelShiftPx', px, true);
+        syncUI();
+        showToast(px > 0 ? `Pixel shift: ${px} px every 2m` : 'Pixel shift: Off');
+        return;
+      }
+      if (e.target.closest('#btn-lcd-swap')) {
+        const nextSwap = !CustomLayoutEngine.get().clock.lcdWidgetSwap;
+        CustomLayoutEngine.setPath('clock.lcdWidgetSwap', nextSwap, true);
+        syncUI();
+        showToast(`LCD widget swap: ${nextSwap ? 'On (every 10m)' : 'Off'}`);
+        return;
+      }
+      const idleBtn = e.target.closest('[data-idle-dim]');
+      if (idleBtn) {
+        const mins = Number(idleBtn.dataset.idleDim);
+        CustomLayoutEngine.setPath('clock.idleDimMin', mins, true);
+        syncUI();
+        showToast(mins > 0 ? `Idle auto-dim: ${mins}m` : 'Idle auto-dim: Off');
         return;
       }
       const fmtBtn = e.target.closest('[data-clock-format]');
@@ -799,6 +865,22 @@ const DiagnosticDrawer = (() => {
       syncUI();
       showToast(`Accent: ${btn.textContent.trim()}`);
     });
+    $('studio-surface-grid')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-surface-preset]');
+      if (!btn) return;
+      CustomLayoutEngine.setPath('surfacePreset', btn.dataset.surfacePreset, true);
+      syncUI();
+      showToast(`Surface: ${btn.textContent.trim()}`);
+    });
+    if ($('btn-clear-alerts')) {
+      $('btn-clear-alerts').onclick = () => {
+        if (typeof ApolloToastHistory !== 'undefined') ApolloToastHistory.clear();
+        syncUI();
+      };
+    }
+    window.addEventListener('apollo:toast-history', () => {
+      if (open && activeTab === 'system') scheduleSync();
+    });
     if ($('btn-reset-custom-layout')) {
       $('btn-reset-custom-layout').onclick = () => {
         CustomLayoutEngine.resetAll();
@@ -808,26 +890,28 @@ const DiagnosticDrawer = (() => {
     }
 
     // Live TTS & Mic Controls (Voice Tab)
-    $('btn-test-tts').onclick = () => {
+    if ($('btn-test-tts')) $('btn-test-tts').onclick = () => {
       VoiceEngine.speak('Apollo systems online. All instruments calibrated and ready, master.', { keepMode: true, hideTranscript: true, enterFollowUp: false });
     };
-    $('btn-test-yes').onclick = () => {
+    if ($('btn-test-yes')) $('btn-test-yes').onclick = () => {
       VoiceEngine.speak('Yes, master.', { isWakeAck: true, keepMode: true, hideTranscript: true, enterFollowUp: false });
     };
-    $('btn-test-mic').onclick = () => { setOpen(false); VoiceEngine.testMicNow(); };
+    if ($('btn-test-mic')) $('btn-test-mic').onclick = () => { setOpen(false); VoiceEngine.testMicNow(); };
     if ($('btn-mic-mode')) {
-      $('btn-mic-mode').textContent = VoiceEngine.getMicModeLabel();
-      $('btn-mic-mode').onclick = () => {
+      const mmBtn = $('btn-mic-mode');
+      mmBtn.textContent = VoiceEngine.getMicModeLabel();
+      mmBtn.onclick = () => {
         VoiceEngine.toggleMicMode();
-        $('btn-mic-mode').textContent = VoiceEngine.getMicModeLabel();
+        mmBtn.textContent = VoiceEngine.getMicModeLabel();
         syncUI();
       };
     }
     if ($('btn-mic-sens')) {
-      $('btn-mic-sens').textContent = VoiceEngine.getMicSensLabel();
-      $('btn-mic-sens').onclick = () => {
+      const msBtn = $('btn-mic-sens');
+      msBtn.textContent = VoiceEngine.getMicSensLabel();
+      msBtn.onclick = () => {
         VoiceEngine.toggleMicSens();
-        $('btn-mic-sens').textContent = VoiceEngine.getMicSensLabel();
+        msBtn.textContent = VoiceEngine.getMicSensLabel();
         syncUI();
       };
     }
@@ -840,7 +924,7 @@ const DiagnosticDrawer = (() => {
         showToast(next === 'hmsms' ? 'Clock: Hours, Minutes, Seconds & ms' : (next === 'hms' ? 'Clock: Hours, Minutes & Seconds' : 'Clock: Hours & Minutes'));
       };
     }
-    $('btn-fk-bridge').onclick = () => {
+    if ($('btn-fk-bridge')) $('btn-fk-bridge').onclick = () => {
       const cfg = ApolloStore.get().config;
       cfg.fkBridge = !cfg.fkBridge;
       lsSet(LS.FK_BRIDGE, cfg.fkBridge ? '1' : '0');
@@ -848,7 +932,7 @@ const DiagnosticDrawer = (() => {
       showToast(`FreeKiosk Sleep Dimmer ${cfg.fkBridge ? 'On' : 'Off'}`);
     };
 
-    $('btn-import-clip').onclick = async () => {
+    if ($('btn-import-clip')) $('btn-import-clip').onclick = async () => {
       try {
         const txt = await navigator.clipboard.readText();
         const cfg = ApolloStore.get().config;
@@ -874,13 +958,13 @@ const DiagnosticDrawer = (() => {
       }
     };
 
-    $('btn-clear-keys').onclick = () => {
-      [LS.GEMINI_KEY, LS.OPENROUTER_KEY, LS.NIM_KEY, LS.CF_ACCOUNT, LS.CF_TOKEN, LS.ZAI_KEY, LS.COHERE_KEY, LS.TAVILY_KEY, LS.EXA_KEY, LS.FIRECRAWL_KEY, LS.GATEWAY_URL, LS.GATEWAY_TOKEN, LS.VOICE_ID].forEach((k) => { if (k) lsRemove(k); });
+    if ($('btn-clear-keys')) $('btn-clear-keys').onclick = () => {
+      [LS.GEMINI_KEY, LS.OPENROUTER_KEY, LS.NIM_KEY, LS.CF_ACCOUNT, LS.CF_TOKEN, LS.ZAI_KEY, LS.COHERE_KEY, LS.TAVILY_KEY, LS.EXA_KEY, LS.FIRECRAWL_KEY, LS.GATEWAY_URL, LS.GATEWAY_TOKEN, LS.VOICE_ID, LS.FK_KEY, LS.MACRO_WEBHOOK, 'apollo_groq_key'].forEach((k) => { if (k) lsRemove(k); });
       const cfg = ApolloStore.get().config;
       cfg.geminiKey = ''; cfg.groqKey = ''; cfg.openrouterKey = ''; cfg.nimKey = '';
       cfg.cfAccount = ''; cfg.cfToken = ''; cfg.zaiKey = ''; cfg.cohereKey = '';
       cfg.tavilyKey = ''; cfg.exaKey = ''; cfg.firecrawlKey = '';
-      cfg.gatewayUrl = ''; cfg.gatewayToken = ''; cfg.voiceId = '';
+      cfg.gatewayUrl = ''; cfg.gatewayToken = ''; cfg.voiceId = ''; cfg.fkKey = '';
       if (VoiceEngine.resetProviderBreakers) VoiceEngine.resetProviderBreakers();
       CloudGateway.ping(true);
       VoiceEngine.invalidateWakeCache();
@@ -1076,7 +1160,7 @@ const DiagnosticDrawer = (() => {
     };
     if ($('btn-open-digest')) $('btn-open-digest').onclick = () => openStudioCard({ type: 'digest' });
 
-    $('diag-voice-grid').addEventListener('click', (e) => {
+    $('diag-voice-grid')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-voice]');
       if (!btn) return;
       const v = btn.dataset.voice;
@@ -1117,7 +1201,7 @@ const DiagnosticDrawer = (() => {
         showToast(next ? 'Auto Daylight Paper: Sunrise to Sunset' : 'Auto Daylight Paper: Off');
       };
     }
-    $('diag-tod-grid').addEventListener('click', (e) => {
+    $('diag-tod-grid')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-tod]');
       if (!btn) return;
       TimeThemeEngine.setOverride(btn.dataset.tod);
@@ -1168,7 +1252,8 @@ const DiagnosticDrawer = (() => {
         else if (target === 'MUSIC_MODE') MusicModeRenderer.openAmbient();
         else {
           ApolloStore.setMode(target);
-          $('transcript-line').textContent =
+          const tl = $('transcript-line');
+          if (tl) tl.textContent =
             target === 'FOLLOW_UP' ? 'Listening for follow-up…' : 'It is 27 degrees and clear in Ahmedabad.';
           $('status-pill')?.classList.toggle('visible', target === 'THINKING');
           UIMotion.syncTargets();
@@ -1176,12 +1261,12 @@ const DiagnosticDrawer = (() => {
       };
     });
 
-    $('btn-test-wx-card').onclick = () => openStudioCard({ type: 'weather' });
-    $('btn-test-stopwatch-card').onclick = () => { StopwatchEngine.start(); openStudioCard({ type: 'stopwatch' }); };
-    $('btn-test-timer-card').onclick = () => { startTimer(25 * 60, '25 Minute Focus'); openStudioCard({ type: 'timer' }); };
-    $('btn-test-alarm-card').onclick = () => openStudioCard({ type: 'alarms' });
-    $('btn-test-pomo-card').onclick = () => { PomodoroEngine.start(25, 5, 4, 'Deep Work Pomodoro'); openStudioCard({ type: 'pomodoro' }); };
-    $('btn-test-task-card').onclick = () => {
+    if ($('btn-test-wx-card')) $('btn-test-wx-card').onclick = () => openStudioCard({ type: 'weather' });
+    if ($('btn-test-stopwatch-card')) $('btn-test-stopwatch-card').onclick = () => { StopwatchEngine.start(); openStudioCard({ type: 'stopwatch' }); };
+    if ($('btn-test-timer-card')) $('btn-test-timer-card').onclick = () => { startTimer(25 * 60, '25 Minute Focus'); openStudioCard({ type: 'timer' }); };
+    if ($('btn-test-alarm-card')) $('btn-test-alarm-card').onclick = () => openStudioCard({ type: 'alarms' });
+    if ($('btn-test-pomo-card')) $('btn-test-pomo-card').onclick = () => { PomodoroEngine.start(25, 5, 4, 'Deep Work Pomodoro'); openStudioCard({ type: 'pomodoro' }); };
+    if ($('btn-test-task-card')) $('btn-test-task-card').onclick = () => {
       const st = ApolloStore.get();
       if (!st.tasks.length) {
         st.tasks.push({ id: 1, text: 'Review evening schedule', done: false });
@@ -1191,7 +1276,7 @@ const DiagnosticDrawer = (() => {
       openStudioCard({ type: 'tasks' });
     };
 
-    $('diag-sky-grid').addEventListener('click', (e) => {
+    $('diag-sky-grid')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-sky]');
       if (!btn) return;
       ApolloStore.get().skyOverride = btn.dataset.sky;
@@ -1289,12 +1374,12 @@ window.addEventListener('DOMContentLoaded', () => {
     });
     clockStageEl.addEventListener('click', (e) => e.stopPropagation());
   }
-  $('btn-wake-top').addEventListener('click', triggerManualWake);
-  $('ambient-layer').addEventListener('click', (e) => {
+  if ($('btn-wake-top')) $('btn-wake-top').addEventListener('click', triggerManualWake);
+  if ($('ambient-layer')) $('ambient-layer').addEventListener('click', (e) => {
     if (e.target.closest('button, a, #clock-stage, #weather-widget, #whisper-alarm-slot, #whisper-tasks-slot, #corner-secret-zone, #mini-pomo-chip, #mini-timer-chip, #mini-sw-chip, #glance-pill, #workflow-pill')) return;
     triggerManualWake(e);
   });
-  $('weather-widget').onclick = (e) => {
+  if ($('weather-widget')) $('weather-widget').onclick = (e) => {
     e.stopPropagation();
     if (!ApolloStore.get().weather) {
       showToast('Refreshing weather…');
@@ -1330,7 +1415,7 @@ window.addEventListener('DOMContentLoaded', () => {
     ApolloStore.setMode('SPEAKING');
     CardRenderer.show({ type: 'pomodoro' });
   };
-  $('mini-timer-chip').onclick = (e) => {
+  if ($('mini-timer-chip')) $('mini-timer-chip').onclick = (e) => {
     e.stopPropagation();
     ApolloStore.setMode('SPEAKING');
     CardRenderer.show({ type: 'timer' });
@@ -1341,7 +1426,7 @@ window.addEventListener('DOMContentLoaded', () => {
     ApolloStore.setMode('SPEAKING');
     CardRenderer.show({ type: 'stopwatch' });
   };
-  $('whisper-alarm-slot').onclick = (e) => {
+  if ($('whisper-alarm-slot')) $('whisper-alarm-slot').onclick = (e) => {
     e.stopPropagation();
     ApolloStore.setMode('SPEAKING');
     const stNow = ApolloStore.get();
@@ -1351,17 +1436,17 @@ window.addEventListener('DOMContentLoaded', () => {
       CardRenderer.show({ type: 'reminders' });
     }
   };
-  $('whisper-tasks-slot').onclick = () => {
+  if ($('whisper-tasks-slot')) $('whisper-tasks-slot').onclick = () => {
     ApolloStore.setMode('SPEAKING');
     CardRenderer.show({ type: 'tasks' });
   };
 
-  $('btn-mute-mic').onclick = () => VoiceEngine.toggleMute();
-  $('btn-barge-listen').onclick = () => {
+  if ($('btn-mute-mic')) $('btn-mute-mic').onclick = () => VoiceEngine.toggleMute();
+  if ($('btn-barge-listen')) $('btn-barge-listen').onclick = () => {
     if (ApolloStore.get().mode === 'LISTENING' && VoiceEngine.finishRecordingNow()) return;
     VoiceEngine.summonApollo(true);
   };
-  $('btn-return-idle').onclick = () => {
+  if ($('btn-return-idle')) $('btn-return-idle').onclick = () => {
     if (typeof ApolloInterruptController !== 'undefined') ApolloInterruptController.interrupt('tap_stop');
     VoiceEngine.returnToIdle(true);
   };
@@ -1407,11 +1492,11 @@ window.addEventListener('DOMContentLoaded', () => {
     CardRenderer.show({ type: 'help' });
   };
 
-  $('btn-music-exit').onclick = () => VoiceEngine.returnToIdle();
-  $('btn-lyric-minus').onclick = () => MusicModeRenderer.nudge(-500);
-  $('btn-lyric-plus').onclick = () => MusicModeRenderer.nudge(500);
-  $('btn-lyric-toggle').onclick = () => MusicModeRenderer.togglePause();
-  $('btn-music-wake').onclick = () => VoiceEngine.summonApollo(true);
+  if ($('btn-music-exit')) $('btn-music-exit').onclick = () => VoiceEngine.returnToIdle();
+  if ($('btn-lyric-minus')) $('btn-lyric-minus').onclick = () => MusicModeRenderer.nudge(-500);
+  if ($('btn-lyric-plus')) $('btn-lyric-plus').onclick = () => MusicModeRenderer.nudge(500);
+  if ($('btn-lyric-toggle')) $('btn-lyric-toggle').onclick = () => MusicModeRenderer.togglePause();
+  if ($('btn-music-wake')) $('btn-music-wake').onclick = () => VoiceEngine.summonApollo(true);
 
   // Deep Sleep Blackout Curtain: hold 2s on blackout curtain wakes; Bedside Sleep micro-controls handle bedtime cleanly
   let sleepHoldTimer = null;
@@ -1525,31 +1610,33 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   let bedsideRevealTimer = null;
-  sleepCurtain.addEventListener('pointerdown', (e) => {
-    const curMode = ApolloStore.get().mode;
-    if (curMode === 'BEDSIDE_SLEEP' || curMode === 'DEEP_SLEEP') {
-      const ctrls = sleepCurtain.querySelector('.bedside-controls');
-      if (ctrls) {
-        ctrls.classList.add('bright');
-        clearTimeout(bedsideRevealTimer);
-        bedsideRevealTimer = setTimeout(() => ctrls.classList.remove('bright'), 4000);
+  if (sleepCurtain) {
+    sleepCurtain.addEventListener('pointerdown', (e) => {
+      const curMode = ApolloStore.get().mode;
+      if (curMode === 'BEDSIDE_SLEEP' || curMode === 'DEEP_SLEEP') {
+        const ctrls = sleepCurtain.querySelector('.bedside-controls');
+        if (ctrls) {
+          ctrls.classList.add('bright');
+          clearTimeout(bedsideRevealTimer);
+          bedsideRevealTimer = setTimeout(() => ctrls.classList.remove('bright'), 4000);
+        }
+        return;
       }
-      return;
-    }
-    if (curMode !== 'BLACKOUT_SLEEP') return;
-    if (e.target && e.target.closest('button')) return;
-    clearTimeout(sleepHoldTimer);
-    sleepWhisper?.classList.add('peek');
-    clearTimeout(sleepWhisperTimer);
-    sleepWhisperTimer = setTimeout(() => sleepWhisper?.classList.remove('peek'), 2200);
-    sleepHoldTimer = setTimeout(() => {
-      sleepWhisper?.classList.remove('peek');
-      VoiceEngine.wakeFromDeepSleep(false);
-    }, 2000);
-  });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
-    sleepCurtain.addEventListener(ev, () => clearTimeout(sleepHoldTimer));
-  });
+      if (curMode !== 'BLACKOUT_SLEEP') return;
+      if (e.target && e.target.closest('button')) return;
+      clearTimeout(sleepHoldTimer);
+      sleepWhisper?.classList.add('peek');
+      clearTimeout(sleepWhisperTimer);
+      sleepWhisperTimer = setTimeout(() => sleepWhisper?.classList.remove('peek'), 2200);
+      sleepHoldTimer = setTimeout(() => {
+        sleepWhisper?.classList.remove('peek');
+        VoiceEngine.wakeFromDeepSleep(false);
+      }, 2000);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+      sleepCurtain.addEventListener(ev, () => clearTimeout(sleepHoldTimer));
+    });
+  }
   window.addEventListener('keydown', (e) => {
     if (ApolloStore.get().mode !== 'BLACKOUT_SLEEP') return;
     if (e.key === 'Escape' || e.code === 'Space' || e.key === ' ') {
@@ -1583,17 +1670,57 @@ window.addEventListener('DOMContentLoaded', () => {
     }, 60000);
   }
 
-  // Gentle idle luminance step-down after 4 minutes of inactivity
+  // PhoneBox-Inspired Configurable Idle Auto-Dim + First-Tap Wake Guard:
+  // When the panel is dimmed after idle, the first tap only wakes/brightens it
+  // and never accidentally presses the button underneath.
   let idleDimTimer = null;
+  let swallowWakeTap = false;
+  let swallowWakeReset = null;
+  function getIdleDimMs() {
+    const cClock = (typeof CustomLayoutEngine !== 'undefined') ? CustomLayoutEngine.get().clock : null;
+    const mins = (cClock && typeof cClock.idleDimMin === 'number') ? cClock.idleDimMin : 4;
+    if (mins <= 0) return 0;
+    return Math.max(60000, mins * 60000);
+  }
   function resetIdleDim() {
     document.body.setAttribute('data-idle-dimmed', 'false');
     clearTimeout(idleDimTimer);
+    const delayMs = getIdleDimMs();
+    if (!delayMs) return;
     idleDimTimer = setTimeout(() => {
       if (ApolloStore.get().mode === 'AMBIENT_IDLE') {
         document.body.setAttribute('data-idle-dimmed', 'true');
       }
-    }, 240000);
+    }, delayMs);
   }
+  window.addEventListener('pointerdown', (e) => {
+    const dimmed = document.body.getAttribute('data-idle-dimmed') === 'true';
+    const drawerEl = $('diag-drawer');
+    const drawerOpen = drawerEl && drawerEl.classList.contains('open');
+    const alarmEl = $('alarm-ring-overlay');
+    const alarmOpen = alarmEl && alarmEl.classList.contains('active');
+    if (dimmed && ApolloStore.get().mode === 'AMBIENT_IDLE' && !drawerOpen && !alarmOpen) {
+      swallowWakeTap = true;
+      clearTimeout(swallowWakeReset);
+      swallowWakeReset = setTimeout(() => { swallowWakeTap = false; }, 900);
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      resetIdleDim();
+    }
+  }, true);
+  window.addEventListener('pointerup', (e) => {
+    if (!swallowWakeTap) return;
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  }, true);
+  window.addEventListener('click', (e) => {
+    if (!swallowWakeTap) return;
+    swallowWakeTap = false;
+    clearTimeout(swallowWakeReset);
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  }, true);
   ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, resetIdleDim, { passive: true }));
+  window.addEventListener('apollo:layout-sync', resetIdleDim);
   resetIdleDim();
 });

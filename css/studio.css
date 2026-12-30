@@ -1275,7 +1275,9 @@ button:focus-visible,
   transition: opacity var(--dur-drawer-out) var(--ease-drawer), transform var(--dur-drawer-out) var(--ease-drawer);
 }
 #toast-pill.show {
-  opacity: 1; transform: translate3d(-50%, 0, 0) scale(1);
+  opacity: 1; pointer-events: auto; cursor: pointer;
+  transform: translate3d(-50%, 0, 0) scale(1);
+  touch-action: none;
   transition: opacity var(--dur-drawer-in) var(--ease-drawer), transform var(--dur-drawer-in) var(--ease-drawer);
 }
 /* P0-2 Safety Guard: never let non-visual script/style/meta nodes render */
@@ -1496,3 +1498,29 @@ script, style, template, head, meta, link, title {
   margin-top: 14px;
 }
 .rem-card-actions > * + * { margin-left: 10px; }
+
+/* Recent Alerts Ring Buffer (System Tab) */
+.studio-alerts-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 150px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+.studio-alerts-list > * + * { margin-top: 5px; }
+.studio-alert-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--hairline);
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-primary);
+}
+.studio-alert-row > * + * { margin-left: 8px; }
+.studio-alert-time { color: var(--ink-secondary); flex-shrink: 0; font-size: 10px; }
+.studio-alert-empty { font-size: 11px; color: var(--ink-secondary); padding: 4px 2px; }

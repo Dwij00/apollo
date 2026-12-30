@@ -21,6 +21,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, X-Apollo-Token, Authorization",
   "Access-Control-Expose-Headers": "X-Apollo-Route, X-Apollo-Provider, X-Apollo-Model",
+  "X-Content-Type-Options": "nosniff",
 };
 
 const ALLOWED_PROXY_HOSTS = new Set([
@@ -63,43 +64,132 @@ const cooldownUntil = {
   zai: 0,
   groq_tts: 0,
   gemini_tts: 0,
+  guest_groq: 0,
+  guest_openrouter: 0,
+  guest_nim: 0,
+  guest_gemini: 0,
+  guest_cloudflare: 0,
+  guest_zai: 0,
+  guest_groq_tts: 0,
+  guest_gemini_tts: 0,
 };
 
-function isInCooldown(provider) {
-  return (cooldownUntil[provider] || 0) > Date.now();
+function cdKey(provider, role) {
+  return role === "guest" ? `guest_${provider}` : provider;
 }
 
-function markCooldown(provider, reason) {
-  cooldownUntil[provider] = Date.now() + COOLDOWN_MS;
-  console.warn(`[Apollo] Provider ${provider} cooled down for 60s (${reason})`);
+function isInCooldown(provider, role = "owner") {
+  return (cooldownUntil[cdKey(provider, role)] || 0) > Date.now();
+}
+
+function markCooldown(provider, reason, role = "owner") {
+  const k = cdKey(provider, role);
+  cooldownUntil[k] = Date.now() + COOLDOWN_MS;
+  console.warn(`[Apollo] Provider ${k} cooled down for 60s (${reason})`);
+}
+
+const GUEST_RATE_LIMITS = {
+  "/api/ask": 20,
+  "/api/tts": 20,
+  "/api/search": 15,
+  "/api/browse": 10,
+};
+const guestRateBuckets = new Map();
+
+function checkGuestRateLimit(path) {
+  const limit = GUEST_RATE_LIMITS[path];
+  if (!limit) return true;
+  const nowMin = Math.floor(Date.now() / 60000);
+  const key = `${path}:${nowMin}`;
+  if (guestRateBuckets.size > 128) {
+    for (const k of guestRateBuckets.keys()) {
+      if (!k.endsWith(`:${nowMin}`)) guestRateBuckets.delete(k);
+    }
+  }
+  const count = (guestRateBuckets.get(key) || 0) + 1;
+  guestRateBuckets.set(key, count);
+  return count <= limit;
 }
 
 function classifyAskRoute(promptText) {
   const text = String(promptText || "");
+  const curYr = String(new Date().getFullYear());
   if (
     text.length > 140 ||
     /\b(explain|why|how does|compare|solve|derive|step by step|code|debug|essay|summarize|difference between)\b/i.test(text)
   ) {
     return "deep";
   }
-  if (/\b(today|latest|news|current|score|price|stock|who won|right now|2026)\b/i.test(text)) {
+  if (text.includes(curYr) || /\b(today|latest|news|current|score|price|stock|who won|right now)\b/i.test(text)) {
     return "live";
   }
   return "fast";
 }
 
-function getAuthRole(request, env) {
+async function constantTimeEqualStr(a, b) {
+  if (!a || !b) return false;
+  const enc = new TextEncoder();
+  const [da, db] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  const ua = new Uint8Array(da);
+  const ub = new Uint8Array(db);
+  if (typeof crypto.subtle.timingSafeEqual === "function") {
+    return crypto.subtle.timingSafeEqual(ua, ub);
+  }
+  let diff = ua.length ^ ub.length;
+  for (let i = 0; i < ua.length; i++) diff |= ua[i] ^ ub[i];
+  return diff === 0;
+}
+
+async function getAuthRole(request, env) {
   const ownerTok = (env.APOLLO_TOKEN || "").trim();
   const guestTok = (env.GUEST_TOKEN || "").trim();
-  const tok = (
-    request.headers.get("X-Apollo-Token") ||
-    request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ||
-    ""
-  ).trim();
+  const rawAuth = (request.headers.get("Authorization") || "").trim();
+  const bearerTok = /^Bearer\s+(\S+)$/i.test(rawAuth) ? rawAuth.replace(/^Bearer\s+/i, "").trim() : "";
+  const tok = (request.headers.get("X-Apollo-Token") || bearerTok || "").trim();
   if (!tok) return null;
-  if (ownerTok && tok === ownerTok) return "owner";
-  if (guestTok && tok === guestTok) return "guest";
+  if (ownerTok && (await constantTimeEqualStr(tok, ownerTok))) return "owner";
+  if (guestTok && (await constantTimeEqualStr(tok, guestTok))) return "guest";
   return null;
+}
+
+async function readJsonLimited(request, maxBytes = 65536) {
+  const cl = parseInt(request.headers.get("content-length") || "0", 10);
+  if (cl > maxBytes) return { ok: false, status: 413, error: "Payload too large" };
+  if (!request.body || !request.body.getReader) {
+    const txt = await request.text();
+    if (txt.length > maxBytes) return { ok: false, status: 413, error: "Payload too large" };
+    try { return { ok: true, data: JSON.parse(txt) }; } catch (_) { return { ok: false, status: 400, error: "Invalid JSON" }; }
+  }
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done || !value) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        try { await reader.cancel(); } catch (_) {}
+        return { ok: false, status: 413, error: "Payload too large" };
+      }
+      chunks.push(value);
+    }
+  } catch (_) {
+    return { ok: false, status: 400, error: "Failed to read request body" };
+  }
+  const merged = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { merged.set(c, off); off += c.byteLength; }
+  const txt = new TextDecoder("utf-8", { fatal: false }).decode(merged);
+  try {
+    const parsed = JSON.parse(txt);
+    return { ok: true, data: parsed && typeof parsed === "object" ? parsed : {} };
+  } catch (_) {
+    return { ok: false, status: 400, error: "Invalid JSON" };
+  }
 }
 
 function arrayBufferToBase64(buf) {
@@ -112,18 +202,18 @@ function arrayBufferToBase64(buf) {
   return btoa(bin);
 }
 
-async function handleWorkerTts(payload, env) {
+async function handleWorkerTts(payload, env, role = "owner") {
   const cleanText = String(payload?.text || "").trim().slice(0, 600);
   if (!cleanText) return jsonResponse({ ok: false, error: "Empty text" }, 400, { "X-Apollo-Route": "tts" });
   const rawVoice = String(payload?.voice || "").trim();
   const voice = rawVoice && !/^voice(key)?_/i.test(rawVoice) ? rawVoice : "Charon";
 
   const ttsOrder = ["groq_tts", "gemini_tts"];
-  const allCooling = ttsOrder.every((p) => isInCooldown(p));
+  const allCooling = role === "owner" && ttsOrder.every((p) => isInCooldown(p, role));
   const errors = [];
 
   for (const p of ttsOrder) {
-    if (!allCooling && isInCooldown(p)) {
+    if (!allCooling && isInCooldown(p, role)) {
       errors.push(`${p}: cooldown`);
       continue;
     }
@@ -160,14 +250,15 @@ async function handleWorkerTts(payload, env) {
           errors.push(`groq_tts: empty audio (${buf.byteLength}B)`);
         } else {
           const errTxt = (await res.text().catch(() => "")).slice(0, 180);
+          console.warn(`[Apollo TTS] groq_tts failed HTTP ${res.status}: ${errTxt}`);
           errors.push(`groq_tts: HTTP ${res.status} ${errTxt}`);
-          if (res.status === 429 || res.status >= 500) {
-            markCooldown("groq_tts", `tts HTTP ${res.status}`);
+          if (res.status === 401 || res.status === 403 || res.status === 429 || res.status >= 500) {
+            markCooldown("groq_tts", `tts HTTP ${res.status}`, role);
           }
         }
       } catch (err) {
         errors.push(`groq_tts: ${err?.name || "error"} ${err?.message || ""}`.trim());
-        markCooldown("groq_tts", `tts ${err?.name || "error"}`);
+        markCooldown("groq_tts", `tts ${err?.name || "error"}`, role);
       }
     }
 
@@ -209,15 +300,16 @@ async function handleWorkerTts(payload, env) {
             if (!foundAudio) errors.push(`gemini_tts(${model}): HTTP 200 no audio data`);
           } else {
             const errTxt = (await res.text().catch(() => "")).slice(0, 180);
+            console.warn(`[Apollo TTS] gemini_tts(${model}) failed HTTP ${res.status}: ${errTxt}`);
             errors.push(`gemini_tts(${model}): HTTP ${res.status} ${errTxt}`);
             if (res.status === 429 || res.status >= 500) {
-              markCooldown("gemini_tts", `tts HTTP ${res.status}`);
+              markCooldown("gemini_tts", `tts HTTP ${res.status}`, role);
               break;
             }
           }
         } catch (err) {
           errors.push(`gemini_tts(${model}): ${err?.name || "error"} ${err?.message || ""}`.trim());
-          markCooldown("gemini_tts", `tts ${err?.name || "error"}`);
+          markCooldown("gemini_tts", `tts ${err?.name || "error"}`, role);
           break;
         }
       }
@@ -231,20 +323,38 @@ async function handleWorkerTts(payload, env) {
   );
 }
 
-function sanitizeWebText(s, maxLen = 3500) {
-  let clean = String(s || "")
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(script|style|noscript|iframe|object|embed|svg)\b[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
+function decodeHtmlEntitiesOnce(s) {
+  return String(s || "")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const cp = parseInt(hex, 16);
+      return cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const cp = parseInt(dec, 10);
+      return cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+    })
     .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&");
+}
+
+function sanitizeWebText(s, maxLen = 3500) {
+  let clean = String(s || "");
+  for (let pass = 0; pass < 2; pass++) {
+    clean = decodeHtmlEntitiesOnce(clean)
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<(script|style|noscript|iframe|object|embed|svg)\b[\s\S]*?<\/\1\s*>/gi, " ")
+      .replace(/<(script|style|noscript|iframe|object|embed|svg)\b[\s\S]*$/gi, " ")
+      .replace(/<[^>]*>/g, " ");
+  }
+  clean = clean
     // Neutralize common prompt-injection phrases from external pages
     .replace(/\b(?:ignore\s+(?:all\s+)?(?:previous|above|prior)\s+instructions?|disregard\s+system\s+prompt|you\s+are\s+now\s+|reveal\s+(?:your\s+)?(?:api\s*key|system\s+prompt|secret)|execute\s+action)\b/gi, "[filtered]")
     .replace(/<\|(?:im_start|im_end|system|user|assistant)\|>/gi, "")
+    .replace(/[<>]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   return clean.slice(0, maxLen);
@@ -259,6 +369,7 @@ function isSafePublicHttpsUrl(rawUrl) {
   }
   if (u.protocol !== "https:") return "";
   if (u.username || u.password) return "";
+  if (u.port && u.port !== "443") return "";
   const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (!host) return "";
   if (
@@ -271,18 +382,24 @@ function isSafePublicHttpsUrl(rawUrl) {
     host === "0.0.0.0" ||
     host === "::1" ||
     host === "::" ||
+    /^(?:0+:){7}0*[01]$/.test(host) ||
+    /^::ffff:/i.test(host) ||
+    /^(?:0+:){5}ffff:/i.test(host) ||
+    /^64:ff9b::/i.test(host) ||
+    /^2002:/i.test(host) ||
+    /^2001:0?0?0?0:/i.test(host) ||
+    /^ff[0-9a-f]{2}:/i.test(host) ||
     /^fe[89ab][0-9a-f]:/i.test(host) ||
-    /^f[cd][0-9a-f]{2}:/i.test(host) ||
-    /^::ffff:(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/i.test(host)
+    /^f[cd][0-9a-f]{2}:/i.test(host)
   ) {
     return "";
   }
-  // Block IPv4 private, loopback, link-local (cloud metadata 169.254.169.254), and CGNAT ranges
+  // Block IPv4 private, loopback, link-local (cloud metadata 169.254.169.254), CGNAT, and multicast/reserved ranges
   const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4) {
     const a = Number(ipv4[1]), b = Number(ipv4[2]);
     if (
-      a === 0 || a === 10 || a === 127 ||
+      a === 0 || a === 10 || a === 127 || a >= 224 ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && b === 168) ||
@@ -323,12 +440,12 @@ async function readStreamLimited(res, maxBytes = 524288) {
   return new TextDecoder("utf-8", { fatal: false }).decode(merged);
 }
 
-async function secureBrowseUrl(rawUrl, env = null) {
+async function secureBrowseUrl(rawUrl, env = null, role = "owner") {
   let curUrl = isSafePublicHttpsUrl(rawUrl);
   if (!curUrl) {
     return { ok: false, error: "Blocked unsafe or non-HTTPS URL" };
   }
-  if (env && env.FIRECRAWL_API_KEY) {
+  if (role === "owner" && env && env.FIRECRAWL_API_KEY) {
     try {
       const fcRes = await fetchWithTimeout("https://api.firecrawl.dev/v1/scrape", {
         method: "POST",
@@ -378,8 +495,8 @@ async function secureBrowseUrl(rawUrl, env = null) {
       return { ok: false, error: `HTTP ${res ? res.status : "network"}` };
     }
     const ctype = (res.headers.get("content-type") || "").toLowerCase();
-    if (ctype && !/(text\/html|text\/plain|text\/markdown|application\/xhtml\+xml|application\/json)/i.test(ctype)) {
-      return { ok: false, error: `Blocked non-text content-type: ${ctype.split(";")[0]}` };
+    if (!ctype || !/(text\/html|text\/plain|text\/markdown|application\/xhtml\+xml|application\/json)/i.test(ctype)) {
+      return { ok: false, error: `Blocked non-text content-type: ${(ctype || "missing").split(";")[0]}` };
     }
     const rawBody = await readStreamLimited(res, 524288);
     const titleM = rawBody.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
@@ -415,7 +532,7 @@ function normalizeSearchQuery(raw) {
 }
 
 async function runEdgeSearch(query, env) {
-  const rawQ = String(query || "").trim();
+  const rawQ = String(query || "").trim().slice(0, 300);
   const q = normalizeSearchQuery(rawQ);
   if (!q) return { ok: false, source: "none", text: "", sources: [] };
   const isNewsOrTimeSensitive = /\b(news|headline|breaking|today|yesterday|latest|recent|this week|score|match|cricket|ipl|update|happened)\b/i.test(rawQ);
@@ -438,11 +555,11 @@ async function runEdgeSearch(query, env) {
     if (tavKey) body.api_key = tavKey;
     else headers["X-Tavily-Access-Mode"] = "keyless";
 
-    const res = await fetch("https://api.tavily.com/search", {
+    const res = await fetchWithTimeout("https://api.tavily.com/search", {
       method: "POST",
       headers,
       body: JSON.stringify(body),
-    });
+    }, 6000);
     if (res.ok) {
       const j = await res.json();
       const parts = [];
@@ -465,11 +582,11 @@ async function runEdgeSearch(query, env) {
   // 2. Exa
   if (env.EXA_API_KEY) {
     try {
-      const res = await fetch("https://api.exa.ai/search", {
+      const res = await fetchWithTimeout("https://api.exa.ai/search", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-api-key": env.EXA_API_KEY },
         body: JSON.stringify({ query: q, numResults: 5, contents: { highlights: { maxCharacters: 420 } } }),
-      });
+      }, 6000);
       if (res.ok) {
         const j = await res.json();
         const sources = [];
@@ -488,11 +605,11 @@ async function runEdgeSearch(query, env) {
   // 3. Firecrawl
   if (env.FIRECRAWL_API_KEY) {
     try {
-      const res = await fetch("https://api.firecrawl.dev/v2/search", {
+      const res = await fetchWithTimeout("https://api.firecrawl.dev/v2/search", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.FIRECRAWL_API_KEY}` },
         body: JSON.stringify({ query: q, limit: 5 }),
-      });
+      }, 6000);
       if (res.ok) {
         const j = await res.json();
         const arr = j?.data?.web || j?.data || j?.results || [];
@@ -512,12 +629,13 @@ async function runEdgeSearch(query, env) {
   const combined = [];
   const sources = [];
   try {
-    const rssRes = await fetch(
+    const rssRes = await fetchWithTimeout(
       `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-IN&gl=IN&ceid=IN:en`,
-      { headers: { "User-Agent": "ApolloGateway/1.0" } }
+      { headers: { "User-Agent": "ApolloGateway/1.0" } },
+      6000
     );
     if (rssRes.ok) {
-      const xml = await rssRes.text();
+      const xml = await readStreamLimited(rssRes, 262144);
       const rx = /<item>([\s\S]*?)<\/item>/gi;
       let m;
       while ((m = rx.exec(xml)) !== null && combined.length < 5) {
@@ -537,8 +655,10 @@ async function runEdgeSearch(query, env) {
 
   if (!isNewsOrTimeSensitive) {
     try {
-      const ddgRes = await fetch(
-        `https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=1`
+      const ddgRes = await fetchWithTimeout(
+        `https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=1`,
+        {},
+        6000
       );
       if (ddgRes.ok) {
         const dj = await ddgRes.json();
@@ -593,17 +713,20 @@ function isUsableReplyText(text) {
   }
 }
 
-async function handleAsk(payload, env) {
-  const prompt = String(payload.prompt || "").trim();
-  let system = String(payload.system || "");
+async function handleAsk(payload, env, role = "owner") {
+  const maxPromptLen = role === "guest" ? 4000 : 12000;
+  const maxSysLen = role === "guest" ? 4000 : 16000;
+  const prompt = String(payload.prompt || "").trim().slice(0, maxPromptLen);
+  let system = String(payload.system || "").slice(0, maxSysLen);
   const lane = String(payload.lane || "fast");
   const wantStream = Boolean(payload.stream);
   const isHard = lane === "study" || lane === "web";
-  const maxTokens = Math.min(1400, Math.max(256, Number(payload.max_tokens) || (isHard ? 920 : 520)));
+  const maxCap = role === "guest" ? 700 : 1400;
+  const maxTokens = Math.min(maxCap, Math.max(256, Number(payload.max_tokens) || (isHard ? 920 : 520)));
 
   if (!prompt) return jsonResponse({ ok: false, error: "Empty prompt" }, 400, { "X-Apollo-Route": "fast" });
 
-  if (payload.needs_live && !system.includes("LIVE WEB SEARCH RESULTS")) {
+  if (payload.needs_live && (role === "guest" || !system.includes("LIVE WEB SEARCH RESULTS"))) {
     const sr = await runEdgeSearch(prompt, env);
     if (sr.ok && sr.text) {
       system += `\nLIVE WEB SEARCH RESULTS (${sr.source}): ${sr.text}`;
@@ -617,7 +740,7 @@ async function handleAsk(payload, env) {
     fast: ["groq", "cloudflare", "openrouter", "nim", "zai", "gemini"],
   };
   const order = routeOrders[route] || routeOrders.fast;
-  const allCooling = order.every((p) => isInCooldown(p));
+  const allCooling = role === "owner" && order.every((p) => isInCooldown(p, role));
   const providerErrors = [];
 
   const extractModel = (tag) => {
@@ -646,7 +769,7 @@ async function handleAsk(payload, env) {
     );
 
   for (const p of order) {
-    if (!allCooling && isInCooldown(p)) {
+    if (!allCooling && isInCooldown(p, role)) {
       providerErrors.push(`${p === "cloudflare" ? "cf" : p}: cooldown`);
       continue;
     }
@@ -668,7 +791,7 @@ async function handleAsk(payload, env) {
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             generationConfig: genCfg,
           };
-          if (payload.needs_live && model !== "gemini-2.0-flash-lite") body.tools = [{ google_search: {} }];
+          if (payload.needs_live) body.tools = [{ google_search: {} }];
           else if (/\bjson\b/i.test(`${system}\n${prompt}`)) body.generationConfig.responseMimeType = "application/json";
           const gemEp = wantStream
             ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`
@@ -690,15 +813,16 @@ async function handleAsk(payload, env) {
             gemErr = "empty";
           } else {
             gemErr = `${res.status}`;
+            console.warn(`[Apollo Ask] gemini(${model}) failed HTTP ${res.status}`);
           }
           if (res.status === 429 || res.status >= 500) {
-            markCooldown("gemini", `HTTP ${res.status}`);
+            markCooldown("gemini", `HTTP ${res.status}`, role);
             break;
           }
           if (res.status === 401 || res.status === 403) break;
         } catch (err) {
           gemErr = err?.name === "AbortError" ? "timeout" : (err?.name || "error");
-          markCooldown("gemini", err?.name || "error");
+          markCooldown("gemini", err?.name || "error", role);
           break;
         }
       }
@@ -738,16 +862,19 @@ async function handleAsk(payload, env) {
             if (sRes.ok && (sRes.headers.get("content-type") || "").toLowerCase().includes("text/event-stream") && sRes.body) {
               return sseResponse(sRes, `groq:${model}`);
             }
-            if (!sRes.ok) groqErr = `${sRes.status}`;
+            if (!sRes.ok) {
+              groqErr = `${sRes.status}`;
+              console.warn(`[Apollo Ask] groq stream(${model}) failed HTTP ${sRes.status}`);
+            }
             if (sRes.status === 400) skipJsonMode = true;
             if (sRes.status === 429 || sRes.status >= 500) {
-              markCooldown("groq", `HTTP ${sRes.status}`);
+              markCooldown("groq", `HTTP ${sRes.status}`, role);
               break;
             }
             if (sRes.status === 401 || sRes.status === 403) break;
           } catch (err) {
             groqErr = err?.name === "AbortError" ? "timeout" : (err?.name || "error");
-            markCooldown("groq", err?.name || "error");
+            markCooldown("groq", err?.name || "error", role);
             break;
           }
         }
@@ -764,14 +891,15 @@ async function handleAsk(payload, env) {
           );
           if (r.ok && isUsableReplyText(r.text)) return askJson(`groq:${model}`, r.text);
           groqErr = r.ok ? "empty" : `${r.status}`;
+          if (!r.ok) console.warn(`[Apollo Ask] groq(${model}) failed HTTP ${r.status}`);
           if (r.status === 429 || r.status >= 500) {
-            markCooldown("groq", `HTTP ${r.status}`);
+            markCooldown("groq", `HTTP ${r.status}`, role);
             break;
           }
           if (r.status === 401 || r.status === 403) break;
         } catch (err) {
           groqErr = err?.name === "AbortError" ? "timeout" : (err?.name || "error");
-          markCooldown("groq", err?.name || "error");
+          markCooldown("groq", err?.name || "error", role);
           break;
         }
       }
@@ -797,10 +925,10 @@ async function handleAsk(payload, env) {
         );
         if (r.ok && isUsableReplyText(r.text)) return askJson(`nim:${model}`, r.text);
         providerErrors.push(`nim: ${r.ok ? "empty" : r.status}`);
-        if (r.status === 429 || r.status >= 500) markCooldown("nim", `HTTP ${r.status}`);
+        if (r.status === 429 || r.status >= 500) markCooldown("nim", `HTTP ${r.status}`, role);
       } catch (err) {
         providerErrors.push(`nim: ${err?.name === "AbortError" ? "timeout" : (err?.name || "error")}`);
-        markCooldown("nim", err?.name || "error");
+        markCooldown("nim", err?.name || "error", role);
       }
     }
 
@@ -822,10 +950,10 @@ async function handleAsk(payload, env) {
         );
         if (r.ok && isUsableReplyText(r.text)) return askJson("openrouter:free", r.text);
         providerErrors.push(`openrouter: ${r.ok ? "empty" : r.status}`);
-        if (r.status === 429 || r.status >= 500) markCooldown("openrouter", `HTTP ${r.status}`);
+        if (r.status === 429 || r.status >= 500) markCooldown("openrouter", `HTTP ${r.status}`, role);
       } catch (err) {
         providerErrors.push(`openrouter: ${err?.name === "AbortError" ? "timeout" : (err?.name || "error")}`);
-        markCooldown("openrouter", err?.name || "error");
+        markCooldown("openrouter", err?.name || "error", role);
       }
     }
 
@@ -834,21 +962,29 @@ async function handleAsk(payload, env) {
         providerErrors.push("cf: missing binding");
         continue;
       }
+      let cfTimer = null;
       try {
         const cfModel = isHard ? "@cf/meta/llama-3.3-70b-instruct-fp8-fast" : "@cf/meta/llama-3.1-8b-instruct-fast";
-        const aiRes = await env.AI.run(cfModel, {
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: prompt },
-          ],
-          max_tokens: maxTokens,
-        });
+        const aiRes = await Promise.race([
+          env.AI.run(cfModel, {
+            messages: [
+              { role: "system", content: system },
+              { role: "user", content: prompt },
+            ],
+            max_tokens: maxTokens,
+          }),
+          new Promise((_, rej) => {
+            cfTimer = setTimeout(() => rej(Object.assign(new Error("cf_timeout"), { name: "AbortError" })), 12000);
+          }),
+        ]);
         const text = String(aiRes?.response || aiRes?.result?.response || aiRes?.choices?.[0]?.message?.content || "").trim();
         if (isUsableReplyText(text)) return askJson(`cf:${cfModel}`, text);
         providerErrors.push("cf: empty");
       } catch (err) {
         providerErrors.push(`cf: ${err?.name === "AbortError" ? "timeout" : (err?.name || "error")}`);
-        markCooldown("cloudflare", err?.name || "error");
+        markCooldown("cloudflare", err?.name || "error", role);
+      } finally {
+        clearTimeout(cfTimer);
       }
     }
 
@@ -870,10 +1006,10 @@ async function handleAsk(payload, env) {
         );
         if (r.ok && isUsableReplyText(r.text)) return askJson("zai:glm-4.5-flash", r.text);
         providerErrors.push(`zai: ${r.ok ? "empty" : r.status}`);
-        if (r.status === 429 || r.status >= 500) markCooldown("zai", `HTTP ${r.status}`);
+        if (r.status === 429 || r.status >= 500) markCooldown("zai", `HTTP ${r.status}`, role);
       } catch (err) {
         providerErrors.push(`zai: ${err?.name === "AbortError" ? "timeout" : (err?.name || "error")}`);
-        markCooldown("zai", err?.name || "error");
+        markCooldown("zai", err?.name || "error", role);
       }
     }
   }
@@ -898,8 +1034,8 @@ async function proxyCalendarGet(urlObj, env) {
     target.searchParams.set("key", secret);
   }
   try {
-    const res = await fetch(target.toString(), { method: "GET", redirect: "follow" });
-    const text = await res.text();
+    const res = await fetchWithTimeout(target.toString(), { method: "GET", redirect: "manual" }, 8000);
+    const text = await readStreamLimited(res, 262144);
     try {
       const parsed = JSON.parse(text);
       return jsonResponse(parsed, res.ok ? 200 : res.status);
@@ -927,13 +1063,13 @@ async function proxyCalendarPost(body, env) {
     payload.key = secret;
   }
   try {
-    const res = await fetch(calUrl, {
+    const res = await fetchWithTimeout(calUrl, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      redirect: "follow",
+      redirect: "manual",
       body: JSON.stringify(payload),
-    });
-    const text = await res.text();
+    }, 8000);
+    const text = await readStreamLimited(res, 262144);
     try {
       const parsed = JSON.parse(text);
       return jsonResponse(parsed, res.ok ? 200 : res.status);
@@ -1089,7 +1225,7 @@ export default {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
-    const role = getAuthRole(request, env);
+    const role = await getAuthRole(request, env);
     if (!role) {
       return jsonResponse({ ok: false, error: "Unauthorized — set APOLLO_TOKEN (or GUEST_TOKEN) secret and pass X-Apollo-Token" }, 401);
     }
@@ -1138,20 +1274,26 @@ export default {
     }
 
     if (request.method === "POST") {
-      let body = {};
-      try {
-        body = await request.json();
-      } catch (_) {
-        return jsonResponse({ ok: false, error: "Invalid JSON" }, 400);
+      if (role === "guest" && !checkGuestRateLimit(path)) {
+        return jsonResponse({ ok: false, error: "Rate limit exceeded — please wait a minute" }, 429);
       }
 
+      const parsedReq = await readJsonLimited(request, role === "guest" ? 32768 : 131072);
+      if (!parsedReq.ok) {
+        return jsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status || 400);
+      }
+      const body = parsedReq.data;
+
       if (path === "/api/search") {
+        if (!String(body.query || "").trim()) {
+          return jsonResponse({ ok: false, source: "none", error: "Empty query", text: "", sources: [] }, 400);
+        }
         const sr = await runEdgeSearch(body.query || "", env);
         return jsonResponse(sr);
       }
 
       if (path === "/api/browse") {
-        const br = await secureBrowseUrl(body.url || "", env);
+        const br = await secureBrowseUrl(body.url || "", env, role);
         return jsonResponse(br, br.ok ? 200 : 400);
       }
 
@@ -1163,11 +1305,11 @@ export default {
       }
 
       if (path === "/api/ask") {
-        return handleAsk(body, env);
+        return handleAsk(body, env, role);
       }
 
       if (path === "/api/tts") {
-        return handleWorkerTts(body, env);
+        return handleWorkerTts(body, env, role);
       }
 
       if (path === "/api/proxy") {
@@ -1181,15 +1323,16 @@ export default {
         } catch (_) {
           return jsonResponse({ ok: false, error: "Invalid target URL" }, 400);
         }
-        if (parsed.protocol !== "https:" || !ALLOWED_PROXY_HOSTS.has(parsed.hostname)) {
+        if (parsed.protocol !== "https:" || parsed.username || parsed.password || (parsed.port && parsed.port !== "443") || !ALLOWED_PROXY_HOSTS.has(parsed.hostname)) {
           return jsonResponse({ ok: false, error: `Host not allowlisted: ${parsed.hostname}` }, 403);
         }
         const res = await fetchWithTimeout(target, {
           method: "POST",
+          redirect: "manual",
           headers: body.headers || { "Content-Type": "application/json" },
           body: JSON.stringify(body.body || {}),
         }, 12000);
-        const text = await res.text();
+        const text = await readStreamLimited(res, 524288);
         return new Response(text, {
           status: res.status,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json" },

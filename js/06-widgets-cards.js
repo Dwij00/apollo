@@ -58,19 +58,34 @@ const WebSearchService = (() => {
   let lastSources = [];
   let lastCleanQuery = '';
 
-  function stripTags(s) {
+  function decodeEntitiesOnce(s) {
     return String(s || '')
-      .replace(/\x3c!--[\s\S]*?--\x3e/g, ' ')
-      .replace(/\x3c(script|style|noscript|iframe|object|embed|svg)\b[\s\S]*?\x3c\/\1\x3e/gi, ' ')
-      .replace(/\x3c[^\x3e]+\x3e/g, ' ')
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+        const cp = parseInt(hex, 16);
+        return cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ' ';
+      })
+      .replace(/&#(\d+);/g, (_, dec) => {
+        const cp = parseInt(dec, 10);
+        return cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ' ';
+      })
       .replace(/&nbsp;/gi, ' ')
-      .replace(/&amp;/gi, '&')
       .replace(/&quot;/gi, '"')
       .replace(/&#39;|&apos;/gi, "'")
       .replace(/&lt;/gi, '<')
       .replace(/&gt;/gi, '>')
-      .replace(/\s+/g, ' ')
-      .trim();
+      .replace(/&amp;/gi, '&');
+  }
+
+  function stripTags(s) {
+    let clean = String(s || '');
+    for (let pass = 0; pass < 2; pass++) {
+      clean = decodeEntitiesOnce(clean)
+        .replace(/\x3c!--[\s\S]*?--\x3e/g, ' ')
+        .replace(/\x3c(script|style|noscript|iframe|object|embed|svg)\b[\s\S]*?\x3c\/\1\s*\x3e/gi, ' ')
+        .replace(/\x3c(script|style|noscript|iframe|object|embed|svg)\b[\s\S]*$/gi, ' ')
+        .replace(/\x3c[^\x3e]*\x3e/g, ' ');
+    }
+    return clean.replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
   function sanitizeUntrustedWebText(s, maxLen = 2200) {
@@ -97,14 +112,27 @@ const WebSearchService = (() => {
     try { u = new URL(s); } catch (_) { return ''; }
     if (u.protocol !== 'https:') return '';
     if (u.username || u.password) return '';
+    if (u.port && u.port !== '443') return '';
     const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-    if (!host || host === 'localhost' || /\.(localhost|local|internal|lan|home)$/i.test(host) || host === '0.0.0.0' || host === '::1' || host === '::' || /^fe[89ab][0-9a-f]:/i.test(host) || /^f[cd][0-9a-f]{2}:/i.test(host)) {
+    if (
+      !host || host === 'localhost' || /\.(localhost|local|internal|lan|home)$/i.test(host) ||
+      host === '0.0.0.0' || host === '::1' || host === '::' ||
+      /^(?:0+:){7}0*[01]$/.test(host) ||
+      /^::ffff:/i.test(host) ||
+      /^(?:0+:){5}ffff:/i.test(host) ||
+      /^64:ff9b::/i.test(host) ||
+      /^2002:/i.test(host) ||
+      /^2001:0?0?0?0:/i.test(host) ||
+      /^ff[0-9a-f]{2}:/i.test(host) ||
+      /^fe[89ab][0-9a-f]:/i.test(host) ||
+      /^f[cd][0-9a-f]{2}:/i.test(host)
+    ) {
       return '';
     }
     const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
     if (ipv4) {
       const a = Number(ipv4[1]), b = Number(ipv4[2]);
-      if (a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)) {
+      if (a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)) {
         return '';
       }
     }
@@ -411,6 +439,16 @@ const WeatherPollutionService = (() => {
   let lastFetchFailed = false;
   let cachedAt = 0;
 
+  function formatAgeShort(ts) {
+    if (!ts) return '';
+    const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+    if (mins < 1) return 'JUST NOW';
+    if (mins < 60) return `${mins}M AGO`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 48) return `${hrs}H AGO`;
+    return `${Math.floor(hrs / 24)}D AGO`;
+  }
+
   function loadWeatherCache() {
     try {
       const raw = JSON.parse(localStorage.getItem(LS_WX_CACHE) || 'null');
@@ -434,8 +472,19 @@ const WeatherPollutionService = (() => {
     const svgSlot = $('wx-svg-slot');
     if (svgSlot) svgSlot.innerHTML = iconSVG(sky);
     const cityUpper = (st.config.city || 'AHMEDABAD').toUpperCase();
+    const isOffline = typeof ApolloConnectivity !== 'undefined' && ApolloConnectivity.isOffline();
+    const isStale = Boolean(w && (lastFetchFailed || isOffline || (cachedAt && (Date.now() - cachedAt) >= 20 * 60000)));
+    const wxWidget = $('weather-widget');
+    if (wxWidget) wxWidget.setAttribute('data-wx-stale', isStale ? 'true' : 'false');
     const cityTag = $('wx-city-tag');
-    if (cityTag) cityTag.textContent = (w && cachedAt) ? `${cityUpper} · CACHED` : cityUpper;
+    if (cityTag) {
+      if (w && isStale) {
+        const age = formatAgeShort(cachedAt);
+        cityTag.textContent = age ? `${cityUpper} · ${age}` : `${cityUpper} · STALE`;
+      } else {
+        cityTag.textContent = cityUpper;
+      }
+    }
 
     const tempVal = $('wx-temp-val');
     const condText = $('wx-cond-text');
@@ -544,10 +593,11 @@ const WeatherPollutionService = (() => {
         };
       }
       lastFetchFailed = false;
-      cachedAt = 0;
+      const savedNow = Date.now();
+      cachedAt = savedNow;
       try {
         localStorage.setItem(LS_WX_CACHE, JSON.stringify({
-          weather: st.weather, air: st.air, city: st.config.city, savedAt: Date.now()
+          weather: st.weather, air: st.air, city: st.config.city, savedAt: savedNow
         }));
       } catch (_) {}
       TimeThemeEngine.apply();
@@ -589,6 +639,11 @@ const WeatherPollutionService = (() => {
     renderWidget();
     fetchAll();
     setInterval(fetchAll, 15 * 60 * 1000);
+    setInterval(() => {
+      if (ApolloStore.get().weather && (lastFetchFailed || (cachedAt && (Date.now() - cachedAt) >= 20 * 60000))) {
+        renderWidget();
+      }
+    }, 60 * 1000);
     ApolloStore.subscribe((_, topic) => {
       if (topic === 'connectivity' && typeof ApolloConnectivity !== 'undefined' && !ApolloConnectivity.isOffline()) {
         if (!ApolloStore.get().weather || lastFetchFailed) fetchAll();
@@ -672,6 +727,7 @@ function syncMiniChip() {
     const on = Boolean(st.timer.active);
     timerChip.classList.toggle('visible', on);
     timerChip.classList.toggle('paused', Boolean(st.timer.paused));
+    timerChip.classList.toggle('lw-urgent', on && !st.timer.paused && st.timer.remainSec <= 10 && st.timer.remainSec > 0);
     if (on) {
       const frac = st.timer.totalSec > 0 ? Math.max(0, Math.min(1, st.timer.remainSec / st.timer.totalSec)) : 1;
       const timerKicker = $('lw-timer-kicker');
@@ -734,6 +790,7 @@ const TimerEngine = (() => {
         clearInterval(timerInterval);
         if (ApolloStore.saveTimerState) ApolloStore.saveTimerState();
         syncMiniChip();
+        try { document.body.setAttribute('data-idle-dimmed', 'false'); } catch (_) {}
         VoiceEngine.playHarmonicChime([392.0, 493.88, 587.33]);
         VoiceEngine.speak(`${t.label} is complete, master.`);
       }
@@ -1354,6 +1411,7 @@ const AlarmEngine = (() => {
     if (glowEl) glowEl.style.opacity = '0';
 
     FreeKioskBridge.wakeScreen();
+    try { document.body.setAttribute('data-idle-dimmed', 'false'); } catch (_) {}
     if (NativeBridge.isAvailable()) {
       NativeBridge.setKeepScreenOn(true);
       NativeBridge.setBrightness(85);
@@ -1702,6 +1760,8 @@ const BedsideSleepEngine = (() => {
   let lastLcdBoostAt = 0;
   let lastDriftMin = -1;
   let lastSleepMode = null;
+  let lastBedsideTouchAt = 0;
+  ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => { lastBedsideTouchAt = Date.now(); }, { passive: true }));
 
   function setHardwareBrightness(pct) {
     if (typeof ApolloNative !== 'undefined' && typeof ApolloNative.setBrightness === 'function') {
@@ -1776,7 +1836,9 @@ const BedsideSleepEngine = (() => {
           const dimEl = $('screen-dim-overlay');
           if (dimEl) dimEl.style.opacity = '';
         }
-        const dayBri = (typeof CustomLayoutEngine !== 'undefined' && CustomLayoutEngine.get && CustomLayoutEngine.get().clock?.dayBrightness) || 85;
+        const dayBri = (typeof FreeKioskBridge !== 'undefined' && FreeKioskBridge.getSavedDayBrightness)
+          ? FreeKioskBridge.getSavedDayBrightness()
+          : 100;
         setHardwareBrightness(dayBri);
       }
       if (lastPreGlowAlpha !== 0) {
@@ -1817,9 +1879,9 @@ const BedsideSleepEngine = (() => {
       syncAlarmPill();
       syncControls();
 
-      // Subtle ±6px drift every 60s on #bedside-clock-wrap to prevent static LCD/pixel stagnation
+      // Subtle ±6px drift every 60s on #bedside-clock-wrap (pauses 30s after touch so controls never jump)
       const curMin = now.getMinutes();
-      if (curMin !== lastDriftMin) {
+      if (curMin !== lastDriftMin && (Date.now() - lastBedsideTouchAt) >= 30000) {
         lastDriftMin = curMin;
         const wrapEl = $('bedside-clock-wrap');
         if (wrapEl) {
@@ -2347,13 +2409,18 @@ function renderWhisperRail() {
 (function bindWhisperRailTap() {
   const wire = () => {
     const slot = $('whisper-alarm-slot');
-    const rail = $('whisper-rail');
-    const openPanel = (ev) => {
-      if (ev && ev.target && ev.target.closest && ev.target.closest('#whisper-tasks-slot')) return;
-      if (typeof CardRenderer !== 'undefined') CardRenderer.show({ type: 'alarms' });
-    };
-    if (slot) slot.onclick = openPanel;
-    if (rail) rail.addEventListener('click', openPanel);
+    if (slot && !slot.onclick) {
+      slot.onclick = (ev) => {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (typeof CardRenderer === 'undefined') return;
+        const stNow = ApolloStore.get();
+        if ((stNow.alarms || []).some((a) => a.enabled)) {
+          CardRenderer.show({ type: 'alarms' });
+        } else {
+          CardRenderer.show({ type: 'reminders' });
+        }
+      };
+    }
   };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', wire);
@@ -2639,13 +2706,14 @@ const CardRenderer = (() => {
             <button class="hw-btn danger" id="btn-timer-cancel" type="button">Cancel</button>
           </div>
         </div>`;
-      $('btn-timer-plus1').onclick = () => { TimerEngine.addSeconds(60); };
-      $('btn-timer-plus5').onclick = () => { TimerEngine.addSeconds(300); };
-      $('btn-timer-toggle').onclick = () => {
+      if ($('btn-timer-plus1')) $('btn-timer-plus1').onclick = () => { TimerEngine.addSeconds(60); };
+      if ($('btn-timer-plus5')) $('btn-timer-plus5').onclick = () => { TimerEngine.addSeconds(300); };
+      const timerToggleBtn = $('btn-timer-toggle');
+      if (timerToggleBtn) timerToggleBtn.onclick = () => {
         if (t.paused) TimerEngine.resume(); else TimerEngine.pause();
-        $('btn-timer-toggle').textContent = t.paused ? 'Resume' : 'Pause';
+        timerToggleBtn.textContent = t.paused ? 'Resume' : 'Pause';
       };
-      $('btn-timer-cancel').onclick = () => {
+      if ($('btn-timer-cancel')) $('btn-timer-cancel').onclick = () => {
         TimerEngine.cancel();
         VoiceEngine.returnToIdle();
       };
@@ -2679,14 +2747,15 @@ const CardRenderer = (() => {
             <button class="hw-btn danger" id="btn-sw-reset" type="button">Reset</button>
           </div>
         </div>`;
-      $('btn-sw-toggle').onclick = () => {
+      const swToggleBtn = $('btn-sw-toggle');
+      if (swToggleBtn) swToggleBtn.onclick = () => {
         const running = StopwatchEngine.toggle();
-        $('btn-sw-toggle').textContent = running ? 'Pause' : 'Start';
+        swToggleBtn.textContent = running ? 'Pause' : 'Start';
         const dot = mount.querySelector('.card-kicker .dot');
         if (dot) dot.classList.toggle('pulse', running);
       };
-      $('btn-sw-lap').onclick = () => StopwatchEngine.lap();
-      $('btn-sw-reset').onclick = () => StopwatchEngine.reset();
+      if ($('btn-sw-lap')) $('btn-sw-lap').onclick = () => StopwatchEngine.lap();
+      if ($('btn-sw-reset')) $('btn-sw-reset').onclick = () => StopwatchEngine.reset();
     } else if (card.type === 'alarms' || card.type === 'reminders') {
       AlarmEngine.normalizeState();
       if (!card._draft) {
@@ -2993,12 +3062,12 @@ const CardRenderer = (() => {
             ${queue.length ? `<button class="hw-btn danger" id="btn-offline-clear" type="button">Clear Queue</button>` : ''}
           </div>
         </div>`;
-      $('btn-offline-retry').onclick = async () => {
+      if ($('btn-offline-retry')) $('btn-offline-retry').onclick = async () => {
         const ns = await ApolloConnectivity.probeOnce();
         if (ns !== 'OFFLINE') { showToast('Connected! Syncing queue…'); ApolloOfflineQueue.flush(); VoiceEngine.returnToIdle(true); }
         else showToast('Still offline');
       };
-      $('btn-offline-wifi').onclick = () => {
+      if ($('btn-offline-wifi')) $('btn-offline-wifi').onclick = () => {
         if (!NativeBridge.openNetworkPanel()) DeviceControlEngine.openAppOrSetting('wifi');
       };
       if ($('btn-offline-clear')) $('btn-offline-clear').onclick = () => { ApolloOfflineQueue.clear(); render(card); showToast('Offline queue cleared'); };
@@ -3061,12 +3130,12 @@ const CardRenderer = (() => {
       mount.querySelectorAll('[data-ev-done]').forEach((b) => {
         b.onclick = () => { TaskV2Engine.toggleComplete(b.dataset.evDone); render(card); };
       });
-      $('btn-ev-roll-sleep').onclick = () => {
+      if ($('btn-ev-roll-sleep')) $('btn-ev-roll-sleep').onclick = () => {
         const r = typeof TaskV2Engine !== 'undefined' ? TaskV2Engine.rollOverIncomplete(1) : 0;
         if (r) showToast(`Rolled ${r} task(s) to tomorrow`);
         VoiceEngine.enterDeepSleep(false);
       };
-      $('btn-ev-just-sleep').onclick = () => VoiceEngine.enterDeepSleep(false);
+      if ($('btn-ev-just-sleep')) $('btn-ev-just-sleep').onclick = () => VoiceEngine.enterDeepSleep(false);
     } else if (card.type === 'morning_handover') {
       const items = Array.isArray(card.data?.items) ? card.data.items : (st.morningInbox || []);
       const remLog = Array.isArray(st.remDiffLog) ? st.remDiffLog : [];
@@ -3162,17 +3231,18 @@ const CardRenderer = (() => {
             <button class="hw-btn danger" id="btn-pomo-stop" type="button">Stop</button>
           </div>
         </div>`;
-      $('btn-pomo-toggle').onclick = () => {
+      const pomoToggleBtn = $('btn-pomo-toggle');
+      if (pomoToggleBtn) pomoToggleBtn.onclick = () => {
         const isPaused = PomodoroEngine.togglePause();
-        $('btn-pomo-toggle').textContent = isPaused ? 'Resume' : 'Pause';
+        pomoToggleBtn.textContent = isPaused ? 'Resume' : 'Pause';
         const dot = mount.querySelector('.card-kicker .dot');
         if (dot) dot.classList.toggle('pulse', !isPaused);
       };
-      $('btn-pomo-skip').onclick = () => {
+      if ($('btn-pomo-skip')) $('btn-pomo-skip').onclick = () => {
         PomodoroEngine.skipPhase();
         render(card);
       };
-      $('btn-pomo-stop').onclick = () => {
+      if ($('btn-pomo-stop')) $('btn-pomo-stop').onclick = () => {
         PomodoroEngine.stop();
         VoiceEngine.returnToIdle();
       };
@@ -3310,18 +3380,18 @@ const CardRenderer = (() => {
       if (inspected) {
         mount.querySelectorAll('[data-tv2-prio]').forEach((b) => { b.onclick = () => { TaskV2Engine.updateTask(inspected.id, { priority: b.dataset.tv2Prio }); render(card); }; });
         mount.querySelectorAll('[data-tv2-energy]').forEach((b) => { b.onclick = () => { TaskV2Engine.updateTask(inspected.id, { energy: b.dataset.tv2Energy }); render(card); }; });
-        $('btn-tv2-sched-next').onclick = () => {
+        if ($('btn-tv2-sched-next')) $('btn-tv2-sched-next').onclick = () => {
           const slot = ScheduleConflictEngine.findNextFreeSlot(inspected.durationMin || 25, Date.now(), inspected.id);
           TaskV2Engine.scheduleBlock(inspected.id, slot);
           showToast(`Scheduled for ${new Date(slot).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
           render({ type: 'tasks', data: { tab: 'today' } });
         };
-        $('btn-tv2-focus-pomo').onclick = () => {
+        if ($('btn-tv2-focus-pomo')) $('btn-tv2-focus-pomo').onclick = () => {
           PomodoroEngine.start(Math.min(90, Math.max(15, inspected.durationMin || 25)), 5, 4, inspected.title);
           render({ type: 'pomodoro' });
         };
-        $('btn-tv2-del-one').onclick = () => { TaskV2Engine.softDelete(inspected.id); render({ type: 'tasks', data: { tab: 'today' } }); };
-        $('btn-tv2-back').onclick = () => render({ type: 'tasks', data: { tab: 'today' } });
+        if ($('btn-tv2-del-one')) $('btn-tv2-del-one').onclick = () => { TaskV2Engine.softDelete(inspected.id); render({ type: 'tasks', data: { tab: 'today' } }); };
+        if ($('btn-tv2-back')) $('btn-tv2-back').onclick = () => render({ type: 'tasks', data: { tab: 'today' } });
       }
       if ($('btn-tv2-evening')) $('btn-tv2-evening').onclick = () => render({ type: 'evening_review' });
       if ($('btn-tv2-resched') && cData && cTaskId) {
@@ -3604,13 +3674,13 @@ const CardRenderer = (() => {
               <button class="hw-btn danger" id="btn-skill-del-one" type="button">Delete</button>
             </div>
           </div>`;
-        $('btn-skill-back').onclick = () => render({ type: 'skills' });
-        $('btn-skill-run-one').onclick = () => VoiceEngine.runExternalCommand(`Run the ${inspected.name} skill`);
-        $('btn-skill-copy-one').onclick = async () => {
+        if ($('btn-skill-back')) $('btn-skill-back').onclick = () => render({ type: 'skills' });
+        if ($('btn-skill-run-one')) $('btn-skill-run-one').onclick = () => VoiceEngine.runExternalCommand(`Run the ${inspected.name} skill`);
+        if ($('btn-skill-copy-one')) $('btn-skill-copy-one').onclick = async () => {
           try { await navigator.clipboard.writeText(SkillEngine.toMarkdown(inspected)); showToast('Skill .md copied'); }
           catch (_) { showToast('Clipboard blocked'); }
         };
-        $('btn-skill-del-one').onclick = () => { SkillEngine.deleteSkill(inspected.id); showToast(`Deleted ${inspected.name}`); render({ type: 'skills' }); };
+        if ($('btn-skill-del-one')) $('btn-skill-del-one').onclick = () => { SkillEngine.deleteSkill(inspected.id); showToast(`Deleted ${inspected.name}`); render({ type: 'skills' }); };
       } else {
         mount.innerHTML = `
           <div class="apollo-card">
@@ -3643,11 +3713,11 @@ const CardRenderer = (() => {
         mount.querySelectorAll('[data-sk-view]').forEach((btn) => {
           btn.onclick = () => render({ type: 'skills', data: { inspectId: btn.dataset.skView } });
         });
-        $('btn-skills-copy-md').onclick = async () => {
+        if ($('btn-skills-copy-md')) $('btn-skills-copy-md').onclick = async () => {
           try { await navigator.clipboard.writeText(SkillEngine.toMarkdown()); showToast('Skills Library .md copied'); }
           catch (_) { showToast('Clipboard blocked'); }
         };
-        $('btn-skills-import-md').onclick = async () => {
+        if ($('btn-skills-import-md')) $('btn-skills-import-md').onclick = async () => {
           try {
             const txt = await navigator.clipboard.readText();
             const res = SkillEngine.importMarkdown(txt);
@@ -3698,11 +3768,11 @@ const CardRenderer = (() => {
       mount.querySelectorAll('[data-wf-del]').forEach((btn) => {
         btn.onclick = () => { WorkflowEngine.deleteWorkflow(btn.dataset.wfDel); render({ type: 'workflows' }); };
       });
-      $('btn-wf-copy-md').onclick = async () => {
+      if ($('btn-wf-copy-md')) $('btn-wf-copy-md').onclick = async () => {
         try { await navigator.clipboard.writeText(WorkflowEngine.toMarkdown()); showToast('Workflows .md copied'); }
         catch (_) { showToast('Clipboard blocked'); }
       };
-      $('btn-wf-import-md').onclick = async () => {
+      if ($('btn-wf-import-md')) $('btn-wf-import-md').onclick = async () => {
         try {
           const txt = await navigator.clipboard.readText();
           const res = WorkflowEngine.importMarkdown(txt);
@@ -3710,7 +3780,7 @@ const CardRenderer = (() => {
           else showToast('Clipboard has no valid Workflow .md');
         } catch (_) { showToast('Clipboard blocked'); }
       };
-      $('btn-wf-sessions').onclick = () => render({ type: 'sessions', data: { items: SessionArchive.listRecent(10) } });
+      if ($('btn-wf-sessions')) $('btn-wf-sessions').onclick = () => render({ type: 'sessions', data: { items: SessionArchive.listRecent(10) } });
     } else if (card.type === 'sessions') {
       const items = Array.isArray(card.data?.items) ? card.data.items : SessionArchive.listRecent(12);
       mount.innerHTML = `
@@ -4017,9 +4087,9 @@ const MusicModeRenderer = (() => {
     }
     if (idx === lastIdx) return;
     lastIdx = idx;
-    $('lyric-prev').textContent = lines[idx - 1]?.text || '';
-    $('lyric-curr').textContent = lines[idx]?.text || '';
-    $('lyric-next').textContent = lines[idx + 1]?.text || '';
+    if ($('lyric-prev')) $('lyric-prev').textContent = lines[idx - 1]?.text || '';
+    if ($('lyric-curr')) $('lyric-curr').textContent = lines[idx]?.text || '';
+    if ($('lyric-next')) $('lyric-next').textContent = lines[idx + 1]?.text || '';
   }
 
   function stop() {
@@ -4042,21 +4112,21 @@ const MusicModeRenderer = (() => {
 
   function openAmbient() {
     lines = [];
-    $('music-title').textContent = 'Ambient Room Beat Sync';
-    $('music-artist').textContent = 'Say "Apollo, lyrics for [song]" to load synchronized lyrics';
-    $('lyric-prev').textContent = '';
-    $('lyric-curr').textContent = 'Syncing to room rhythm…';
-    $('lyric-next').textContent = '';
+    if ($('music-title')) $('music-title').textContent = 'Ambient Room Beat Sync';
+    if ($('music-artist')) $('music-artist').textContent = 'Say "Apollo, lyrics for [song]" to load synchronized lyrics';
+    if ($('lyric-prev')) $('lyric-prev').textContent = '';
+    if ($('lyric-curr')) $('lyric-curr').textContent = 'Syncing to room rhythm…';
+    if ($('lyric-next')) $('lyric-next').textContent = '';
     enterMode();
   }
 
   async function openWithSong(query) {
     const myReq = ++lrcReqSeq;
-    $('music-title').textContent = query;
-    $('music-artist').textContent = 'Fetching synchronized lyrics via LRCLIB…';
-    $('lyric-prev').textContent = '';
-    $('lyric-curr').textContent = 'Loading lyrics…';
-    $('lyric-next').textContent = '';
+    if ($('music-title')) $('music-title').textContent = query;
+    if ($('music-artist')) $('music-artist').textContent = 'Fetching synchronized lyrics via LRCLIB…';
+    if ($('lyric-prev')) $('lyric-prev').textContent = '';
+    if ($('lyric-curr')) $('lyric-curr').textContent = 'Loading lyrics…';
+    if ($('lyric-next')) $('lyric-next').textContent = '';
     enterMode();
 
     try {
@@ -4066,8 +4136,8 @@ const MusicModeRenderer = (() => {
       if (myReq !== lrcReqSeq || ApolloStore.get().mode !== 'MUSIC_MODE') return;
       const hit = Array.isArray(arr) ? (arr.find((x) => x.syncedLyrics) || arr[0]) : null;
       if (hit) {
-        $('music-title').textContent = hit.trackName || query;
-        $('music-artist').textContent = hit.artistName || 'Unknown Artist';
+        if ($('music-title')) $('music-title').textContent = hit.trackName || query;
+        if ($('music-artist')) $('music-artist').textContent = hit.artistName || 'Unknown Artist';
         if (hit.syncedLyrics) {
           lines = parseLRC(hit.syncedLyrics);
           startMs = performance.now();
@@ -4078,10 +4148,10 @@ const MusicModeRenderer = (() => {
         }
       }
       lines = [];
-      $('lyric-curr').textContent = 'No synced lyrics found — Room Beat Sync active';
+      if ($('lyric-curr')) $('lyric-curr').textContent = 'No synced lyrics found — Room Beat Sync active';
     } catch (_) {
       if (myReq !== lrcReqSeq || ApolloStore.get().mode !== 'MUSIC_MODE') return;
-      $('lyric-curr').textContent = 'Offline — Room Beat Sync active';
+      if ($('lyric-curr')) $('lyric-curr').textContent = 'Offline — Room Beat Sync active';
     }
   }
 
@@ -4089,8 +4159,9 @@ const MusicModeRenderer = (() => {
   function setPaused(flag) {
     const want = Boolean(flag);
     if (want === paused) return;
-    if (want) { paused = true; pausedAt = performance.now(); $('btn-lyric-toggle').textContent = 'Resume Scroll'; }
-    else { paused = false; startMs += (performance.now() - pausedAt); $('btn-lyric-toggle').textContent = 'Pause Scroll'; }
+    const togBtn = $('btn-lyric-toggle');
+    if (want) { paused = true; pausedAt = performance.now(); if (togBtn) togBtn.textContent = 'Resume Scroll'; }
+    else { paused = false; startMs += (performance.now() - pausedAt); if (togBtn) togBtn.textContent = 'Pause Scroll'; }
   }
   function togglePause() { setPaused(!paused); }
 

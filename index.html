@@ -22,9 +22,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/tokens.css?v=4.0" />
-  <link rel="stylesheet" href="css/clocks.css?v=4.0" />
-  <link rel="stylesheet" href="css/studio.css?v=4.0" />
+  <link rel="stylesheet" href="css/tokens.css?v=4.6" />
+  <link rel="stylesheet" href="css/clocks.css?v=4.6" />
+  <link rel="stylesheet" href="css/studio.css?v=4.6" />
 </head>
 <body data-tod="afternoon" data-state="AMBIENT_IDLE" data-idle-dimmed="false" data-thinking-style="scramble">
   <div id="studio-backdrop"></div>
@@ -507,6 +507,25 @@
           <div id="clock-steppers-mount"></div>
         </div>
         <div class="diag-section">
+          <div class="diag-label mono">Screen Care (IPS LCD)</div>
+          <div class="diag-grid" id="diag-pixel-shift-grid" style="grid-template-columns:repeat(4,1fr);">
+            <button class="diag-chip" data-pixel-shift="0" type="button">Off</button>
+            <button class="diag-chip" data-pixel-shift="2" type="button">2 px</button>
+            <button class="diag-chip" data-pixel-shift="4" type="button">4 px</button>
+            <button class="diag-chip" data-pixel-shift="8" type="button">8 px</button>
+          </div>
+          <div class="diag-grid" style="margin-top:6px;">
+            <button class="diag-chip" id="btn-lcd-swap" type="button">LCD Swap: Off</button>
+          </div>
+          <div class="diag-label mono" style="margin-top:8px;">Idle Auto-Dim Delay</div>
+          <div class="diag-grid" id="diag-idle-dim-grid" style="grid-template-columns:repeat(4,1fr);">
+            <button class="diag-chip" data-idle-dim="0" type="button">Off</button>
+            <button class="diag-chip" data-idle-dim="2" type="button">2m</button>
+            <button class="diag-chip" data-idle-dim="4" type="button">4m</button>
+            <button class="diag-chip" data-idle-dim="10" type="button">10m</button>
+          </div>
+        </div>
+        <div class="diag-section">
           <div class="diag-label mono">Face Colors</div>
           <div class="diag-grid" id="diag-clock-face-opts-grid">
             <button class="diag-chip" data-polar-color="harmony" type="button">Polar: Harmony</button>
@@ -554,7 +573,18 @@
             <button class="diag-chip" data-theme-pack="leica" type="button">Leica Monochrom</button>
             <button class="diag-chip" data-theme-pack="espresso" type="button">Espresso Study</button>
             <button class="diag-chip" data-theme-pack="daylight-paper" type="button">Daylight Paper</button>
+            <button class="diag-chip" data-theme-pack="amoled" type="button">AMOLED Black</button>
             <button class="diag-chip" id="btn-daylight-auto" type="button">Auto Daylight Paper: Off</button>
+          </div>
+        </div>
+        <div class="diag-section">
+          <div class="diag-label mono">Surface Style</div>
+          <div class="diag-grid" id="studio-surface-grid">
+            <button class="diag-chip" data-surface-preset="original" type="button">Original</button>
+            <button class="diag-chip" data-surface-preset="rounded" type="button">Rounded</button>
+            <button class="diag-chip" data-surface-preset="flat" type="button">Flat</button>
+            <button class="diag-chip" data-surface-preset="seamless" type="button">Seamless</button>
+            <button class="diag-chip" data-surface-preset="glass" type="button">Glass (No Blur)</button>
           </div>
         </div>
         <div class="diag-section">
@@ -682,6 +712,13 @@
           <div class="diag-label mono" id="studio-memory-heading">Saved Memories (0/100)</div>
           <div class="studio-memory-list" id="studio-memory-viewer"></div>
         </div>
+        <div class="diag-section" id="studio-alerts-section">
+          <div class="diag-label mono" id="studio-alerts-heading">Recent Alerts (0/12)</div>
+          <div class="studio-alerts-list" id="studio-alerts-list"></div>
+          <div class="diag-grid" style="margin-top:6px;">
+            <button class="diag-chip" id="btn-clear-alerts" type="button">Clear Recent Alerts</button>
+          </div>
+        </div>
         <div class="diag-section">
           <div class="diag-label mono">Omni-Router, Providers &amp; MCP Host</div>
           <div class="tts-meta-sub mono" id="router-status-line">Router: Ready · Lane: — · Latency: —</div>
@@ -753,12 +790,12 @@
   <div id="toast-pill" class="mono"></div>
 
   <!-- Deterministic load order; never blocks first clock paint -->
-  <script defer src="js/01-config-gateway.js?v=4.0"></script>
-  <script defer src="js/02-store-layout.js?v=4.0"></script>
-  <script defer src="js/03-clocks.js?v=4.0"></script>
-  <script defer src="js/04-singularity.js?v=4.0"></script>
-  <script defer src="js/05-voice-stream.js?v=4.0"></script>
-  <script defer src="js/06-widgets-cards.js?v=4.0"></script>
-  <script defer src="js/07-studio-ui.js?v=4.0"></script>
+  <script defer src="js/01-config-gateway.js?v=4.6"></script>
+  <script defer src="js/02-store-layout.js?v=4.6"></script>
+  <script defer src="js/03-clocks.js?v=4.6"></script>
+  <script defer src="js/04-singularity.js?v=4.6"></script>
+  <script defer src="js/05-voice-stream.js?v=4.6"></script>
+  <script defer src="js/06-widgets-cards.js?v=4.6"></script>
+  <script defer src="js/07-studio-ui.js?v=4.6"></script>
 </body>
 </html>

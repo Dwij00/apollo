@@ -1,34 +1,34 @@
-/* Apollo v4.5 — Network-First Service Worker */
+/* Apollo v4.6 — Network-First Service Worker */
 'use strict';
 
-var CACHE_NAME = 'apollo-shell-v4.5';
+var CACHE_NAME = 'apollo-shell-v4.6';
 var SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/tokens.css?v=4.0',
-  './css/clocks.css?v=4.0',
-  './css/studio.css?v=4.0',
-  './js/01-config-gateway.js?v=4.0',
-  './js/02-store-layout.js?v=4.0',
-  './js/03-clocks.js?v=4.0',
-  './js/04-singularity.js?v=4.0',
-  './js/05-voice-stream.js?v=4.0',
-  './js/06-widgets-cards.js?v=4.0',
-  './js/07-studio-ui.js?v=4.0'
+  './css/tokens.css?v=4.6',
+  './css/clocks.css?v=4.6',
+  './css/studio.css?v=4.6',
+  './js/01-config-gateway.js?v=4.6',
+  './js/02-store-layout.js?v=4.6',
+  './js/03-clocks.js?v=4.6',
+  './js/04-singularity.js?v=4.6',
+  './js/05-voice-stream.js?v=4.6',
+  './js/06-widgets-cards.js?v=4.6',
+  './js/07-studio-ui.js?v=4.6'
 ];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(SHELL_ASSETS).catch(function () {
-        // Best-effort individual precache so one missing optional file never blocks install
-        return Promise.all(
-          SHELL_ASSETS.map(function (url) {
-            return cache.add(url).catch(function () { return null; });
-          })
-        );
-      });
+      return Promise.all(
+        SHELL_ASSETS.map(function (url) {
+          return fetch(new Request(url, { cache: 'reload' })).then(function (res) {
+            if (res && res.ok) return cache.put(url, res);
+            return null;
+          }).catch(function () { return null; });
+        })
+      );
     }).then(function () {
       return self.skipWaiting();
     })

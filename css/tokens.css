@@ -131,6 +131,20 @@ body[data-theme="espresso"] {
   --tod-glow: transparent !important;
 }
 
+body[data-theme="amoled"] {
+  --bg-base: #000000 !important; --bg-vignette-center: #000000 !important; --bg-vignette-edge: #000000 !important;
+  --surface-card: #090909 !important; --surface-elevated: #141414 !important;
+  --flap-top-a: #0E0E0E !important; --flap-top-b: #080808 !important;
+  --flap-bot-a: #070707 !important; --flap-bot-b: #030303 !important;
+  --flap-slit: #000000 !important; --flap-pin: rgba(236, 234, 226, 0.12) !important;
+  --hairline: rgba(236, 234, 226, 0.08) !important; --hairline-strong: rgba(236, 234, 226, 0.16) !important;
+  --ink-primary: #DEDBD2 !important; --ink-secondary: #83807A !important; --ink-whisper: #54524E !important;
+  --tod-accent: #C97A42 !important; --tod-accent-rgb: 201, 122, 66 !important;
+  --tod-glow: transparent !important;
+}
+body[data-theme="amoled"] #studio-backdrop { background: #000000 !important; }
+body[data-theme="amoled"] #living-sky-canvas { opacity: 0.22 !important; }
+
 body[data-theme="daylight-paper"] {
   --bg-base: #E6E4D9 !important; --bg-vignette-center: #EFECE2 !important; --bg-vignette-edge: #DCD9CC !important;
   --surface-card: #F2F0E5 !important; --surface-elevated: #FAF8F0 !important;
